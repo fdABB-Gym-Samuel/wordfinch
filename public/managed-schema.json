@@ -1,0 +1,39 @@
+{
+  "type": "object",
+  "properties": {
+    "theme": {
+      "type": "object",
+      "properties": {
+        "colors": { "type": "object", "additionalProperties": { "type": "string" } },
+        "font": { "type": "string" }
+      }
+    },
+    "statusColors": {
+      "type": "object",
+      "properties": {
+        "unknown": { "type": ["string", "null"] },
+        "learning": { "type": ["string", "null"] },
+        "known": { "type": ["string", "null"] },
+        "tracked": { "type": ["string", "null"] },
+        "ignored": { "type": ["string", "null"] }
+      }
+    },
+    "popup": {
+      "type": "object",
+      "properties": {
+        "hoverModifier": { "type": "string", "enum": ["Shift", "Alt", "Control", "none", "off"] },
+        "click": { "type": "boolean" }
+      }
+    },
+    "readings": {
+      "type": "object",
+      "properties": {
+        "ruby": { "type": "string", "enum": ["off", "unknown", "all"] },
+        "colors": { "type": "string", "enum": ["off", "hover", "always"] },
+        "classColors": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "skipCode": { "type": "boolean" },
+    "disabledSites": { "type": "array", "items": { "type": "string" } }
+  }
+}

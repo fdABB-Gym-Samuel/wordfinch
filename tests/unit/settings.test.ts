@@ -1,0 +1,39 @@
+import { expect, test } from "vitest";
+import { DEFAULT_SETTINGS, mergeSettings } from "../../src/core/settings";
+
+test("defaults follow the design", () => {
+  expect(DEFAULT_SETTINGS.statusColors).toEqual({
+    unknown: "#f38ba8", learning: "#f9e2af", tracked: "#cba6f7", known: null, ignored: null,
+  });
+  expect(DEFAULT_SETTINGS.readings.classColors).toEqual(["#f38ba8", "#fab387", "#a6e3a1", "#89b4fa", "#a6adc8"]);
+  expect(DEFAULT_SETTINGS.popup).toEqual({ hoverModifier: "Shift", click: true });
+});
+
+test("deep-merges known keys", () => {
+  expect(mergeSettings(DEFAULT_SETTINGS, { popup: { hoverModifier: "Alt" } }).settings.popup)
+    .toEqual({ hoverModifier: "Alt", click: true });
+});
+
+test("wrong types and unknown keys are reported, not applied", () => {
+  const r = mergeSettings(DEFAULT_SETTINGS, { skipCode: "yes", bogus: 1 });
+  expect(r.errors).toHaveLength(2);
+  expect(r.settings.skipCode).toBe(true);
+});
+
+test("bad enum values and colours are rejected", () => {
+  const r = mergeSettings(DEFAULT_SETTINGS, { readings: { ruby: "sometimes" }, statusColors: { unknown: "red; x" } });
+  expect(r.errors).toHaveLength(2);
+  expect(r.settings.readings.ruby).toBe("off");
+  expect(r.settings.statusColors.unknown).toBe("#f38ba8");
+});
+
+test("later layers win; null turns an underline off", () => {
+  const r = mergeSettings(DEFAULT_SETTINGS, { statusColors: { known: "#a6e3a1" } }, { statusColors: { known: null } });
+  expect(r.settings.statusColors.known).toBeNull();
+});
+
+test("merging never mutates the base", () => {
+  const before = JSON.stringify(DEFAULT_SETTINGS);
+  mergeSettings(DEFAULT_SETTINGS, { disabledSites: ["a.com"], theme: { font: "x" } });
+  expect(JSON.stringify(DEFAULT_SETTINGS)).toBe(before);
+});

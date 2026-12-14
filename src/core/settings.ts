@@ -1,0 +1,121 @@
+import type { Status } from "./types";
+
+export const MOCHA = {
+  rosewater: "#f5e0dc", flamingo: "#f2cdcd", pink: "#f5c2e7", mauve: "#cba6f7", red: "#f38ba8",
+  maroon: "#eba0ac", peach: "#fab387", yellow: "#f9e2af", green: "#a6e3a1", teal: "#94e2d5",
+  sky: "#89dceb", sapphire: "#74c7ec", blue: "#89b4fa", lavender: "#b4befe", text: "#cdd6f4",
+  subtext1: "#bac2de", subtext0: "#a6adc8", overlay2: "#9399b2", overlay1: "#7f849c", overlay0: "#6c7086",
+  surface2: "#585b70", surface1: "#45475a", surface0: "#313244", base: "#1e1e2e", mantle: "#181825", crust: "#11111b",
+} as const;
+export type CatppuccinColor = keyof typeof MOCHA;
+
+export type HoverModifier = "Shift" | "Alt" | "Control" | "none" | "off";
+
+export interface Settings {
+  theme: { colors: Record<CatppuccinColor, string>; font: string };
+  /** null: no underline for that status. */
+  statusColors: Record<Status, string | null>;
+  popup: { hoverModifier: HoverModifier; click: boolean };
+  readings: {
+    ruby: "off" | "unknown" | "all";
+    colors: "off" | "hover" | "always";
+    classColors: [string, string, string, string, string];
+  };
+  skipCode: boolean;
+  /** Hostnames where glean does nothing. */
+  disabledSites: string[];
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: { colors: { ...MOCHA }, font: "sans-serif" },
+  statusColors: { unknown: MOCHA.red, learning: MOCHA.yellow, tracked: MOCHA.mauve, known: null, ignored: null },
+  popup: { hoverModifier: "Shift", click: true },
+  readings: {
+    ruby: "off",
+    colors: "off",
+    classColors: [MOCHA.red, MOCHA.peach, MOCHA.green, MOCHA.blue, MOCHA.subtext0],
+  },
+  skipCode: true,
+  disabledSites: [],
+};
+
+const ENUMS: Record<string, readonly string[]> = {
+  "popup.hoverModifier": ["Shift", "Alt", "Control", "none", "off"],
+  "readings.ruby": ["off", "unknown", "all"],
+  "readings.colors": ["off", "hover", "always"],
+};
+const COLOR = /^#[0-9a-fA-F]{3,8}$/;
+const isColorPath = (p: string) => p.startsWith("theme.colors.") || p.startsWith("statusColors.") || p === "readings.classColors";
+const nullable = (p: string) => p.startsWith("statusColors.");
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+function mergeValue(base: unknown, value: unknown, path: string, errors: string[]): unknown {
+  if (isObj(base)) {
+    if (!isObj(value)) { errors.push(`${path}: expected an object`); return base; }
+    const out: Record<string, unknown> = { ...base };
+    for (const [k, v] of Object.entries(value)) {
+      const p = path ? `${path}.${k}` : k;
+      if (!(k in base)) { errors.push(`${p}: unknown setting`); continue; }
+      out[k] = mergeValue(base[k], v, p, errors);
+    }
+    return out;
+  }
+  if (value === null && nullable(path)) return null;
+  if (Array.isArray(base)) {
+    const ok = Array.isArray(value) && value.every((x) => typeof x === "string")
+      && (path !== "readings.classColors" || (value.length === 5 && value.every((x) => COLOR.test(x))));
+    if (!ok) { errors.push(`${path}: expected ${path === "readings.classColors" ? "5 colours" : "a list of strings"}`); return base; }
+    return [...value];
+  }
+  const expected = base === null ? "string" : typeof base;
+  if (typeof value !== expected) { errors.push(`${path}: expected a ${expected}`); return base; }
+  if (ENUMS[path] && !ENUMS[path].includes(value as string)) {
+    errors.push(`${path}: expected one of ${ENUMS[path].join(", ")}`);
+    return base;
+  }
+  if (isColorPath(path) && !COLOR.test(value as string)) { errors.push(`${path}: expected a colour like #89b4fa`); return base; }
+  return value;
+}
+
+/** Apply layers over base (later layers win). Bad values are reported in errors and skipped. */
+export function mergeSettings(base: Settings, ...layers: unknown[]): { settings: Settings; errors: string[] } {
+  const errors: string[] = [];
+  let s: unknown = base;
+  for (const layer of layers) if (layer !== undefined) s = mergeValue(s, layer, "", errors);
+  return { settings: structuredClone(s) as Settings, errors };
+}
+
+async function managed(): Promise<Record<string, unknown>> {
+  try {
+    return (await browser.storage.managed.get(null)) ?? {};
+  } catch {
+    return {}; // no policy set
+  }
+}
+
+/** Defaults ← local settings ← managed (policy) settings. */
+export async function loadSettings(): Promise<Settings> {
+  const { settings: local } = await browser.storage.local.get("settings");
+  const r = mergeSettings(DEFAULT_SETTINGS, local ?? {}, await managed());
+  for (const e of r.errors) console.warn(`glean: setting ignored: ${e}`);
+  return r.settings;
+}
+
+/** The parts of the settings set by policy (shown locked in the options page). */
+export function loadManagedSettings(): Promise<Record<string, unknown>> {
+  return managed();
+}
+
+/** Merge a patch into the locally stored settings. */
+export async function saveSettings(patch: unknown): Promise<void> {
+  const { settings: local } = await browser.storage.local.get("settings");
+  const merged = deepMerge(isObj(local) ? local : {}, patch);
+  await browser.storage.local.set({ settings: merged });
+}
+
+function deepMerge(a: Record<string, unknown>, b: unknown): Record<string, unknown> {
+  if (!isObj(b)) return a;
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = isObj(v) && isObj(out[k]) ? deepMerge(out[k] as Record<string, unknown>, v) : v;
+  return out;
+}
