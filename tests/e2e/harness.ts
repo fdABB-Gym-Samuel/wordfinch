@@ -41,7 +41,17 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     if (!path.startsWith(FIXTURES)) { res.writeHead(403).end(); return; }
     try {
       const body = await readFile(path);
-      res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" }).end(body);
+      const type = TYPES[extname(path)] ?? "application/octet-stream";
+      // byte ranges: Chromium only seeks in media served with them
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+      if (range) {
+        const start = range[1] ? Number(range[1]) : body.length - Number(range[2]);
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+        res.writeHead(206, { "content-type": type, "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${body.length}`, "content-length": end - start + 1 })
+          .end(body.subarray(start, end + 1));
+        return;
+      }
+      res.writeHead(200, { "content-type": type, "accept-ranges": "bytes" }).end(body);
     } catch { res.writeHead(404).end(); }
   });
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
@@ -116,7 +126,8 @@ export async function launch(name: BrowserName, server: FixtureServer, host: Hos
     headless: true,
     pipe: name === "chromium",
     enableExtensions: name === "chromium",
-    args: name === "chromium" ? ["--no-sandbox"] : [],
+    args: name === "chromium" ? ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"] : [],
+    extraPrefsFirefox: name === "firefox" ? { "media.autoplay.default": 0, "media.autoplay.blocking_policy": 0 } : undefined,
     // Firefox only lets the driver script extension pages with this set.
     env: name === "firefox"
       ? { ...process.env, HOME: resolve(dir, "home"), MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" }

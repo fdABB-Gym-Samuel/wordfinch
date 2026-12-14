@@ -1,0 +1,85 @@
+// The content-script side of the YouTube page-world script (src/entrypoints/youtube-main.content.ts).
+// Everything that comes back is untrusted: checked for shape, used only as data.
+
+export interface Track { languageCode: string; kind: string; baseUrl: string; name: string }
+export interface VideoInfo { videoId: string | null; title: string; tracks: Track[] }
+
+const OUT = "glean-yt";
+const IN = "glean-yt-main";
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+export class YouTubeBridge {
+  private nextId = 1;
+  private waiting = new Map<number, (data: Record<string, unknown>) => void>();
+  private subtitleListeners = new Set<(url: string, body: string) => void>();
+  private abort = new AbortController();
+
+  constructor() {
+    addEventListener("message", (e) => {
+      if (e.source !== window || e.data?.source !== IN) return;
+      const d = e.data as Record<string, unknown>;
+      if (d.type === "timedtext") {
+        for (const l of this.subtitleListeners) l(str(d.url), str(d.body));
+        return;
+      }
+      const w = typeof d.id === "number" ? this.waiting.get(d.id) : undefined;
+      if (w) { this.waiting.delete(d.id as number); w(d); }
+    }, { signal: this.abort.signal });
+  }
+
+  destroy(): void {
+    this.abort.abort();
+    this.waiting.clear();
+    this.subtitleListeners.clear();
+  }
+
+  private ask(type: string, extra: Record<string, unknown> = {}, timeoutMs = 5000): Promise<Record<string, unknown>> {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => { this.waiting.delete(id); reject(new Error(`YouTube page didn't answer ${type}`)); }, timeoutMs);
+      this.waiting.set(id, (d) => { clearTimeout(t); resolve(d); });
+      window.postMessage({ source: OUT, type, id, ...extra }, location.origin);
+    });
+  }
+
+  async video(): Promise<VideoInfo> {
+    const d = await this.ask("tracks");
+    const tracks = Array.isArray(d.tracks) ? (d.tracks as Record<string, unknown>[]).map((t) => ({
+      languageCode: str(t?.languageCode), kind: str(t?.kind), baseUrl: str(t?.baseUrl), name: str(t?.name),
+    })).filter((t) => t.languageCode) : [];
+    return { videoId: typeof d.videoId === "string" ? d.videoId : null, title: str(d.title), tracks };
+  }
+
+  /** Ask the player for a track and wait for the subtitle file it downloads; returns that download's URL. */
+  async enable(languageCode: string, videoId: string | null, timeoutMs = 10_000): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const done = (fn: () => void) => { clearTimeout(t); this.subtitleListeners.delete(listener); fn(); };
+      const listener = (url: string) => {
+        try {
+          const p = new URL(url).searchParams;
+          if (p.get("lang") === languageCode && !p.get("tlang") && (!videoId || !p.get("v") || p.get("v") === videoId)) done(() => resolve(url));
+        } catch { /* not a URL */ }
+      };
+      const t = setTimeout(() => done(() => reject(new Error("the player didn't load the subtitles"))), timeoutMs);
+      this.subtitleListeners.add(listener);
+      this.ask("enable", { languageCode }).catch((e) => done(() => reject(e)));
+    });
+  }
+
+  /** Fetch a subtitle URL from the page (with the player's token in it). */
+  async fetch(url: string): Promise<string> {
+    const d = await this.ask("fetch", { url }, 15_000);
+    if (d.error) throw new Error(str(d.error));
+    return str(d.body);
+  }
+}
+
+/** A subtitle URL like `template` (keeping the player's token and client parameters), for json3, with extra params. */
+export function subtitleUrl(template: string, base: string | null, extra: Record<string, string> = {}): string {
+  const t = new URL(template);
+  const u = base ? new URL(base, t.origin) : new URL(t.href);
+  for (const [k, v] of t.searchParams) if (!u.searchParams.has(k) && !["lang", "tlang", "kind", "name", "fmt"].includes(k)) u.searchParams.set(k, v);
+  u.searchParams.set("fmt", "json3");
+  for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
+  return u.href;
+}

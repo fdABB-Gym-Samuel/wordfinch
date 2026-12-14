@@ -29,6 +29,10 @@ export class PopupController {
   private frame = 0;
   private abort = new AbortController();
   private requestId = 0;
+  private lastEl: Element | null = null;
+  /** Called when the popup opens on a word element (null for a selection) and when it closes. */
+  onOpen: (el: Element | null) => void = () => {};
+  onClose: () => void = () => {};
 
   constructor(private ctx: ContentScriptContext, private page: PageController, private settings: Settings) {
     this.state.onStatus = (s) => this.setStatus(s);
@@ -78,8 +82,10 @@ export class PopupController {
   }
 
   close(): void {
+    const wasOpen = this.state.open;
     this.state.open = false;
     this.requestId++;
+    if (wasOpen) this.onClose();
   }
 
   private isOwn(target: EventTarget | null): boolean {
@@ -137,6 +143,7 @@ export class PopupController {
     if (!text || Array.from(text).length > MAX_SELECTION || !node || node.nodeType !== Node.TEXT_NODE) return;
     if (!this.page.owns(node)) return;
     const rect = sel.getRangeAt(0).getBoundingClientRect();
+    this.lastEl = node.parentElement;
     const source = this.page.wordAt(node.parentElement)?.info.text ?? (node as Text).data;
     const start = Math.max(0, source.indexOf(text));
     const sentence = sentenceAround(source, start, start + text.length);
@@ -158,6 +165,7 @@ export class PopupController {
     const { token, text } = hit.info;
     if (!fromClick && this.state.open && this.state.key === token.key && this.state.anchor.top === rect.top) return true;
     const surface = text.slice(token.start, token.end);
+    this.lastEl = hit.el;
     const id = ++this.requestId;
     send({ type: "lookup", lang: this.page.lang, text: surface }).then((entries) => {
       if (id !== this.requestId) return;
@@ -172,6 +180,7 @@ export class PopupController {
       anchor: { left: rect.left, top: rect.top, bottom: rect.bottom },
       open: true,
     });
+    this.onOpen(this.lastEl);
   }
 
   private saveCard() {

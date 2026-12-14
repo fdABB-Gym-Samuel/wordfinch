@@ -1,0 +1,82 @@
+// Runs in YouTube's own page world (not the extension's), because only YouTube's player can
+// download subtitles now: the subtitle URLs need a proof-of-origin token the player makes.
+// This script asks the player for a track, passes on what the player downloads, and lists the
+// tracks. It talks to glean's content script with window.postMessage (tagged "glean-yt").
+//
+// Kept tiny on purpose: everything it hands over is treated as untrusted data on the other side.
+const IN = "glean-yt";
+const OUT = "glean-yt-main";
+
+export default defineContentScript({
+  matches: import.meta.env.MODE === "test"
+    ? ["*://www.youtube.com/*", "*://m.youtube.com/*", "http://127.0.0.1/*"]
+    : ["*://www.youtube.com/*", "*://m.youtube.com/*"],
+  world: "MAIN",
+  runAt: "document_start",
+  main() {
+    if (location.hostname === "127.0.0.1" && !document.documentElement) return;
+    const post = (msg: Record<string, unknown>) => window.postMessage({ source: OUT, ...msg }, location.origin);
+    const isSubs = (url: string) => url.includes("/api/timedtext");
+    const captured: { url: string; body: string }[] = [];
+    const seen = (url: string, body: string) => {
+      captured.push({ url, body });
+      if (captured.length > 20) captured.shift();
+      post({ type: "timedtext", url, body });
+    };
+
+    // Pass on subtitle downloads the player makes (XHR and fetch).
+    const open = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {
+      const u = String(url);
+      if (isSubs(u)) this.addEventListener("load", () => { if (typeof this.responseText === "string") seen(new URL(u, location.href).href, this.responseText); });
+      return (open as (...a: unknown[]) => void).call(this, method, url, ...rest);
+    } as typeof XMLHttpRequest.prototype.open;
+    const originalFetch = window.fetch;
+    window.fetch = async function (input: RequestInfo | URL, init?: RequestInit) {
+      const res = await originalFetch.call(this, input, init);
+      const u = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (isSubs(u)) res.clone().text().then((body) => seen(new URL(u, location.href).href, body), () => {});
+      return res;
+    };
+
+    const player = () => document.getElementById("movie_player") as (HTMLElement & {
+      getPlayerResponse?(): unknown; loadModule?(m: string): void; setOption?(m: string, o: string, v: unknown): void;
+    }) | null;
+
+    window.addEventListener("message", async (e) => {
+      if (e.source !== window || e.data?.source !== IN) return;
+      const { type, id } = e.data;
+      if (type === "tracks") {
+        const pr = player()?.getPlayerResponse?.() as {
+          videoDetails?: { videoId?: string; title?: string };
+          captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: { languageCode?: string; kind?: string; baseUrl?: string; name?: { simpleText?: string } }[] } };
+        } | undefined;
+        const tracks = (pr?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? []).map((t) => ({
+          languageCode: t.languageCode ?? "", kind: t.kind ?? "", baseUrl: t.baseUrl ?? "", name: t.name?.simpleText ?? "",
+        }));
+        post({ type: "tracks", id, videoId: pr?.videoDetails?.videoId ?? null, title: pr?.videoDetails?.title ?? "", tracks });
+      } else if (type === "enable") {
+        // already downloaded? hand it over again; otherwise ask the player for it
+        const lang = String(e.data.languageCode);
+        const prior = captured.filter((c) => new URL(c.url).searchParams.get("lang") === lang && !new URL(c.url).searchParams.get("tlang")).at(-1);
+        if (prior) post({ type: "timedtext", url: prior.url, body: prior.body });
+        else {
+          const p = player();
+          p?.loadModule?.("captions");
+          p?.setOption?.("captions", "track", { languageCode: lang });
+        }
+        post({ type: "enabled", id });
+      } else if (type === "fetch") {
+        // a variant of a subtitle URL the player made (other format, translation): from the page, like the player
+        try {
+          const url = new URL(String(e.data.url), location.href);
+          if (!isSubs(url.pathname) || url.origin !== location.origin) throw new Error("not a subtitle URL");
+          const res = await originalFetch(url.href, { credentials: "include" });
+          post({ type: "fetched", id, body: await res.text() });
+        } catch (err) {
+          post({ type: "fetched", id, error: String(err) });
+        }
+      }
+    });
+  },
+});

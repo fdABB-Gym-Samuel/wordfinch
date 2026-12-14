@@ -2,6 +2,7 @@ import type { TabMessage } from "../core/messages";
 import { loadSettings, type Settings } from "../core/settings";
 import { PageController } from "../page/controller";
 import { PopupController } from "../page/popup";
+import { YouTubeController } from "../youtube/controller";
 import { detectLanguage } from "../packs/detect";
 
 const SAMPLE = 20_000;
@@ -28,8 +29,19 @@ export default defineContentScript({
       controller = new PageController(lang, settings);
       controller.start();
       popup = new PopupController(ctx, controller, settings);
+      popup.onOpen = (el) => youtube?.onPopupOpen(el);
+      popup.onClose = () => youtube?.onPopupClose();
       popup.start().catch((e) => console.warn("glean: popup failed to start", e));
     };
+
+    // YouTube: glean's own subtitles (they're page text, so the reader above handles their words)
+    let youtube: YouTubeController | null = null;
+    const isYouTube = /(^|\.)youtube\.com$/.test(location.hostname)
+      || (import.meta.env.MODE === "test" && !!document.querySelector("#movie_player[data-glean-fake]"));
+    if (isYouTube) {
+      youtube = new YouTubeController(settings, { startPage: start });
+      youtube.start();
+    }
 
     browser.runtime.onMessage.addListener((msg: unknown) => {
       const m = msg as TabMessage;
@@ -50,6 +62,7 @@ export default defineContentScript({
       settings = await loadSettings();
       controller?.updateSettings(settings);
       popup?.updateSettings(settings);
+      youtube?.updateSettings(settings);
     });
 
     const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE));
