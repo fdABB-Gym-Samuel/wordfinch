@@ -1,7 +1,7 @@
 // Finds the text nodes glean may read: visible ones first, the rest when the
 // page is idle, and new or changed ones as the page updates.
 
-const SKIP = "input, textarea, select, script, style, noscript, template, svg, [contenteditable]:not([contenteditable='false']), [data-glean-ui]";
+const SKIP = "input, textarea, select, script, style, noscript, template, svg, rt, rp, [contenteditable]:not([contenteditable='false']), [data-glean-ui]";
 const SKIP_CODE = ", code, pre, kbd, samp";
 const CHUNK = 200;
 

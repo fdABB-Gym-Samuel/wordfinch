@@ -1,6 +1,6 @@
 import { createHandler } from "../core/handler";
 import type { Request, TabMessage } from "../core/messages";
-import { MOCHA } from "../core/settings";
+import { MOCHA, saveSettings } from "../core/settings";
 import { StatusStore } from "../core/statuses";
 import { getPack } from "../packs/registry";
 
@@ -23,6 +23,9 @@ export default defineBackground(() => {
   browser.runtime.onMessage.addListener((req: unknown, sender) => {
     if (import.meta.env.MODE === "test" && (req as { type?: string })?.type === "__openPage") {
       return browser.tabs.create({ url: browser.runtime.getURL((req as { path: string }).path as "/") }).then(() => null);
+    }
+    if (import.meta.env.MODE === "test" && (req as { type?: string })?.type === "__saveSettings") {
+      return saveSettings((req as { patch: unknown }).patch).then(() => null);
     }
     if (!req || typeof req !== "object" || !("type" in req)) return undefined;
     return handler(req as Request, { tabId: sender.tab?.id });

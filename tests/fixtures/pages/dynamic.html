@@ -3,9 +3,11 @@
 <body><p id="a">我想你们在家里学习中文。</p><p id="b">今天天气很好。</p>
 <script>
   // Like a framework re-render: replace every text node with a new one after 1 s.
+  // Like a framework, it renders from its own copy of the text, not from the DOM.
   window.__replaced = false;
+  const texts = Array.from(document.querySelectorAll("p"), (p) => p.textContent);
   setTimeout(() => {
-    for (const p of document.querySelectorAll("p")) p.replaceChildren(document.createTextNode(p.textContent));
+    document.querySelectorAll("p").forEach((p, i) => p.replaceChildren(document.createTextNode(texts[i])));
     window.__replaced = true;
   }, 1000);
 </script></body></html>

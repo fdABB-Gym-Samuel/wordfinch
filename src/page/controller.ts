@@ -3,6 +3,8 @@ import { computeScore, type Score } from "../core/score";
 import type { Settings } from "../core/settings";
 import type { Status } from "../core/types";
 import { HighlightLayer } from "./highlights";
+import { hitTest } from "./hit";
+import { RubyLayer } from "./ruby";
 import { Scanner } from "./scan";
 
 const MAX_NODES = 100;
@@ -14,6 +16,9 @@ interface NodeState { text: string; tokens: AnalyzedToken[] }
 export class PageController {
   private scanner: Scanner;
   private layer: HighlightLayer;
+  private ruby = new RubyLayer();
+  private abort = new AbortController();
+  private hoverFrame = 0;
   private state = new Map<Text, NodeState>();
   private queue: Text[] = [];
   private busy = false;
@@ -27,7 +32,7 @@ export class PageController {
       const nodes = this.nodesOf.get(e.target);
       if (e.isIntersecting) {
         this.near.add(e.target);
-        for (const n of nodes ?? []) { const s = this.state.get(n); if (s) this.layer.paint(n, s.tokens); }
+        for (const n of [...(nodes ?? [])]) this.paint(n);
       } else {
         this.near.delete(e.target);
         for (const n of nodes ?? []) this.layer.forget(n);
@@ -46,10 +51,21 @@ export class PageController {
   start(): void {
     document.documentElement.dataset.gleanLang = this.lang;
     this.scanner.start();
+    addEventListener("pointermove", (e) => {
+      if (this.settings.readings.colors !== "hover") return;
+      cancelAnimationFrame(this.hoverFrame);
+      const { clientX: x, clientY: y } = e;
+      this.hoverFrame = requestAnimationFrame(() => {
+        const hit = hitTest(x, y, (n) => this.tokensOf(n));
+        this.layer.setHover(hit?.node ?? null, hit?.token ?? null);
+      });
+    }, { passive: true, signal: this.abort.signal });
   }
 
   stop(): void {
     this.stopped = true;
+    this.abort.abort();
+    this.ruby.restoreAll();
     this.scanner.stop();
     this.io.disconnect();
     this.layer.destroy();
@@ -58,8 +74,16 @@ export class PageController {
   }
 
   updateSettings(settings: Settings): void {
+    const old = this.settings;
     this.settings = settings;
     this.layer.restyle(settings);
+    if (old.readings.colors !== settings.readings.colors) this.layer.setHover(null, null);
+    if (old.readings.ruby !== settings.readings.ruby) this.ruby.restoreAll();   // restored text comes back through the scanner
+    if (old.readings.colors !== settings.readings.colors || old.readings.ruby !== settings.readings.ruby) this.repaintAll();
+  }
+
+  private repaintAll() {
+    for (const node of [...this.state.keys()]) this.paint(node);
   }
 
   tokensOf(node: Text): AnalyzedToken[] | undefined {
@@ -84,6 +108,7 @@ export class PageController {
   }
 
   applyChanges(changes: Record<string, Status>): void {
+    if (this.settings.readings.ruby !== "off" && this.ruby.active) this.ruby.restoreAll();   // re-applied as text comes back
     for (const [node, s] of this.state) {
       if (!node.isConnected) { this.state.delete(node); this.layer.forget(node); continue; }
       let changed = false;
@@ -149,7 +174,15 @@ export class PageController {
 
   private paint(node: Text) {
     const s = this.state.get(node);
-    if (s && node.parentElement && this.near.has(node.parentElement)) this.layer.paint(node, s.tokens);
+    if (!s || !node.parentElement || !this.near.has(node.parentElement)) return;
+    const mode = this.settings.readings.ruby;
+    if (mode !== "off" && this.ruby.apply(node, s.tokens, mode)) {
+      // replaced by ruby markup: its new text nodes arrive through the scanner
+      this.state.delete(node);
+      this.layer.forget(node);
+      return;
+    }
+    this.layer.paint(node, s.tokens);
   }
 
   private prune() {
