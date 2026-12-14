@@ -11,11 +11,11 @@
     "statusColors": {
       "type": "object",
       "properties": {
-        "unknown": { "type": ["string", "null"] },
-        "learning": { "type": ["string", "null"] },
-        "known": { "type": ["string", "null"] },
-        "tracked": { "type": ["string", "null"] },
-        "ignored": { "type": ["string", "null"] }
+        "unknown": { "type": "string" },
+        "learning": { "type": "string" },
+        "known": { "type": "string" },
+        "tracked": { "type": "string" },
+        "ignored": { "type": "string" }
       }
     },
     "popup": {

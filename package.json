@@ -9,7 +9,7 @@
     "build:test": "node scripts/build-zh-data.ts && wxt build -b firefox --mv3 --mode test && wxt build -b chrome --mode test",
     "dev": "wxt",
     "test": "vitest run --project unit",
-    "e2e": "vitest run --project e2e",
+    "e2e": "pnpm build:test && vitest run --project e2e",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "postinstall": "wxt prepare"
   },

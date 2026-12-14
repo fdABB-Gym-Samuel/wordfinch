@@ -1,0 +1,87 @@
+import type { AnalyzedToken, Request, TabMessage } from "./messages";
+import type { StatusStore } from "./statuses";
+import type { LanguagePack, Status } from "./types";
+import { parseWordList } from "./wordlist";
+
+export interface HandlerDeps {
+  getPack(id: string): Promise<LanguagePack>;
+  store(): Promise<StatusStore>;
+  setBadge(tabId: number, text: string): void;
+  broadcast(msg: TabMessage): void;
+}
+
+/** The background's request handler. Never rejects: errors become { error } replies. */
+export function createHandler(deps: HandlerDeps) {
+  let store: Promise<StatusStore> | null = null;
+  const db = () => (store ??= deps.store());
+  const stats = { analyze: 0 };
+
+  async function setStatus(lang: string, changes: Record<string, Status>) {
+    const previous = await (await db()).set(lang, changes);
+    deps.broadcast({ type: "statusesChanged", lang, changes });
+    return previous;
+  }
+
+  async function handle(req: Request, sender: { tabId?: number }): Promise<unknown> {
+    switch (req.type) {
+      case "analyze": {
+        stats.analyze++;
+        const pack = await deps.getPack(req.lang);
+        const tokens = req.texts.map((t) => pack.segment(t));
+        const keys = [...new Set(tokens.flat().flatMap((t) => (t.key === null ? [] : [t.key])))];
+        const statuses = await (await db()).get(req.lang, keys);
+        const readings = new Map(keys.map((k) => [k, pack.readingOf?.(k) ?? null]));
+        return tokens.map((list) => list.map((t): AnalyzedToken => {
+          if (t.key === null) return { ...t, status: "unknown" };
+          const segments = readings.get(t.key);
+          return segments ? { ...t, status: statuses.get(t.key)!, segments } : { ...t, status: statuses.get(t.key)! };
+        }));
+      }
+      case "lookup":
+        return (await deps.getPack(req.lang)).lookup(req.text);
+      case "setStatus":
+        return setStatus(req.lang, req.changes);
+      case "score":
+        if (sender.tabId !== undefined) deps.setBadge(sender.tabId, req.score.percent === null ? "" : String(req.score.percent));
+        return null;
+      case "exportStatuses":
+        return (await db()).exportAll();
+      case "importStatuses": {
+        const s = await db();
+        const before = (await s.exportAll()).statuses;
+        const n = await s.importAll(req.data, req.mode);
+        // tell every page to repaint: words that are gone become unknown, then the current state
+        const byLang = new Map<string, Record<string, Status>>();
+        for (const r of before) {
+          if (!byLang.has(r.lang)) byLang.set(r.lang, {});
+          byLang.get(r.lang)![r.key] = "unknown";
+        }
+        for (const r of (await s.exportAll()).statuses) {
+          if (!byLang.has(r.lang)) byLang.set(r.lang, {});
+          byLang.get(r.lang)![r.key] = r.status;
+        }
+        for (const [lang, changes] of byLang) deps.broadcast({ type: "statusesChanged", lang, changes });
+        return n;
+      }
+      case "importWordList": {
+        const pack = await deps.getPack(req.lang);
+        const changes: Record<string, Status> = {};
+        for (const w of parseWordList(req.text, req.column)) changes[pack.normalize(w)] = req.status;
+        await setStatus(req.lang, changes);
+        return Object.keys(changes).length;
+      }
+      case "stats":
+        return { ...stats };
+      default:
+        throw new Error(`unknown request "${(req as { type?: unknown }).type}"`);
+    }
+  }
+
+  return async (req: Request, sender: { tabId?: number }): Promise<unknown> => {
+    try {
+      return await handle(req, sender);
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : String(e) };
+    }
+  };
+}

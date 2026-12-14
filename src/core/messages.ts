@@ -1,0 +1,50 @@
+import type { Score } from "./score";
+import type { StatusExport } from "./statuses";
+import type { Entry, ReadingSegment, Status, Token } from "./types";
+
+export interface AnalyzedToken extends Token { status: Status; segments?: ReadingSegment[] }
+
+/** Requests to the background. */
+export type Request =
+  | { type: "analyze"; lang: string; texts: string[] }
+  | { type: "lookup"; lang: string; text: string }
+  | { type: "setStatus"; lang: string; changes: Record<string, Status> }
+  | { type: "score"; score: Score }
+  | { type: "exportStatuses" }
+  | { type: "importStatuses"; data: unknown; mode: "merge" | "replace" }
+  | { type: "importWordList"; lang: string; text: string; column?: number; status: Status }
+  | { type: "stats" };
+
+export type ResponseOf<R extends Request> =
+  R extends { type: "analyze" } ? AnalyzedToken[][]
+  : R extends { type: "lookup" } ? Entry[]
+  : R extends { type: "setStatus" } ? Record<string, Status>
+  : R extends { type: "score" } ? null
+  : R extends { type: "exportStatuses" } ? StatusExport
+  : R extends { type: "importStatuses" | "importWordList" } ? number
+  : R extends { type: "stats" } ? { analyze: number }
+  : never;
+
+/** Messages to content scripts. */
+export type TabMessage =
+  | { type: "statusesChanged"; lang: string; changes: Record<string, Status> }
+  | { type: "collectUnknown" }
+  | { type: "getScore" };
+
+export type TabResponseOf<M extends TabMessage> =
+  M extends { type: "collectUnknown" } ? { lang: string; keys: string[] } | null
+  : M extends { type: "getScore" } ? Score | null
+  : null;
+
+function unwrap<T>(reply: unknown): T {
+  if (reply && typeof reply === "object" && "error" in reply) throw new Error(String((reply as { error: unknown }).error));
+  return reply as T;
+}
+
+export async function send<R extends Request>(req: R): Promise<ResponseOf<R>> {
+  return unwrap(await browser.runtime.sendMessage(req));
+}
+
+export async function sendToTab<M extends TabMessage>(tabId: number, msg: M): Promise<TabResponseOf<M>> {
+  return unwrap(await browser.tabs.sendMessage(tabId, msg));
+}

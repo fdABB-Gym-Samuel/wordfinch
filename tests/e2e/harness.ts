@@ -1,5 +1,10 @@
 // End-to-end harness: real Firefox and Chromium (from the nix dev shell) with
-// the built extension installed, plus a local server for fixture pages.
+// the test build of the extension installed, plus a local server for fixture pages.
+//
+// Test builds (`--mode test`) add a relay to the content script: a page can
+// window.postMessage({ gleanTest: id, req }) and gets { gleanTestReply: id, res }
+// back, where res is the background's answer to req. The background also answers
+// { type: "__openPage", path } by opening that extension page in a new tab.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, extname } from "node:path";
@@ -11,17 +16,15 @@ export type BrowserName = "firefox" | "chromium";
 const ROOT = resolve(import.meta.dirname, "../..");
 const FIXTURES = resolve(ROOT, "tests/fixtures/pages");
 const OUTPUT: Record<BrowserName, string> = {
-  firefox: resolve(ROOT, ".output/firefox-mv3"),
-  chromium: resolve(ROOT, ".output/chrome-mv3"),
+  firefox: resolve(ROOT, ".output/firefox-mv3-test"),
+  chromium: resolve(ROOT, ".output/chrome-mv3-test"),
 };
-// Firefox gives each install a random internal UUID; pin it so tests can open
-// extension pages (moz-extension://<uuid>/...).
-const FIREFOX_UUID = "6a1c1d2e-0b7f-4c55-9d38-6f0e5a3b9c11";
-const GECKO_ID = "glean@fdabb-gym-samuel";
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
 
-export async function startFixtureServer(): Promise<{ url(path: string): string; close(): Promise<void> }> {
+export interface FixtureServer { url(path: string): string; close(): Promise<void> }
+
+export async function startFixtureServer(): Promise<FixtureServer> {
   const server = createServer(async (req, res) => {
     const path = resolve(FIXTURES, "." + decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));
     if (!path.startsWith(FIXTURES)) { res.writeHead(403).end(); return; }
@@ -38,18 +41,30 @@ export async function startFixtureServer(): Promise<{ url(path: string): string;
   };
 }
 
+/** Ask the background something through the test relay of the content script in `page`. */
+export function relay<T = unknown>(page: Page, req: unknown): Promise<T> {
+  return page.evaluate((r) => new Promise((ok) => {
+    const id = Math.random().toString(36).slice(2);
+    const onMsg = (e: MessageEvent) => {
+      if (e.source === window && e.data?.gleanTestReply === id) { removeEventListener("message", onMsg); ok(e.data.res); }
+    };
+    addEventListener("message", onMsg);
+    postMessage({ gleanTest: id, req: r }, "*");
+  }), req as never) as Promise<T>;
+}
+
 export interface Launched {
   browser: Browser;
   name: BrowserName;
-  /** Base URL of the extension's own pages, e.g. `${base}/popup.html`. */
-  extensionBase: string;
   open(url: string): Promise<Page>;
-  /** Send a runtime message to the background from an extension page. */
+  /** Send a request to the background (through a helper page's relay). */
   bg<T = unknown>(req: unknown): Promise<T>;
+  /** Open an extension page (e.g. "popup.html?tab=3") and return it. */
+  extensionPage(path: string): Promise<Page>;
   close(): Promise<void>;
 }
 
-export async function launch(name: BrowserName): Promise<Launched> {
+export async function launch(name: BrowserName, server: FixtureServer): Promise<Launched> {
   const executablePath = name === "firefox" ? process.env.GLEAN_FIREFOX_BIN : process.env.GLEAN_CHROMIUM_BIN;
   if (!executablePath) throw new Error(`set GLEAN_${name.toUpperCase()}_BIN (run inside \`nix develop\`)`);
   const browser = await puppeteer.launch({
@@ -59,33 +74,36 @@ export async function launch(name: BrowserName): Promise<Launched> {
     pipe: name === "chromium",
     enableExtensions: name === "chromium",
     args: name === "chromium" ? ["--no-sandbox"] : [],
-    extraPrefsFirefox: name === "firefox"
-      ? { "extensions.webextensions.uuids": JSON.stringify({ [GECKO_ID]: FIREFOX_UUID }) }
-      : undefined,
   });
-  const ext = await browser.installExtension(OUTPUT[name]);
-  const extensionBase = name === "firefox" ? `moz-extension://${FIREFOX_UUID}` : `chrome-extension://${ext.id}`;
+  await browser.installExtension(OUTPUT[name]);
   let helper: Page | null = null;
-  const launched: Launched = {
-    browser, name, extensionBase,
-    async open(url) {
-      const page = await browser.newPage();
-      await page.goto(url);
-      return page;
-    },
+  const open = async (url: string) => {
+    const page = await browser.newPage();
+    await page.goto(url);
+    await page.waitForFunction(() => document.documentElement.dataset.glean === "ready", { timeout: 10_000 });
+    return page;
+  };
+  return {
+    browser, name, open,
     async bg<T>(req: unknown) {
-      if (!helper || helper.isClosed()) {
-        helper = await browser.newPage();
-        await helper.goto(`${extensionBase}/test.html`);
+      if (!helper || helper.isClosed()) helper = await open(server.url("hello.html"));
+      return relay<T>(helper, req);
+    },
+    async extensionPage(path) {
+      const before = new Set(await browser.pages());
+      await this.bg({ type: "__openPage", path });
+      for (let i = 0; i < 100; i++) {
+        const page = (await browser.pages()).find((p) => !before.has(p) && /^(moz|chrome)-extension:/.test(p.url()));
+        if (page) { await page.waitForFunction(() => document.readyState === "complete"); return page; }
+        await new Promise((r) => setTimeout(r, 100));
       }
-      return helper.evaluate((r) => (globalThis as any).chrome.runtime.sendMessage(r), req as any) as Promise<T>;
+      throw new Error(`extension page ${path} did not open`);
     },
     close: () => browser.close(),
   };
-  return launched;
 }
 
-export const BROWSERS: BrowserName[] = (process.env.GLEAN_BROWSERS?.split(",") as BrowserName[]) ?? ["firefox", "chromium"];
+export const BROWSERS: BrowserName[] = (process.env.GLEAN_BROWSERS?.split(",") as BrowserName[] | undefined) ?? ["firefox", "chromium"];
 
 /** Run a describe block once per browser. */
 export function forEachBrowser(fn: (name: BrowserName) => void): void {

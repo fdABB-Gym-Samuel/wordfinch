@@ -1,0 +1,94 @@
+import { beforeEach, expect, test } from "vitest";
+import { createHandler } from "../../src/core/handler";
+import type { TabMessage } from "../../src/core/messages";
+import { StatusStore } from "../../src/core/statuses";
+import type { LanguagePack } from "../../src/core/types";
+
+// A trivial pack: words are runs of non-spaces, keys lower-cased.
+const fakePack = (): LanguagePack => ({
+  id: "xx", name: "Test", bcp47: "en",
+  load: async () => {},
+  segment: (text) => Array.from(text.matchAll(/\S+|\s+/g), (m) => ({
+    start: m.index!, end: m.index! + m[0].length, key: /\S/.test(m[0]) ? m[0].toLowerCase() : null,
+  })),
+  normalize: (s) => s.toLowerCase(),
+  lookup: (s) => [{ headword: s, variants: [], reading: "", segments: [], senses: ["test"] }],
+  readingOf: (k) => (k === "foo" ? [{ text: "foo", reading: "fu", cls: 1 }] : null),
+});
+
+let dbn = 0;
+let db: string;
+let broadcasts: TabMessage[];
+let badges: [number, string][];
+const make = () => createHandler({
+  getPack: async (id) => { if (id !== "xx") throw new Error(`no language pack "${id}"`); return fakePack(); },
+  store: () => StatusStore.open(db),
+  setBadge: (tab, text) => badges.push([tab, text]),
+  broadcast: (m) => broadcasts.push(m),
+});
+
+beforeEach(() => { db = `h${dbn++}`; broadcasts = []; badges = []; });
+
+test("analyze returns tokens with statuses and readings", async () => {
+  const h = make();
+  await h({ type: "setStatus", lang: "xx", changes: { foo: "known" } }, {});
+  expect(await h({ type: "analyze", lang: "xx", texts: ["foo bar"] }, {})).toEqual([[
+    { start: 0, end: 3, key: "foo", status: "known", segments: [{ text: "foo", reading: "fu", cls: 1 }] },
+    { start: 3, end: 4, key: null, status: "unknown" },
+    { start: 4, end: 7, key: "bar", status: "unknown" },
+  ]]);
+});
+
+test("setStatus broadcasts and returns previous", async () => {
+  const h = make();
+  expect(await h({ type: "setStatus", lang: "xx", changes: { foo: "known" } }, {})).toEqual({ foo: "unknown" });
+  expect(broadcasts).toContainEqual({ type: "statusesChanged", lang: "xx", changes: { foo: "known" } });
+});
+
+test("score sets the sender tab's badge", async () => {
+  const h = make();
+  await h({ type: "score", score: { total: 4, understood: 3, unknownUnique: 1, percent: 75 } }, { tabId: 7 });
+  await h({ type: "score", score: { total: 0, understood: 0, unknownUnique: 0, percent: null } }, { tabId: 8 });
+  expect(badges).toEqual([[7, "75"], [8, ""]]);
+});
+
+test("word list import normalises through the pack and broadcasts", async () => {
+  const h = make();
+  expect(await h({ type: "importWordList", lang: "xx", text: "Foo\nbaz", status: "known" }, {})).toBe(2);
+  expect(broadcasts).toContainEqual({ type: "statusesChanged", lang: "xx", changes: { foo: "known", baz: "known" } });
+});
+
+test("status import broadcasts a reload of everything", async () => {
+  const h = make();
+  const data = { format: "glean-statuses", version: 1, statuses: [{ lang: "xx", key: "foo", status: "known", updated: 1 }] };
+  expect(await h({ type: "importStatuses", data, mode: "merge" }, {})).toBe(1);
+  expect(broadcasts).toContainEqual({ type: "statusesChanged", lang: "xx", changes: { foo: "known" } });
+});
+
+test("errors become replies", async () => {
+  const h = make();
+  expect(await h({ type: "analyze", lang: "nope", texts: ["x"] }, {})).toEqual({ error: expect.stringMatching(/no language pack/) });
+  expect(await h({ type: "bogus" } as never, {})).toEqual({ error: expect.stringMatching(/unknown request/) });
+});
+
+test("handler reloads after restart", async () => {
+  await make()({ type: "setStatus", lang: "xx", changes: { foo: "known" } }, {});
+  const fresh = make();   // a restarted background: new handler, same database
+  const [[first]] = (await fresh({ type: "analyze", lang: "xx", texts: ["foo"] }, {})) as { status: string }[][];
+  expect(first.status).toBe("known");
+});
+
+test("stats count analyze requests", async () => {
+  const h = make();
+  await h({ type: "analyze", lang: "xx", texts: ["a"] }, {});
+  expect(await h({ type: "stats" }, {})).toEqual({ analyze: 1 });
+});
+
+test("replace import tells pages which words became unknown", async () => {
+  const h = make();
+  await h({ type: "setStatus", lang: "xx", changes: { old: "known" } }, {});
+  broadcasts = [];
+  const data = { format: "glean-statuses", version: 1, statuses: [{ lang: "xx", key: "new", status: "known", updated: 1 }] };
+  await h({ type: "importStatuses", data, mode: "replace" }, {});
+  expect(broadcasts).toEqual([{ type: "statusesChanged", lang: "xx", changes: { old: "unknown", new: "known" } }]);
+});
