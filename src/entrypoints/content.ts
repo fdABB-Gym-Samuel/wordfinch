@@ -1,6 +1,7 @@
 import type { TabMessage } from "../core/messages";
 import { loadSettings, type Settings } from "../core/settings";
 import { PageController } from "../page/controller";
+import { PopupController } from "../page/popup";
 import { detectLanguage } from "../packs/detect";
 
 const SAMPLE = 20_000;
@@ -10,7 +11,8 @@ const WATCH_CHARS = 50_000;
 export default defineContentScript({
   matches: ["<all_urls>"],
   runAt: "document_idle",
-  async main() {
+  cssInjectionMode: "ui",
+  async main(ctx) {
     document.documentElement.dataset.glean = "ready";
     if (import.meta.env.MODE === "test") testRelay();
 
@@ -18,17 +20,20 @@ export default defineContentScript({
     if (settings.disabledSites.includes(location.hostname)) return;
 
     let controller: PageController | null = null;
+    let popup: PopupController | null = null;
     const start = (lang: string) => {
       if (controller) return;
       controller = new PageController(lang, settings);
       controller.start();
+      popup = new PopupController(ctx, controller, settings);
+      popup.start().catch((e) => console.warn("glean: popup failed to start", e));
     };
 
     browser.runtime.onMessage.addListener((msg: unknown) => {
       const m = msg as TabMessage;
       switch (m?.type) {
         case "statusesChanged":
-          if (controller?.lang === m.lang) controller.applyChanges(m.changes);
+          if (controller?.lang === m.lang) { controller.applyChanges(m.changes); popup?.onChanges(m.changes); }
           return undefined;
         case "collectUnknown":
           return Promise.resolve(controller ? { lang: controller.lang, keys: controller.allKeys("unknown") } : null);
@@ -42,6 +47,7 @@ export default defineContentScript({
       if (!("settings" in changes) && area !== "managed") return;
       settings = await loadSettings();
       controller?.updateSettings(settings);
+      popup?.updateSettings(settings);
     });
 
     const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE));

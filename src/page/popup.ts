@@ -1,0 +1,169 @@
+import { mount, unmount } from "svelte";
+import type { ContentScriptContext } from "wxt/utils/content-script-context";
+import { createShadowRootUi, type ShadowRootContentScriptUi } from "wxt/utils/content-script-ui/shadow-root";
+import { send } from "../core/messages";
+import type { Settings } from "../core/settings";
+import type { Entry, Status } from "../core/types";
+import { PopupState } from "../ui/popup-state.svelte";
+import { themeCss } from "../ui/theme";
+import WordPopup from "../ui/WordPopup.svelte";
+import type { PageController } from "./controller";
+import { hitTest, sentenceAround } from "./hit";
+
+const INTERACTIVE = "a, button, label, select, summary, [role=button], [role=link], [onclick]";
+const KEYS: Record<string, Status> = { "1": "unknown", "2": "learning", "3": "known", t: "tracked", i: "ignored" };
+const MAX_SELECTION = 20;
+
+/** The dictionary popup and the input that opens it. */
+export class PopupController {
+  private state = new PopupState();
+  private ui: ShadowRootContentScriptUi<ReturnType<typeof mount>> | null = null;
+  private themeStyle: HTMLStyleElement | null = null;
+  private last = { x: -1, y: -1 };
+  private frame = 0;
+  private abort = new AbortController();
+  private requestId = 0;
+
+  constructor(private ctx: ContentScriptContext, private page: PageController, private settings: Settings) {
+    this.state.onStatus = (s) => this.setStatus(s);
+  }
+
+  async start(): Promise<void> {
+    this.ui = await createShadowRootUi(this.ctx, {
+      name: "glean-ui",
+      position: "overlay",
+      anchor: "html",
+      append: "last",
+      onMount: (container, shadow, host) => {
+        host.dataset.gleanUi = "";
+        this.themeStyle = document.createElement("style");
+        shadow.prepend(this.themeStyle);
+        return mount(WordPopup, { target: container, props: { popup: this.state } });
+      },
+      onRemove: (app) => { if (app) unmount(app); },
+    });
+    this.ui.mount();
+    this.updateSettings(this.settings);
+
+    const opts = { signal: this.abort.signal, capture: true };
+    addEventListener("pointermove", (e) => this.onMove(e), { ...opts, passive: true });
+    addEventListener("keydown", (e) => this.onKey(e), opts);
+    addEventListener("click", (e) => this.onClick(e), opts);
+    addEventListener("mouseup", () => setTimeout(() => this.onSelection(), 0), opts);
+    addEventListener("scroll", () => this.close(), { ...opts, passive: true });
+  }
+
+  destroy(): void {
+    this.abort.abort();
+    this.ui?.remove();
+  }
+
+  updateSettings(settings: Settings): void {
+    this.settings = settings;
+    this.state.colors = settings.readings.colors;
+    if (this.themeStyle) this.themeStyle.textContent = themeCss(settings);
+  }
+
+  /** Status changes from anywhere (another tab, the toolbar popup). */
+  onChanges(changes: Record<string, Status>): void {
+    if (this.state.open && this.state.key in changes) this.state.status = changes[this.state.key];
+  }
+
+  close(): void {
+    this.state.open = false;
+    this.requestId++;
+  }
+
+  private isOwn(target: EventTarget | null): boolean {
+    return target instanceof Node && !!this.ui && (this.ui.shadowHost === target || this.ui.shadowHost.contains(target));
+  }
+
+  private modifierHeld(e: { shiftKey: boolean; altKey: boolean; ctrlKey: boolean }): boolean {
+    switch (this.settings.popup.hoverModifier) {
+      case "Shift": return e.shiftKey;
+      case "Alt": return e.altKey;
+      case "Control": return e.ctrlKey;
+      case "none": return true;
+      case "off": return false;
+    }
+  }
+
+  private onMove(e: PointerEvent) {
+    this.last = { x: e.clientX, y: e.clientY };
+    if (!this.modifierHeld(e) || this.isOwn(e.target)) return;
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(() => this.openAt(this.last.x, this.last.y, false));
+  }
+
+  private onKey(e: KeyboardEvent) {
+    if (e.key === this.settings.popup.hoverModifier && this.last.x >= 0) {
+      this.openAt(this.last.x, this.last.y, false);
+      return;
+    }
+    if (!this.state.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && !this.isOwn(active) && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
+    if (e.key === "Escape") this.close();
+    else if (KEYS[e.key.toLowerCase()]) this.setStatus(KEYS[e.key.toLowerCase()]);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  private onClick(e: MouseEvent) {
+    if (this.isOwn(e.target)) return;
+    const sel = getSelection();
+    if (sel && !sel.isCollapsed) return;   // a selection: handled on mouseup
+    const interactive = e.target instanceof Element && e.target.closest(INTERACTIVE);
+    if (!interactive && this.settings.popup.click && this.openAt(e.clientX, e.clientY, true)) return;
+    this.close();
+  }
+
+  private onSelection() {
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+    const text = sel.toString().trim();
+    const node = sel.anchorNode;
+    if (!text || Array.from(text).length > MAX_SELECTION || !node || node.nodeType !== Node.TEXT_NODE) return;
+    if (!this.page.tokensOf(node as Text)) return;
+    const range = sel.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    const start = range.startContainer === node ? range.startOffset : 0;
+    const sentence = sentenceAround((node as Text).data, start, start + text.length);
+    const id = ++this.requestId;
+    send({ type: "lookup", lang: this.page.lang, text }).then((entries) => {
+      if (id !== this.requestId) return;
+      const key = entries[0]?.headword ?? text;
+      const surface = entries[0] ? Array.from(text).slice(0, Array.from(entries[0].headword).length).join("") : text;
+      this.show(surface, key, this.page.statusOf(key), entries, sentence, rect);
+    }).catch(() => {});
+  }
+
+  /** Open the popup for the word at a point. Returns whether there was one. */
+  private openAt(x: number, y: number, fromClick: boolean): boolean {
+    const hit = hitTest(x, y, (n) => this.page.tokensOf(n));
+    if (!hit) return false;
+    if (!fromClick && this.state.open && this.state.key === hit.token.key && this.state.anchor.top === hit.rect.top) return true;
+    const surface = hit.node.data.slice(hit.token.start, hit.token.end);
+    const id = ++this.requestId;
+    send({ type: "lookup", lang: this.page.lang, text: surface }).then((entries) => {
+      if (id !== this.requestId) return;
+      this.show(surface, hit.token.key!, hit.token.status, entries, sentenceAround(hit.node.data, hit.token.start, hit.token.end), hit.rect);
+    }).catch(() => {});
+    return true;
+  }
+
+  private show(surface: string, key: string, status: Status, entries: Entry[], sentence: string, rect: DOMRect) {
+    Object.assign(this.state, {
+      surface, key, status, entries, sentence,
+      anchor: { left: rect.left, top: rect.top, bottom: rect.bottom },
+      open: true,
+    });
+  }
+
+  private setStatus(status: Status) {
+    if (!this.state.open) return;
+    this.state.status = status;
+    send({ type: "setStatus", lang: this.page.lang, changes: { [this.state.key]: status } }).catch(() => {});
+  }
+}

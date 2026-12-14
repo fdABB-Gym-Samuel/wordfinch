@@ -77,3 +77,25 @@ export async function eventually(fn: () => Promise<boolean>, timeout = 5000, wha
   }
   throw new Error(`timed out waiting for ${what}`);
 }
+
+/** The word popup's text, or null when it isn't shown. */
+export function popupText(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const el = document.querySelector("glean-ui")?.shadowRoot?.querySelector<HTMLElement>("[data-popup]");
+    return el && el.getClientRects().length > 0 ? el.innerText : null;
+  });
+}
+
+/** Computed style property of an element inside the popup. */
+export function popupStyle(page: Page, selector: string, prop: string): Promise<string | null> {
+  return page.evaluate((sel, p) => {
+    const el = document.querySelector("glean-ui")?.shadowRoot?.querySelector(sel);
+    return el ? getComputedStyle(el).getPropertyValue(p) : null;
+  }, selector, prop);
+}
+
+/** Centre of a word on screen. */
+export async function wordCenter(page: Page, selector: string, word: string): Promise<{ x: number; y: number }> {
+  const r = await wordRect(page, selector, word);
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+}

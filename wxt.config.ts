@@ -10,7 +10,7 @@ export default defineConfig({
     host_permissions: ["<all_urls>"],
     storage: browser === "firefox" ? undefined : { managed_schema: "managed-schema.json" },
     browser_specific_settings: browser === "firefox"
-      ? { gecko: { id: "glean@fdabb-gym-samuel", strict_min_version: "140.0" } }
+      ? { gecko: { id: "glean@fdabb-gym-samuel", strict_min_version: "140.0", data_collection_permissions: { required: ["none"] } } }
       : undefined,
   }),
 });

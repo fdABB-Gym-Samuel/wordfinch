@@ -77,6 +77,12 @@ export class PageController {
     return [...keys];
   }
 
+  /** A word's status as last seen on this page ("unknown" if it isn't on the page). */
+  statusOf(key: string): Status {
+    for (const s of this.state.values()) for (const t of s.tokens) if (t.key === key) return t.status;
+    return "unknown";
+  }
+
   applyChanges(changes: Record<string, Status>): void {
     for (const [node, s] of this.state) {
       if (!node.isConnected) { this.state.delete(node); this.layer.forget(node); continue; }
