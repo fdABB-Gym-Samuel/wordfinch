@@ -18,7 +18,7 @@ export type Request =
   | { type: "listStatus"; lang: string; status: Status }
   | { type: "ankiStatus" }
   | { type: "ankiSync" }
-  | { type: "ankiLogin"; username: string; password: string }
+  | { type: "ankiLogin"; username: string; password: string; endpoint?: string }
   | { type: "ankiLogout" }
   | { type: "ankiResolve"; direction: "upload" | "download" }
   | { type: "saveCard"; lang: string; word: string; sentence: string; url: string; title?: string };

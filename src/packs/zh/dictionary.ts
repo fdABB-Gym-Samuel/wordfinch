@@ -48,7 +48,13 @@ export class ZhDictionary {
 
   /** Make the segmenter treat `word` as one word, about as likely as a common word. */
   addUserWord(word: string): void {
-    if (this.bySurface.has(word) || this.userWords.has(word)) return;
+    if (this.bySurface.has(word)) {
+      // in the dictionary but rare in jieba's counts: as likely as a common word, so it stays whole
+      const simp = this.toSimp(word)!;
+      this.freqBySimp.set(simp, Math.max(this.freq(simp), USER_WORD_FREQ));
+      return;
+    }
+    if (this.userWords.has(word)) return;
     this.userWords.add(word);
     this.freqBySimp.set(word, USER_WORD_FREQ);
     const len = Array.from(word).length;

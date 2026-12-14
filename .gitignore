@@ -5,3 +5,4 @@ public/packs/
 .superpowers/
 result
 dist/
+__pycache__/

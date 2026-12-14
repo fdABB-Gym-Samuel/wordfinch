@@ -1,4 +1,4 @@
-from conftest import add_vocab, call
+from conftest import add_vocab, call, manual
 
 
 def login(server, endpoint):
@@ -39,7 +39,7 @@ def test_notes_and_manual_statuses_reach_another_device(devices, sync_server):
     r = sync(b)                         # empty here: downloads by itself
     assert r["status"] == "ready" and r["lastSync"]
     assert b.collection().find_notes("Word:学习")
-    assert call(b, "getManual")["result"]["zh\u0001猫"] == ["tracked", 100]
+    assert manual(b)["zh\u0001猫"] == ["tracked", 100]
 
 
 def test_conflict_needs_a_choice(devices, sync_server):
@@ -66,3 +66,42 @@ def test_conflict_needs_a_choice(devices, sync_server):
 def test_resolve_without_pending_choice_is_an_error(server):
     r = call(server, "resolveFullSync", direction="upload")
     assert not r["ok"]
+
+
+def test_a_choice_still_works_after_the_helper_restarted(devices, sync_server):
+    a = _first(devices, sync_server)
+    b = devices("b")
+    login(b, sync_server)
+    sync(b)
+    col = b.collection()
+    m = col.models.by_name("Vocab")
+    col.models.add_field(m, col.models.new_field("Extra"))
+    col.models.update_dict(m)
+    r = sync(b)
+    assert r["fullSync"] == "upload" or r["fullSync"] == "both"
+    assert r["localCards"] == 1                                  # shown next to the choice
+    from glean_helper.server import Server
+    b.close()
+    fresh = Server()                                             # the helper was closed and started again
+    try:
+        r = call(fresh, "resolveFullSync", direction="upload", expected=r["fullSync"])
+        assert r["ok"], r
+        assert r["result"]["status"] == "ready"
+    finally:
+        fresh.close()
+
+
+def test_media_is_not_synced(server, monkeypatch):
+    seen = {}
+    col = server.collection()
+    real = col.sync_collection
+    def spy(auth, sync_media):
+        seen["media"] = sync_media
+        return real(auth, sync_media)
+    monkeypatch.setattr(col, "sync_collection", spy)
+    import json
+    (server.collection().path and None)
+    from glean_helper import paths
+    paths.auth_path().write_text(json.dumps({"hkey": "x", "endpoint": "http://127.0.0.1:9/"}))
+    sync(server)
+    assert seen["media"] is False

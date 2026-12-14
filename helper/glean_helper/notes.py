@@ -47,10 +47,22 @@ def _media_name(name: str) -> str:
     return base or "glean-media"
 
 
-def add_note(col: Collection, fields: dict, deck: str = "glean", media: list | None = None) -> dict:
+ADDED_KEY = "glean.addedCards"
+
+
+def add_note(col: Collection, fields: dict, deck: str = "glean", media: list | None = None,
+             card_id: str | None = None) -> dict:
+    """Add a note. With card_id, adding the same card again returns the first note instead."""
     word = (fields.get("Word") or "").strip()
     if not word:
         raise ValueError("Word is required")
+    added = dict(col.get_config(ADDED_KEY, {}) or {})
+    if card_id and card_id in added:
+        try:
+            col.get_note(added[card_id])
+            return {"noteId": added[card_id], "duplicate": False}
+        except Exception:  # noqa: BLE001 - deleted since (or gone with a download): add it again
+            pass
     m = note_type(col)
     duplicate = bool(col.db.scalar("select count() from notes where mid = ? and sfld = ?", m["id"], word))
     note = col.new_note(m)
@@ -68,4 +80,7 @@ def add_note(col: Collection, fields: dict, deck: str = "glean", media: list | N
         stored = col.media.write_data(_media_name(item.get("name") or "glean"), base64.b64decode(item["data"]))
         note[field] = f'<img src="{html.escape(stored)}">' if field == "Screenshot" else f"[sound:{stored}]"
     col.add_note(note, col.decks.id(deck or "glean"))
+    if card_id:
+        added[card_id] = note.id
+        col.set_config(ADDED_KEY, added)
     return {"noteId": note.id, "duplicate": duplicate}

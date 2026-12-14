@@ -1,9 +1,13 @@
 """Test helper for the end-to-end tests (run with the dev shell's Python).
 
-  seed <data dir>                   collection with 学习 (reviewed, interval 30) and 中文 (interval 3)
-  notes <data dir>                  print the glean notes as JSON lines
+  seed <data dir>                        collection with 学习 (reviewed, interval 30) and 中文 (interval 3)
+  server <base dir> <port>               run a local Anki sync server (user u / password p) in the foreground
+  upload <data dir> <endpoint>           seed a collection and make it the server's (an existing AnkiWeb user)
+  notes <data dir>                       print the glean notes in a collection, as JSON lines
+  server-notes <scratch dir> <endpoint>  download the server's collection and print its glean notes
 """
 import json
+import os
 import sys
 
 from anki.collection import Collection
@@ -28,15 +32,57 @@ def seed(path):
     col.close()
 
 
-def notes(path):
+def _login(endpoint):
+    from anki._backend import RustBackend
+    from anki.collection import SyncAuth
+    from anki.sync_pb2 import SyncLoginRequest
+    auth = RustBackend().sync_login(SyncLoginRequest(username="u", password="p", endpoint=endpoint))
+    return SyncAuth(hkey=auth.hkey, endpoint=endpoint)
+
+
+def _full(col, auth, upload):
+    out = col.sync_collection(auth, False)
+    col.close_for_full_sync()
+    col.full_upload_or_download(auth=auth, server_usn=out.server_media_usn, upload=upload)
+    col.reopen(after_full_sync=True)
+
+
+def upload(path, endpoint):
+    os.makedirs(path, exist_ok=True)
+    seed(path)
     col = Collection(f"{path}/collection.anki2")
+    _full(col, _login(endpoint), upload=True)
+    col.close()
+
+
+def _print_notes(col):
     m = col.models.by_name("glean")
     if m:
         for nid in col.models.nids(m["id"]):
             n = col.get_note(nid)
             print(json.dumps({k: n[k] for k in n.keys()}, ensure_ascii=False))
+
+
+def notes(path):
+    col = Collection(f"{path}/collection.anki2")
+    _print_notes(col)
     col.close()
 
 
+def server_notes(path, endpoint):
+    os.makedirs(path, exist_ok=True)
+    col = Collection(f"{path}/collection.anki2")
+    _full(col, _login(endpoint), upload=False)
+    _print_notes(col)
+    col.close()
+
+
+def server(base, port):
+    os.environ.update(SYNC_USER1="u:p", SYNC_BASE=base, SYNC_HOST="127.0.0.1", SYNC_PORT=port)
+    import runpy
+    runpy.run_module("anki.syncserver", run_name="__main__")
+
+
 if __name__ == "__main__":
-    {"seed": seed, "notes": notes}[sys.argv[1]](sys.argv[2])
+    cmd, *args = sys.argv[1:]
+    {"seed": seed, "upload": upload, "notes": notes, "server-notes": server_notes, "server": server}[cmd](*args)

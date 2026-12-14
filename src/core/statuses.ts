@@ -6,7 +6,8 @@ export interface StatusRecord { lang: string; key: string; status: Status; updat
 export interface StatusExport { format: "glean-statuses"; version: 1; statuses: StatusRecord[] }
 /** Manual statuses as mirrored in Anki: "lang\u0001key" → [status, updatedMs]. */
 export type ManualRecords = Record<string, [Status, number]>;
-export interface QueuedCard { id?: number; lang: string; fields: Record<string, string>; media?: { field: string; name: string; data: string }[] }
+/** A card waiting to reach AnkiWeb. uid makes adding it to the collection idempotent. */
+export interface QueuedCard { id?: number; uid: string; lang: string; fields: Record<string, string>; media?: { field: string; name: string; data: string }[] }
 
 const SEP = "\u0001";
 const range = (lang: string) => IDBKeyRange.bound([lang, ""], [lang, "￿"]);

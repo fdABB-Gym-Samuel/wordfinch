@@ -12,6 +12,11 @@ export interface HandlerDeps {
   anki?: AnkiSync;
 }
 
+/** Who sent a request: the tab (for content scripts), and whether it was one of glean's own pages. */
+export interface Sender { tabId?: number; extensionPage?: boolean }
+
+const ADMIN = new Set(["ankiLogin", "ankiLogout", "ankiResolve", "exportStatuses", "importStatuses"]);
+
 /** The background's request handler. Never rejects: errors become { error } replies. */
 export function createHandler(deps: HandlerDeps) {
   let store: Promise<StatusStore> | null = null;
@@ -28,7 +33,9 @@ export function createHandler(deps: HandlerDeps) {
     return previous;
   }
 
-  async function handle(req: Request, sender: { tabId?: number }): Promise<unknown> {
+  async function handle(req: Request, sender: Sender): Promise<unknown> {
+    // Account and whole-collection requests only from glean's own pages, never from a web page's tab.
+    if (ADMIN.has(req.type) && !sender.extensionPage) throw new Error(`${req.type} is only available from glean's settings page`);
     switch (req.type) {
       case "analyze": {
         stats.analyze++;
@@ -81,7 +88,7 @@ export function createHandler(deps: HandlerDeps) {
       case "listStatus": return (await db()).keysWith(req.lang, req.status);
       case "ankiStatus": return anki().status();
       case "ankiSync": return anki().sync();
-      case "ankiLogin": return anki().login(req.username, req.password);
+      case "ankiLogin": return anki().login(req.username, req.password, req.endpoint);
       case "ankiLogout": return anki().logout();
       case "ankiResolve": return anki().resolve(req.direction);
       case "saveCard": return anki().saveCard(req);
@@ -90,7 +97,7 @@ export function createHandler(deps: HandlerDeps) {
     }
   }
 
-  return async (req: Request, sender: { tabId?: number }): Promise<unknown> => {
+  return async (req: Request, sender: Sender): Promise<unknown> => {
     try {
       return await handle(req, sender);
     } catch (e) {

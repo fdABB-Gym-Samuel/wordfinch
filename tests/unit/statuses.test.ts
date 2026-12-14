@@ -85,7 +85,7 @@ test("applyManual takes newer records from Anki, including removals", async () =
 });
 
 test("queued cards: add, list, remove", async () => {
-  const id = await s.queueCard({ lang: "zh", fields: { Word: "学习" } });
+  const id = await s.queueCard({ uid: "u1", lang: "zh", fields: { Word: "学习" } });
   expect((await s.queuedCards()).map((c) => c.fields.Word)).toEqual(["学习"]);
   await s.removeCard(id);
   expect(await s.queuedCards()).toEqual([]);

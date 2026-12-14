@@ -96,20 +96,37 @@ class Server:
     def cmd_sync(self):
         return self.syncer.sync(self.collection())
 
-    def cmd_resolveFullSync(self, direction: str):
-        return self.syncer.resolve(self.collection(), direction)
+    def cmd_resolveFullSync(self, direction: str, expected: str | None = None):
+        return self.syncer.resolve(self.collection(), direction, expected)
 
-    def cmd_wordStatuses(self):
-        return words.word_statuses(self.collection(), self.note_types, self.known_interval)
+    def cmd_wordStatuses(self, offset: int | None = None, limit: int | None = None):
+        """All statuses, or (with limit) a page: {words: {lang: {word: status}}, next: offset | None}.
+        Paging keeps replies under native messaging's 1 MB limit."""
+        everything = words.word_statuses(self.collection(), self.note_types, self.known_interval)
+        if limit is None:
+            return everything
+        flat = sorted((lang, w, s) for lang, ws in everything.items() for w, s in ws.items())
+        start = offset or 0
+        page: dict = {}
+        for lang, w, s in flat[start:start + limit]:
+            page.setdefault(lang, {})[w] = s
+        return {"words": page, "next": start + limit if start + limit < len(flat) else None}
 
-    def cmd_getManual(self):
-        return words.get_manual(self.collection())
+    def cmd_getManual(self, after: str | None = None, limit: int | None = None):
+        """All manual records, or (with limit) a page after key `after`: {records, next}."""
+        everything = words.get_manual(self.collection())
+        if limit is None:
+            return everything
+        keys = sorted(k for k in everything if after is None or k > after)[:limit]
+        last = keys[-1] if keys else None
+        more = last is not None and any(k > last for k in everything)
+        return {"records": {k: everything[k] for k in keys}, "next": last if more else None}
 
     def cmd_putManual(self, records: dict):
         return words.put_manual(self.collection(), records)
 
-    def cmd_addNote(self, fields: dict, deck: str = "glean", media: list | None = None):
-        return notes.add_note(self.collection(), fields, deck, media)
+    def cmd_addNote(self, fields: dict, deck: str = "glean", media: list | None = None, cardId: str | None = None):
+        return notes.add_note(self.collection(), fields, deck, media, cardId)
 
 
 def _friendly(e: Exception) -> str:

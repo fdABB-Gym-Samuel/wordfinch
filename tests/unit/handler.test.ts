@@ -16,6 +16,7 @@ const fakePack = (): LanguagePack => ({
   readingOf: (k) => (k === "foo" ? [{ text: "foo", reading: "fu", cls: 1 }] : null),
 });
 
+const PAGE = { extensionPage: true };   // requests from glean's own pages
 let dbn = 0;
 let db: string;
 let broadcasts: TabMessage[];
@@ -61,7 +62,7 @@ test("word list import normalises through the pack and broadcasts", async () => 
 test("status import broadcasts a reload of everything", async () => {
   const h = make();
   const data = { format: "glean-statuses", version: 1, statuses: [{ lang: "xx", key: "foo", status: "known", updated: 1 }] };
-  expect(await h({ type: "importStatuses", data, mode: "merge" }, {})).toBe(1);
+  expect(await h({ type: "importStatuses", data, mode: "merge" }, PAGE)).toBe(1);
   expect(broadcasts).toContainEqual({ type: "statusesChanged", lang: "xx", changes: { foo: "known" } });
 });
 
@@ -89,7 +90,7 @@ test("replace import tells pages which words became unknown", async () => {
   await h({ type: "setStatus", lang: "xx", changes: { old: "known" } }, {});
   broadcasts = [];
   const data = { format: "glean-statuses", version: 1, statuses: [{ lang: "xx", key: "new", status: "known", updated: 1 }] };
-  await h({ type: "importStatuses", data, mode: "replace" }, {});
+  await h({ type: "importStatuses", data, mode: "replace" }, PAGE);
   expect(broadcasts).toEqual([{ type: "statusesChanged", lang: "xx", changes: { old: "unknown", new: "known" } }]);
 });
 
@@ -120,10 +121,22 @@ test("anki requests go to the anki sync; without it they're an error", async () 
   });
   await h({ type: "ankiStatus" }, {});
   await h({ type: "ankiSync" }, {});
-  await h({ type: "ankiLogin", username: "u", password: "p" }, {});
-  await h({ type: "ankiLogout" }, {});
-  await h({ type: "ankiResolve", direction: "upload" }, {});
+  await h({ type: "ankiLogin", username: "u", password: "p" }, PAGE);
+  await h({ type: "ankiLogout" }, PAGE);
+  await h({ type: "ankiResolve", direction: "upload" }, PAGE);
   expect(await h({ type: "saveCard", lang: "zh", word: "学", sentence: "", url: "" }, {})).toEqual({ queued: false });
   expect(seen).toEqual(["status", "sync", "login u p", "logout", "resolve upload", "save 学"]);
   expect(await make()({ type: "ankiSync" }, {})).toEqual({ error: expect.stringMatching(/anki/i) });
+});
+
+test("account and data requests aren't accepted from web pages", async () => {
+  const anki = { login: async () => ({ state: "ready" }) };
+  const h = createHandler({ getPack: async () => fakePack(), store: () => StatusStore.open(db), setBadge: () => {}, broadcast: () => {}, anki: anki as never });
+  for (const req of [{ type: "ankiLogin", username: "u", password: "p" }, { type: "ankiLogout" }, { type: "ankiResolve", direction: "upload" },
+    { type: "exportStatuses" }, { type: "importStatuses", data: {}, mode: "replace" }]) {
+    expect(await h(req as never, { tabId: 3 })).toEqual({ error: expect.stringMatching(/settings page/) });   // a web page
+    expect(await h(req as never, {})).toEqual({ error: expect.stringMatching(/settings page/) });              // unknown sender
+  }
+  // glean's own pages (in a tab or not)
+  expect(await h({ type: "ankiLogin", username: "u", password: "p" }, { tabId: 3, extensionPage: true })).toEqual({ state: "ready" });
 });

@@ -6,7 +6,7 @@ import re
 from anki.collection import Collection
 
 STATUSES = ("unknown", "learning", "known", "tracked", "ignored")
-GUESSED_FIELDS = ("Word", "Hanzi", "Simplified", "Expression")
+GUESSED_FIELDS = ("Word", "Hanzi", "Simplified")
 CONFIG_KEY = "glean.statuses"
 
 
@@ -62,19 +62,19 @@ def get_manual(col: Collection) -> dict:
     return dict(col.get_config(CONFIG_KEY, {}) or {})
 
 
-def put_manual(col: Collection, records: dict) -> dict:
-    """Merge {"lang\\x01word": [status, updatedMs]}, newest per word wins. Returns the merged map."""
+def put_manual(col: Collection, records: dict) -> int:
+    """Merge {"lang\\x01word": [status, updatedMs]}, newest per word wins. Returns how many changed."""
     for k, v in records.items():
         ok = (isinstance(k, str) and "\x01" in k and isinstance(v, list) and len(v) == 2
               and v[0] in STATUSES and isinstance(v[1], (int, float)))
         if not ok:
             raise ValueError(f"bad manual status record {k!r}: {v!r}")
     merged = get_manual(col)
-    changed = False
+    changed = 0
     for k, (status, updated) in records.items():
         if k not in merged or merged[k][1] < updated:
             merged[k] = [status, updated]
-            changed = True
+            changed += 1
     if changed:
         col.set_config(CONFIG_KEY, merged)
-    return merged
+    return changed

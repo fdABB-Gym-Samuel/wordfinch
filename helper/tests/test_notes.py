@@ -65,3 +65,10 @@ def test_word_is_required(server):
 def test_word_without_sentence_still_gets_a_card(server):
     nid = add(server, fields={"Word": "公园", "Reading": "gōngyuán", "Meaning": "park"})["noteId"]
     assert len(server.collection().get_note(nid).card_ids()) == 1
+
+
+def test_same_card_id_adds_one_note(server):
+    a = add(server, fields=FIELDS, cardId="c-1")
+    b = add(server, fields=FIELDS, cardId="c-1")
+    assert a["noteId"] == b["noteId"]
+    assert len(server.collection().find_notes("deck:glean")) == 1

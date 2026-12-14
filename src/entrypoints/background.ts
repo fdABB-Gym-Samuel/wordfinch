@@ -5,6 +5,7 @@ import type { Request, TabMessage } from "../core/messages";
 import { loadSettings, MOCHA, saveSettings } from "../core/settings";
 import { StatusStore } from "../core/statuses";
 import type { LanguagePack } from "../core/types";
+import { LANGUAGES } from "../packs/detect";
 import { getPack } from "../packs/registry";
 
 const ALARM = "glean-anki-sync";
@@ -37,10 +38,10 @@ export default defineBackground(() => {
       if (!port.error && browser.runtime.lastError) port.error = browser.runtime.lastError;
     });
     return port;
-  });
+  }, { idleMs: 30_000 });   // let the helper go when idle, so another browser can use the collection
   if (import.meta.env.MODE === "test") ankiLink = link;
   const anki = createAnkiSync({
-    link, store, settings: loadSettings, getPack: pack, broadcast,
+    link, store, settings: loadSettings, getPack: pack, broadcast, languages: LANGUAGES.map((l) => l.id),
     persist: (s) => { browser.storage.local.set({ ankiStatus: s }).catch(() => {}); },
     restore: async () => (await browser.storage.local.get("ankiStatus")).ankiStatus as AnkiStatus | undefined,
   });
@@ -67,7 +68,7 @@ export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(() => { schedule(); });
   browser.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) anki.sync(); });
   browser.storage.onChanged.addListener(async (changes, area) => {
-    if (area === "local" && !("settings" in changes)) return;
+    if (!(area === "local" && "settings" in changes) && area !== "managed") return;
     const before = (changes.settings?.oldValue as { anki?: { enabled?: boolean } } | undefined)?.anki?.enabled;
     const after = (await loadSettings()).anki.enabled;
     await schedule();
@@ -84,7 +85,7 @@ export default defineBackground(() => {
       const test = testRequest(req as { type: string; [k: string]: unknown }, sender.tab?.id);
       if (test) return test;
     }
-    return handler(req as Request, { tabId: sender.tab?.id });
+    return handler(req as Request, { tabId: sender.tab?.id, extensionPage: sender.url?.startsWith(browser.runtime.getURL("/")) ?? false });
   });
 });
 

@@ -65,29 +65,36 @@ class Syncer:
         auth = authmod.load()
         if auth is None:
             return _result("loggedOut", LOGIN_HINT)
-        out = col.sync_collection(auth, sync_media=True)
+        # media isn't needed yet (cards have none); mirroring a whole media library would cost GBs
+        out = col.sync_collection(auth, sync_media=False)
         auth = _remember_endpoint(auth, out)
         if out.required == R.FULL_DOWNLOAD:
             _full(col, auth, out.server_media_usn, upload=False)
             self.pending = None
             return _result("ready")
-        return self._classify(out)
+        return self._classify(col, out)
 
-    def _classify(self, out) -> dict:
+    def _classify(self, col: Collection, out) -> dict:
         kind = FULL_KIND.get(out.required)
         self.pending = kind
         if kind == "upload":
-            return _result("fullSyncRequired", "AnkiWeb is empty; upload this collection?", "upload")
-        if kind == "both":
-            return _result("fullSyncRequired",
-                           "This collection and AnkiWeb changed in ways that can't be merged; choose which to keep.",
-                           "both")
-        return _result("ready")
+            r = _result("fullSyncRequired", "AnkiWeb is empty; upload glean's copy?", "upload")
+        elif kind == "both":
+            r = _result("fullSyncRequired",
+                        "glean's copy and AnkiWeb changed in ways that can't be merged; choose which to keep.", "both")
+        else:
+            return _result("ready")
+        r["localCards"] = col.card_count()
+        return r
 
     @_errors
-    def resolve(self, col: Collection, direction: str) -> dict:
+    def resolve(self, col: Collection, direction: str, expected: str | None = None) -> dict:
+        """Apply the user's choice. `expected` is the situation the user saw (the helper may have been
+        restarted since); the choice is only applied if AnkiWeb still reports that situation."""
         if direction not in ("download", "upload"):
             raise ValueError("direction must be 'download' or 'upload'")
+        if self.pending is None and expected in ("upload", "both"):
+            self.pending = expected
         if self.pending is None:
             raise ValueError("no full sync is pending")
         auth = authmod.load()
@@ -103,7 +110,7 @@ class Syncer:
             return _result("ready")
         now = FULL_KIND.get(out.required)
         if now is None or now != seen:
-            return self._classify(out)
+            return self._classify(col, out)
         if direction == "download" and now == "upload":
             raise ValueError("AnkiWeb is empty; only upload is possible")
         _full(col, auth, out.server_media_usn, upload=direction == "upload")

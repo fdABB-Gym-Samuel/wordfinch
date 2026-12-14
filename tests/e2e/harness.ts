@@ -121,29 +121,38 @@ export async function launch(name: BrowserName, server: FixtureServer, host: Hos
     await page.waitForFunction(() => document.documentElement.dataset.glean === "ready", { timeout: 10_000 });
     return page;
   };
-  const bg = async <T,>(req: unknown): Promise<T> => {
+  // Requests go from one of glean's own pages (like the settings page would), so account and
+  // data requests that web pages may not send work too. That page is opened via a web page's relay.
+  let extPage: Page | null = null;
+  const viaRelay = async <T,>(req: unknown): Promise<T> => {
     if (!helper || helper.isClosed()) helper = await open(server.url("hello.html"));
     return relay<T>(helper, req);
   };
+  const openExtensionPage = async (path: string): Promise<Page> => {
+    const before = new Set(await browser.pages());
+    await viaRelay({ type: "__openPage", path });
+    for (let i = 0; i < 100; i++) {
+      for (const page of await browser.pages()) {
+        if (before.has(page)) continue;
+        // Firefox's driver keeps reporting about:blank for extension tabs, so ask the page itself.
+        const href = await page.evaluate(() => location.href).catch(() => "");
+        if (/^(moz|chrome)-extension:/.test(href)) {
+          await page.waitForFunction(() => document.readyState === "complete");
+          return page;
+        }
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(`extension page ${path} did not open`);
+  };
+  const bg = async <T,>(req: unknown): Promise<T> => {
+    if (!extPage || extPage.isClosed()) extPage = await openExtensionPage("popup.html?tab=-1");
+    const reply = await extPage.evaluate((r) => ((globalThis as any).browser ?? (globalThis as any).chrome).runtime.sendMessage(r), req as never);
+    return reply as T;
+  };
   return {
     browser, name, open, bg,
-    async extensionPage(path) {
-      const before = new Set(await browser.pages());
-      await bg({ type: "__openPage", path });
-      for (let i = 0; i < 100; i++) {
-        for (const page of await browser.pages()) {
-          if (before.has(page)) continue;
-          // Firefox's driver keeps reporting about:blank for extension tabs, so ask the page itself.
-          const href = await page.evaluate(() => location.href).catch(() => "");
-          if (/^(moz|chrome)-extension:/.test(href)) {
-            await page.waitForFunction(() => document.readyState === "complete");
-            return page;
-          }
-        }
-        await new Promise((r) => setTimeout(r, 100));
-      }
-      throw new Error(`extension page ${path} did not open`);
-    },
+    extensionPage: openExtensionPage,
     close: () => browser.close(),
   };
 }

@@ -111,8 +111,8 @@ anki-bar.
   turn hundreds of unseen words yellow.
 - Words you **track** or **ignore** keep that status whatever Anki says.
   Otherwise Anki's status wins over one you set by hand.
-- glean finds the word in note fields named `Word`, `Hanzi`, `Simplified` or
-  `Expression`. Other note types: name the field in the settings.
+- glean finds the word in note fields named `Word`, `Hanzi` or `Simplified`.
+  Other note types: name the field in the settings.
 - Cards go to the deck `glean` (changeable), note type `glean`: the sentence on
   the front, the word, pinyin and meaning on the back. A card saved while the
   helper isn't running waits and is sent at the next sync.

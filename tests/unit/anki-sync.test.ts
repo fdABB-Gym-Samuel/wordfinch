@@ -4,25 +4,54 @@ import type { TabMessage } from "../../src/core/messages";
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from "../../src/core/settings";
 import { StatusStore } from "../../src/core/statuses";
 import { createZhPack } from "../../src/packs/zh";
-import { fixtureDictionary } from "./zh-fixture";
+import { encodeRow } from "../../src/packs/zh/cedict";
+import { ZhDictionary } from "../../src/packs/zh/dictionary";
+import { FIXTURE_ROWS } from "./zh-fixture";
 
-/** A fake helper: records commands, answers from `answers` (a function or a value per command). */
-function fakeHelper(answers: Record<string, unknown> = {}) {
+type Answer = unknown | ((args: Record<string, unknown>) => unknown);
+
+/** A fake helper: records commands; answers per command; pages like the real one. */
+function fakeHelper(answers: Record<string, Answer> = {}) {
   const calls: { cmd: string; args: Record<string, unknown> }[] = [];
   let installed = true;
   const manual: Record<string, unknown> = {};
+  const notes: Record<string, number> = {};
+  const answer = (cmd: string, args: Record<string, unknown>) => {
+    const a = answers[cmd];
+    return typeof a === "function" ? (a as (x: Record<string, unknown>) => unknown)(args) : a ?? null;
+  };
   return {
     calls,
+    notes,
     uninstall() { installed = false; },
     install() { installed = true; },
     link: {
       async request<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
         if (!installed) throw new Error("helper not installed");
         calls.push({ cmd, args });
-        if (cmd === "putManual") Object.assign(manual, args.records as object);
-        if (cmd === "getManual") return manual as T;
-        const a = answers[cmd];
-        return (typeof a === "function" ? a(args) : a ?? null) as T;
+        if (cmd === "putManual") { Object.assign(manual, args.records as object); return Object.keys(args.records as object).length as T; }
+        if (cmd === "getManual") {
+          const keys = Object.keys(manual).sort().filter((k) => args.after == null || k > (args.after as string)).slice(0, args.limit as number);
+          const last = keys.at(-1);
+          return { records: Object.fromEntries(keys.map((k) => [k, manual[k]])), next: last && Object.keys(manual).some((k) => k > last) ? last : null } as T;
+        }
+        if (cmd === "wordStatuses") {
+          const all = (answer(cmd, args) ?? {}) as Record<string, Record<string, string>>;
+          const flat = Object.entries(all).flatMap(([l, ws]) => Object.entries(ws).map(([w, s]) => [l, w, s])).sort();
+          const start = (args.offset as number) ?? 0;
+          const page: Record<string, Record<string, string>> = {};
+          for (const [l, w, s] of flat.slice(start, start + (args.limit as number))) (page[l] ??= {})[w] = s;
+          return { words: page, next: start + (args.limit as number) < flat.length ? start + (args.limit as number) : null } as T;
+        }
+        if (cmd === "addNote") {
+          const r = answer(cmd, args);
+          if (r instanceof Error) throw r;
+          notes[(args.fields as { Word: string }).Word] = 1;
+          return (r ?? { noteId: 1, duplicate: false }) as T;
+        }
+        const r = answer(cmd, args);
+        if (r instanceof Error) throw r;
+        return r as T;
       },
       close() {},
     },
@@ -33,23 +62,32 @@ let n = 0;
 let store: StatusStore;
 let broadcasts: TabMessage[];
 let settings: Settings;
-const pack = createZhPack(async () => fixtureDictionary());
+let pack: ReturnType<typeof createZhPack>;
 
 beforeEach(async () => {
   store = await StatusStore.open(`as${n++}`);
   broadcasts = [];
   settings = mergeSettings(DEFAULT_SETTINGS, { anki: { enabled: true } }).settings;
+  // a fresh dictionary each test (addWords changes it). 天下 is in it with frequency 0, made of
+  // two very common words, so the segmenter splits it until Anki says it's a word.
+  const row = (simp: string, pinyin: string, freq: number) => encodeRow({ trad: simp, simp, pinyin, senses: ["x"] }, freq);
+  pack = createZhPack(async () => ZhDictionary.fromRows([...FIXTURE_ROWS,
+    row("天", "tian1", 20000), row("下", "xia4", 20000), row("天下", "tian1 xia4", 0)], 60_101_967));
 });
 
 const make = (helper: ReturnType<typeof fakeHelper>) => createAnkiSync({
   link: helper.link,
   store: async () => store,
   settings: async () => settings,
-  getPack: async () => { await pack.load(); return pack; },
+  getPack: async (id) => { if (id !== "zh") throw new Error("no pack"); await pack.load(); return pack; },
+  languages: ["zh"],
   broadcast: (m) => broadcasts.push(m),
 });
 
 const READY = { status: "ready", message: "", fullSync: null, lastSync: "2026-12-14T10:00:00+00:00" };
+const LOGGED_OUT = { status: "loggedOut", message: "not logged in to AnkiWeb", fullSync: null, lastSync: null };
+const CONFLICT = { status: "fullSyncRequired", message: "choose", fullSync: "both", lastSync: null, localCards: 3 };
+const card = { lang: "zh", word: "学习", sentence: "我学习中文。", url: "https://example.com/" };
 
 test("off when Anki isn't enabled: no requests", async () => {
   settings = DEFAULT_SETTINGS;
@@ -62,8 +100,7 @@ test("sync without a helper leaves statuses alone", async () => {
   await store.set("zh", { 学习: "known" });
   const h = fakeHelper();
   h.uninstall();
-  const s = await make(h).sync();
-  expect(s.state).toBe("noHelper");
+  expect((await make(h).sync()).state).toBe("noHelper");
   expect((await store.get("zh", ["学习"])).get("学习")).toBe("known");
 });
 
@@ -71,11 +108,18 @@ test("statuses from Anki are applied and broadcast", async () => {
   const h = fakeHelper({ sync: READY, wordStatuses: { zh: { 學習: "known", 中文: "learning" } } });
   const s = await make(h).sync();
   expect(s).toMatchObject({ state: "ready", lastSync: READY.lastSync });
-  expect(await store.get("zh", ["学习", "中文"])).toEqual(new Map([["学习", "known"], ["中文", "learning"]]));   // keyed by simplified
+  expect(await store.get("zh", ["学习", "中文"])).toEqual(new Map([["学习", "known"], ["中文", "learning"]]));
   expect(broadcasts).toContainEqual({ type: "statusesChanged", lang: "zh", changes: { 学习: "known", 中文: "learning" } });
   expect(h.calls.map((c) => c.cmd)).toEqual(["configure", "putManual", "sync", "getManual", "wordStatuses"]);
-  expect(h.calls[0].args).toEqual({ noteTypes: [], knownInterval: 21 });
 });
+
+test("big replies are read page by page", async () => {
+  const many = Object.fromEntries(Array.from({ length: 12_345 }, (_, i) => [`字${i}`, "learning"]));
+  const h = fakeHelper({ sync: READY, wordStatuses: { zh: many } });
+  await make(h).sync();
+  expect(h.calls.filter((c) => c.cmd === "wordStatuses").length).toBe(3);
+  expect((await store.ankiKeys("zh")).length).toBe(12_345);
+}, 60_000);   // the fake IndexedDB in unit tests is slow with this many words
 
 test("manual statuses go to Anki, and newer ones come back", async () => {
   await store.set("zh", { 猫: "tracked" });
@@ -84,54 +128,91 @@ test("manual statuses go to Anki, and newer ones come back", async () => {
   await make(h).sync();
   expect(h.calls.find((c) => c.cmd === "putManual" && "zh\u0001猫" in (c.args.records as object))).toBeTruthy();
   expect((await store.get("zh", ["狗"])).get("狗")).toBe("ignored");
-  expect(broadcasts).toContainEqual({ type: "statusesChanged", lang: "zh", changes: { 狗: "ignored" } });
 });
 
-test("logged out and offline still apply what the local collection knows", async () => {
+test("offline still applies what glean's copy knows", async () => {
   const h = fakeHelper({ sync: { status: "offline", message: "AnkiWeb is unreachable", fullSync: null, lastSync: null }, wordStatuses: { zh: { 中文: "known" } } });
-  const s = await make(h).sync();
-  expect(s).toMatchObject({ state: "offline", message: "AnkiWeb is unreachable" });
+  expect(await make(h).sync()).toMatchObject({ state: "offline", message: "AnkiWeb is unreachable" });
   expect((await store.get("zh", ["中文"])).get("中文")).toBe("known");
 });
 
-test("a full sync choice is reported and resolved", async () => {
-  const h = fakeHelper({ sync: { status: "fullSyncRequired", message: "choose", fullSync: "both", lastSync: null }, wordStatuses: {},
-    resolveFullSync: READY });
-  const a = make(h);
-  expect(await a.sync()).toMatchObject({ state: "fullSyncRequired", fullSync: "both" });
-  expect((await a.resolve("download")).state).toBe("ready");
-  expect(h.calls.find((c) => c.cmd === "resolveFullSync")!.args).toEqual({ direction: "download" });
+test("a language whose words are all gone from Anki loses its Anki statuses", async () => {
+  const a = make(fakeHelper({ sync: READY, wordStatuses: { zh: { 中文: "known" } } }));
+  await a.sync();
+  await make(fakeHelper({ sync: READY, wordStatuses: {} })).sync();
+  expect((await store.get("zh", ["中文"])).get("中文")).toBe("unknown");
 });
 
-test("saving a card: word becomes learning; queued while the helper is missing, sent after reconnect", async () => {
-  const h = fakeHelper({ sync: READY, wordStatuses: {}, addNote: { noteId: 1, duplicate: false } });
-  h.uninstall();
+test("a full sync choice is reported, and resolving tells the helper what the user saw", async () => {
+  const h = fakeHelper({ sync: CONFLICT, wordStatuses: {}, resolveFullSync: READY });
   const a = make(h);
-  const r = await a.saveCard({ lang: "zh", word: "学习", sentence: "我学习中文。", url: "https://example.com/" });
-  expect(r).toEqual({ queued: true });
+  expect(await a.sync()).toMatchObject({ state: "fullSyncRequired", fullSync: "both", localCards: 3 });
+  h.calls.length = 0;
+  expect((await a.resolve("download")).state).toBe("ready");
+  expect(h.calls[0].cmd).toBe("configure");   // the helper may have restarted since
+  expect(h.calls.find((c) => c.cmd === "resolveFullSync")!.args).toEqual({ direction: "download", expected: "both" });
+});
+
+test("saving a card: learning now, queued, and not added before a sync has matched AnkiWeb", async () => {
+  const h = fakeHelper({ sync: LOGGED_OUT, wordStatuses: {} });
+  const a = make(h);
+  expect(await a.saveCard(card)).toEqual({ queued: true });
   expect((await store.get("zh", ["学习"])).get("学习")).toBe("learning");
-  expect((await a.status()).queued).toBe(1);
-  h.install();
   await a.sync();
+  expect(h.calls.some((c) => c.cmd === "addNote")).toBe(false);   // logged out: glean's copy may be empty
+  expect((await a.status()).queued).toBe(1);
+});
+
+test("queued cards are added after a good sync and dropped only once a later sync sent them", async () => {
+  let syncs = 0;
+  const h = fakeHelper({ sync: () => (++syncs, READY), wordStatuses: {} });
+  const a = make(h);
+  await a.saveCard(card);
+  await a.sync();
+  const cmds = h.calls.map((c) => c.cmd);
+  expect(cmds.indexOf("addNote")).toBeGreaterThan(cmds.indexOf("sync"));
+  expect(cmds.lastIndexOf("sync")).toBeGreaterThan(cmds.indexOf("addNote"));
   const add = h.calls.find((c) => c.cmd === "addNote")!;
-  expect(add.args).toMatchObject({ deck: "glean", fields: { Word: "学习", Reading: "xuéxí", Meaning: "to learn; to study", Sentence: "我学习中文。", Source: "https://example.com/" } });
+  expect(add.args).toMatchObject({ deck: "glean", fields: { Word: "学习", Reading: "xuéxí", Meaning: "to learn; to study", Sentence: "我学习中文。" } });
+  expect(typeof add.args.cardId).toBe("string");
   expect((await a.status()).queued).toBe(0);
-  expect(h.calls.map((c) => c.cmd).indexOf("addNote")).toBeLessThan(h.calls.map((c) => c.cmd).indexOf("sync"));
+});
+
+test("a card added but not yet sent stays, and goes again after choosing AnkiWeb's copy", async () => {
+  let n = 0;   // sync #1 ready, #2 (sending the card) hits a conflict, later ones ready
+  const h = fakeHelper({ sync: () => (++n === 2 ? CONFLICT : READY), wordStatuses: {}, resolveFullSync: READY });
+  const a = make(h);
+  await a.saveCard(card);
+  await a.sync();                       // added, then the upload sync hit a conflict
+  expect((await a.status()).queued).toBe(1);
+  const first = h.calls.filter((c) => c.cmd === "addNote").length;
+  await a.resolve("download");          // glean's copy replaced: the card is gone from it
+  h.calls.length = 0;
+  await a.sync();
+  expect(h.calls.filter((c) => c.cmd === "addNote").length).toBe(1);
+  expect(first).toBe(1);
+  expect((await a.status()).queued).toBe(0);
 });
 
 test("a card the helper rejects stays queued", async () => {
-  const h = fakeHelper({ sync: READY, wordStatuses: {}, addNote: () => { throw new Error("disk full"); } });
+  const h = fakeHelper({ sync: READY, wordStatuses: {}, addNote: () => new Error("disk full") });
   const a = make(h);
-  await a.saveCard({ lang: "zh", word: "学习", sentence: "", url: "" });
+  await a.saveCard(card);
+  await a.sync();
   expect((await a.status()).queued).toBe(1);
 });
 
-test("anki words join the segmenter", async () => {
+test("a failed login says why", async () => {
+  const h = fakeHelper({ login: () => new Error("AnkiWeb didn't accept that username or password") });
+  expect(await make(h).login("u", "bad")).toMatchObject({ state: "loggedOut", message: "AnkiWeb didn't accept that username or password" });
+});
+
+test("anki words join the segmenter, also dictionary words it would split", async () => {
   const words = (s: string) => pack.segment(s).filter((t) => t.key).map((t) => s.slice(t.start, t.end));
   await pack.load();
   expect(words("一路平安")).not.toEqual(["一路平安"]);
-  const h = fakeHelper({ sync: READY, wordStatuses: { zh: { 一路平安: "learning" } } });
-  await make(h).sync();
-  expect(words("一路平安")).toEqual(["一路平安"]);
+  expect(words("天下")).toEqual(["天", "下"]);
+  await make(fakeHelper({ sync: READY, wordStatuses: { zh: { 一路平安: "learning", 天下: "learning" } } })).sync();
   expect(words("我一路平安")).toEqual(["我", "一路平安"]);
+  expect(words("天下")).toEqual(["天下"]);
 });

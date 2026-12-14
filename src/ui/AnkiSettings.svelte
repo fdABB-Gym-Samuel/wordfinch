@@ -14,6 +14,7 @@
   let status = $state<AnkiStatus | null>(null);
   let username = $state("");
   let password = $state("");
+  let endpoint = $state("");
   let busy = $state(false);
   let tracked = $state<{ lang: string; word: string; saved?: string }[]>([]);
 
@@ -34,7 +35,8 @@
   };
   const stateText = $derived(!status ? "" : [
     STATE_TEXT[status.state] || status.message,
-    status.state !== "fullSyncRequired" && status.message && status.message !== STATE_TEXT[status.state] && status.state !== "loggedOut" ? status.message : "",
+    status.state !== "fullSyncRequired" && status.message && status.message !== STATE_TEXT[status.state]
+      && status.message !== "not logged in to AnkiWeb" ? status.message : "",
     status.lastSync ? `Last sync ${when(status.lastSync)}.` : "",
     status.queued ? `${status.queued} card${status.queued === 1 ? "" : "s"} waiting to be sent.` : "",
   ].filter(Boolean).join(" "));
@@ -58,13 +60,20 @@
     try { status = await fn(); } finally { busy = false; }
   }
   const sync = () => act(() => send({ type: "ankiSync" }));
-  const login = () => act(async () => { const s = await send({ type: "ankiLogin", username, password }); password = ""; return s; });
+  const login = () => act(async () => {
+    const s = await send({ type: "ankiLogin", username, password, endpoint: endpoint.trim() || undefined });
+    if (s.state !== "loggedOut") password = "";   // keep it after a failed attempt, to fix a typo
+    return s;
+  });
   const logout = () => act(() => send({ type: "ankiLogout" }));
-  const resolve = (direction: "upload" | "download") => act(() => send({ type: "ankiResolve", direction }));
+  const resolve = (direction: "upload" | "download") => act(async () => {
+    const s = await send({ type: "ankiResolve", direction });
+    return s.state === "ready" ? send({ type: "ankiSync" }) : s;   // then send any saved cards
+  });
 
   async function saveTracked(item: (typeof tracked)[number]) {
-    const r = await send({ type: "saveCard", lang: item.lang, word: item.word, sentence: "", url: "" });
-    item.saved = r.queued ? "saved; it goes to Anki at the next sync" : "saved to Anki";
+    await send({ type: "saveCard", lang: item.lang, word: item.word, sentence: "", url: "" });
+    item.saved = "saved; it goes to Anki with the next sync";
     tracked = [...tracked];
   }
 
@@ -91,17 +100,26 @@
     {#if status?.state === "fullSyncRequired"}
       <div class="choice">
         <p>{status.message}</p>
-        <button data-anki-upload disabled={busy} onclick={() => resolve("upload")}>Keep glean's copy (upload to AnkiWeb)</button>
-        {#if status.fullSync === "both"}<button data-anki-download disabled={busy} onclick={() => resolve("download")}>Keep AnkiWeb's (download)</button>{/if}
+        {#if status.fullSync === "both"}
+          <p><button data-anki-download disabled={busy} onclick={() => resolve("download")}>Keep AnkiWeb's collection</button>
+            Replaces glean's copy with AnkiWeb's. Usually the right choice: AnkiWeb has what your other devices synced.
+            Cards saved in glean that hadn't reached AnkiWeb yet are sent again afterwards.</p>
+        {/if}
+        <p><button data-anki-upload class="danger" disabled={busy} onclick={() => resolve("upload")}>Replace AnkiWeb with glean's copy</button>
+          {status.fullSync === "both" ? "Overwrites your collection on AnkiWeb, and on every device the next time it syncs." : "AnkiWeb is empty; this puts glean's copy there."}
+          {#if status.localCards !== undefined}glean's copy has {status.localCards} card{status.localCards === 1 ? "" : "s"}.{/if}</p>
       </div>
     {/if}
 
     {#if status?.state === "loggedOut"}
       <form class="row" onsubmit={(e) => { e.preventDefault(); login(); }}>
-        <input data-anki-user type="email" autocomplete="username" placeholder="AnkiWeb email" bind:value={username} />
+        <input data-anki-user type="text" autocomplete="username" placeholder="AnkiWeb email (or username)" bind:value={username} />
         <input data-anki-pass type="password" autocomplete="current-password" placeholder="password" bind:value={password} />
         <button class="primary" type="submit" disabled={busy || !username || !password}>Log in</button>
       </form>
+      <details class="small"><summary>Own sync server</summary>
+        <input data-anki-endpoint type="url" placeholder="https://sync.example.com/ (leave empty for AnkiWeb)" bind:value={endpoint} style="width: 100%" />
+      </details>
       <p class="muted small">Only a sync key is stored (by glean-helper, readable by you only), never the password.</p>
     {:else if status && status.state !== "noHelper"}
       <div class="row">
@@ -123,7 +141,7 @@
     </div>
 
     <h2>Note types</h2>
-    <p class="muted">glean finds the word in fields named Word, Hanzi, Simplified or Expression. For other note types, name the field here.</p>
+    <p class="muted">glean finds the word in fields named Word, Hanzi or Simplified. For other note types, name the field here.</p>
     {#each settings.anki.noteTypes as m, i}
       <div class="row">
         <input type="text" aria-label="Note type" value={m.noteType} disabled={locked("anki.noteTypes")} onchange={(e) => setNoteType(i, "noteType", (e.currentTarget as HTMLInputElement).value)} />
@@ -158,6 +176,8 @@
   .grid { display: grid; grid-template-columns: max-content 12em; gap: 6px 16px; align-items: center; margin: 10px 0; }
   .warn { color: var(--glean-peach); }
   .choice { padding: 8px 10px; border: 1px solid var(--glean-peach); border-radius: 8px; margin: 8px 0; }
+  .choice p { margin: 6px 0; }
+  .danger { border-color: var(--glean-red); color: var(--glean-red); }
   .small { font-size: 12px; }
   ul { list-style: none; padding: 0; margin: 0; }
   .word { font-size: 18px; min-width: 5em; }

@@ -1,4 +1,4 @@
-from conftest import add_vocab, call, set_card
+from conftest import add_vocab, call, manual, set_card
 
 
 def statuses(server, **cfg):
@@ -70,13 +70,51 @@ def test_manual_statuses_merge_by_time(server):
     k = "zh\u0001学习"
     r = call(server, "putManual", records={k: ["known", 100], "zh\u0001猫": ["tracked", 100]})
     assert r["ok"], r
-    r = call(server, "putManual", records={k: ["learning", 50]})      # older: ignored
-    assert r["result"][k] == ["known", 100]
-    r = call(server, "putManual", records={k: ["unknown", 200]})      # newer: wins (kept as a tombstone)
-    assert r["result"][k] == ["unknown", 200]
-    assert call(server, "getManual")["result"]["zh\u0001猫"] == ["tracked", 100]
+    call(server, "putManual", records={k: ["learning", 50]})          # older: ignored
+    assert manual(server)[k] == ["known", 100]
+    call(server, "putManual", records={k: ["unknown", 200]})          # newer: wins (kept as a tombstone)
+    assert manual(server)[k] == ["unknown", 200]
+    assert manual(server)["zh\u0001猫"] == ["tracked", 100]
 
 
 def test_bad_manual_records_rejected(server):
     r = call(server, "putManual", records={"zh\u0001x": ["great", 1]})
     assert not r["ok"]
+
+
+def test_expression_isnt_guessed(server):
+    col = server.collection()
+    c = add_vocab(col, ["勉強"], model="Japanese", field="Expression")
+    set_card(col, c["勉強"], ivl=3)
+    assert statuses(server) == {}
+
+
+def test_put_manual_replies_with_a_count(server):
+    r = call(server, "putManual", records={"zh\u0001a": ["known", 1], "zh\u0001b": ["known", 1]})
+    assert r["result"] == 2
+
+
+def test_large_replies_come_in_pages(server):
+    call(server, "putManual", records={f"zh\u0001w{i}": ["known", i] for i in range(12000)})
+    got, after = {}, None
+    while True:
+        r = call(server, "getManual", after=after, limit=5000)["result"]
+        got.update(r["records"])
+        if r["next"] is None:
+            break
+        after = r["next"]
+    assert len(got) == 12000
+    col = server.collection()
+    c = add_vocab(col, [f"字{i}" for i in range(30)])
+    for cid in c.values():
+        set_card(col, cid, ivl=3)
+    pages, offset = [], 0
+    while offset is not None:
+        r = call(server, "wordStatuses", offset=offset, limit=7)["result"]
+        pages.append(r["words"])
+        offset = r["next"]
+    merged = {}
+    for p in pages:
+        for lang, words in p.items():
+            merged.setdefault(lang, {}).update(words)
+    assert len(merged["zh"]) == 30 and len(pages) == 5

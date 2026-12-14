@@ -1,16 +1,32 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync } from "node:fs";
+import { createServer, createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, beforeAll, expect, test, describe } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Page } from "puppeteer-core";
 import { BROWSERS, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
 import { eventually, popupText, rangesIn, sleep, wordCenter } from "./page-helpers";
 
 const FIXTURE = resolve(import.meta.dirname, "anki_fixture.py");
-const py = (...args: string[]) => execFileSync(process.env.GLEAN_PYTHON ?? "python3", [FIXTURE, ...args], { encoding: "utf8" });
-const notes = (data: string) => py("notes", data).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, string>);
+const PY = process.env.GLEAN_PYTHON ?? "python3";
+const py = (...args: string[]) => execFileSync(PY, [FIXTURE, ...args], { encoding: "utf8" });
+const lines = (out: string) => out.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, string>);
+const scratch = (p: string) => mkdtempSync(join(tmpdir(), p));
 const text = (p: Page, sel: string) => p.evaluate((s) => (document.querySelector(s) as HTMLElement | null)?.innerText ?? "", sel);
+
+/** A local Anki sync server standing in for AnkiWeb (user u, password p). */
+async function syncServer(): Promise<{ endpoint: string; stop(): void }> {
+  const port = await new Promise<number>((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
+  const proc: ChildProcess = spawn(PY, [FIXTURE, "server", scratch("glean-srv-"), String(port)], { stdio: "ignore" });
+  for (let i = 0; i < 100; i++) {
+    const up = await new Promise<boolean>((ok) => { const c = createConnection(port, "127.0.0.1", () => { c.end(); ok(true); }); c.on("error", () => ok(false)); });
+    if (up) return { endpoint: `http://127.0.0.1:${port}/`, stop: () => proc.kill() };
+    await sleep(200);
+  }
+  proc.kill();
+  throw new Error("sync server did not start");
+}
 
 describe.each(BROWSERS)("%s", (name) => {
   let server: FixtureServer;
@@ -29,36 +45,55 @@ describe.each(BROWSERS)("%s", (name) => {
     } finally { await ctx.close(); }
   });
 
-  describe("with the helper", () => {
+  describe("with the helper and an existing AnkiWeb collection", () => {
     let ctx: Launched;
     let data: string;
-    beforeAll(async () => {
-      data = mkdtempSync(join(tmpdir(), "glean-data-"));
-      py("seed", data);
-      ctx = await launch(name, server, { helperData: data });
-      await ctx.bg({ type: "__saveSettings", patch: { anki: { enabled: true } } });
-    });
-    afterAll(async () => { await ctx?.close(); });
+    let ankiweb: Awaited<ReturnType<typeof syncServer>>;
+    const status = () => ctx.bg<{ state: string; queued: number; message: string }>({ type: "ankiStatus" });
+    const serverNotes = () => lines(py("server-notes", scratch("glean-dev-"), ankiweb.endpoint));
 
-    test("statuses from Anki show on pages", async () => {
-      const r = await ctx.bg<{ state: string }>({ type: "ankiSync" });
-      expect(r.state).toBe("loggedOut");   // no AnkiWeb here, but the local collection counts
+    beforeAll(async () => {
+      ankiweb = await syncServer();
+      py("upload", scratch("glean-phone-"), ankiweb.endpoint);   // the user's collection, from another device
+      data = scratch("glean-data-");                               // glean's copy starts empty
+      ctx = await launch(name, server, { helperData: data });
+    });
+    afterAll(async () => { await ctx?.close(); ankiweb?.stop(); });
+
+    test("a card saved before Anki is set up waits", async () => {
+      expect(await ctx.bg({ type: "saveCard", lang: "zh", word: "公园", sentence: "我们去公园散步吧。", url: "https://example.com/" })).toEqual({ queued: true });
+      expect((await status()).queued).toBe(1);
+    });
+
+    test("a wrong password says so", async () => {
+      await ctx.bg({ type: "__saveSettings", patch: { anki: { enabled: true } } });
+      await ctx.bg({ type: "ankiSync" });   // the sync that switching Anki on starts; done before logging in
+      const opts = await ctx.extensionPage("options.html");
+      await opts.waitForSelector("[data-anki-user]");
+      await opts.evaluate((ep) => {
+        const set = (sel: string, v: string) => { const el = document.querySelector<HTMLInputElement>(sel)!; el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
+        set("[data-anki-user]", "u"); set("[data-anki-pass]", "wrong"); set("[data-anki-endpoint]", ep);
+      }, ankiweb.endpoint);
+      await opts.waitForFunction(() => !document.querySelector<HTMLButtonElement>("form button[type=submit]")!.disabled);
+      await opts.evaluate(() => document.querySelector<HTMLButtonElement>("form button[type=submit]")!.click());
+      await eventually(async () => /didn't accept/.test(await text(opts, "[data-anki-state]")), 10_000, "login error shown");
+    });
+
+    test("first login downloads the collection and then sends the waiting card", async () => {
+      const s = await ctx.bg<{ state: string }>({ type: "ankiLogin", username: "u", password: "p", endpoint: ankiweb.endpoint });
+      expect(s.state).toBe("ready");                 // no conflict: glean's copy was empty
+      expect((await status()).queued).toBe(0);
+      const titles = serverNotes().map((n) => n.Word);
+      expect(titles).toEqual(["公园"]);              // the card reached "AnkiWeb"…
+      await ctx.bg({ type: "__ankiClose" });
+      await sleep(500);
+      expect(lines(py("notes", data)).map((n) => n.Word)).toEqual(["公园"]);
+    });
+
+    test("statuses from the downloaded reviews show on pages", async () => {
       const page = await ctx.open(server.url("zh-simple.html"));
       await eventually(async () => (await rangesIn(page, "glean-known")).includes("学习"), 5000, "学习 known");
       expect(await rangesIn(page, "glean-learning")).toContain("中文");
-    });
-
-    test("the toolbar shows Anki's state", async () => {
-      const tb = await ctx.extensionPage("popup.html");
-      await tb.waitForSelector("[data-anki-line]");
-      expect(await text(tb, "[data-anki-line]")).toMatch(/not logged in/i);
-    });
-
-    test("the options page shows the state and a login form", async () => {
-      const opts = await ctx.extensionPage("options.html");
-      await opts.waitForSelector("[data-anki-state]");
-      await eventually(async () => /not logged in/i.test(await text(opts, "[data-anki-state]")), 3000, "logged out shown");
-      expect(await opts.$("[data-anki-user]")).not.toBeNull();
     });
 
     test("save a card from the popup", async () => {
@@ -70,9 +105,8 @@ describe.each(BROWSERS)("%s", (name) => {
       await page.keyboard.press("s");
       await eventually(async () => /saved/i.test((await popupText(page)) ?? ""), 5000, "saved message");
       await eventually(async () => (await rangesIn(page, "glean-learning")).includes("天气"), 3000, "天气 learning");
-      await ctx.bg({ type: "__ankiClose" });
-      await sleep(500);
-      const n = notes(data).find((x) => x.Word === "天气");
+      await eventually(async () => (await status()).queued === 0, 20_000, "card sent");
+      const n = serverNotes().find((x) => x.Word === "天气");
       expect(n).toBeTruthy();
       expect(n!.Sentence).toContain("<b>天气</b>");
       expect(n!.Source).toBe(server.url("zh-simple.html"));
@@ -80,16 +114,19 @@ describe.each(BROWSERS)("%s", (name) => {
     });
 
     test("save a tracked word from the list", async () => {
-      await ctx.bg({ type: "setStatus", lang: "zh", changes: { 公园: "tracked" } });
+      await ctx.bg({ type: "setStatus", lang: "zh", changes: { 散步: "tracked" } });
       const opts = await ctx.extensionPage("options.html");
-      await opts.waitForSelector("[data-save-tracked='公园']");
-      await opts.evaluate(() => document.querySelector<HTMLButtonElement>("[data-save-tracked='公园']")!.click());
+      await opts.waitForSelector("[data-save-tracked='散步']");
+      await opts.evaluate(() => document.querySelector<HTMLButtonElement>("[data-save-tracked='散步']")!.click());
       await eventually(async () => /saved/i.test(await text(opts, "[data-tracked]")), 5000, "saved");
-      // it may have been queued (the helper restarting): a sync sends it
-      await eventually(async () => (await ctx.bg<{ queued: number }>({ type: "ankiSync" })).queued === 0, 20000, "card sent");
-      await ctx.bg({ type: "__ankiClose" });
-      await sleep(500);
-      expect(notes(data).some((x) => x.Word === "公园")).toBe(true);
+      await eventually(async () => (await status()).queued === 0, 20_000, "card sent");
+      expect(serverNotes().some((x) => x.Word === "散步")).toBe(true);
+    });
+
+    test("the toolbar shows Anki's state", async () => {
+      const tb = await ctx.extensionPage("popup.html");
+      await tb.waitForSelector("[data-anki-line]");
+      expect(await text(tb, "[data-anki-line]")).toMatch(/synced/i);
     });
   });
 });

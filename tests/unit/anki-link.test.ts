@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { AnkiLink, type NativePort } from "../../src/core/anki-link";
 
 /** A fake native port: replies through `answer`, can be disconnected. */
@@ -66,4 +66,33 @@ test("after close, the next request connects again", async () => {
   expect(await link.request("a")).toBe(1);
   link.close();
   expect(await link.request("b")).toBe(2);
+});
+
+test("closes when idle, never while a request is pending", async () => {
+  vi.useFakeTimers();
+  try {
+    let closes = 0;
+    let reply: ((v: unknown) => void) | null = null;
+    const link = new AnkiLink(() => {
+      const p = fakePort((m) => { if (m.cmd === "slow") return undefined; return { id: m.id, ok: true, result: 1 }; });
+      const post = p.postMessage.bind(p);
+      p.postMessage = (m) => { post(m); if ((m as { cmd: string }).cmd === "slow") reply = () => p.drop(); };
+      p.disconnect = () => { closes++; };
+      return p;
+    }, { idleMs: 1000 });
+    const slow = link.request("slow", {}, 60_000).catch(() => {});
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(closes).toBe(0);                           // a request is pending: stays open
+    reply!(null);
+    await slow;
+    await link.request("quick");
+    await vi.advanceTimersByTimeAsync(500);
+    await link.request("quick");                      // new work resets the timer
+    await vi.advanceTimersByTimeAsync(700);
+    expect(closes).toBe(0);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(closes).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -1,5 +1,10 @@
 // Keeping glean in step with Anki through glean-helper: statuses from the user's reviews,
 // manual statuses mirrored into the collection, and cards added.
+//
+// Cards are only put into glean's copy of the collection right after a sync came back
+// "ready" (so the copy matches AnkiWeb: never into an empty or diverged copy, which would
+// turn the next sync into a full-sync conflict), and they leave the queue only once a later
+// sync has sent them. Adding is idempotent per card (its uid), so re-sending is safe.
 import type { TabMessage } from "./messages";
 import type { Settings } from "./settings";
 import type { QueuedCard, StatusStore } from "./statuses";
@@ -10,10 +15,18 @@ export interface AnkiStatus {
   state: AnkiState;
   message: string;
   fullSync: "upload" | "both" | null;
+  /** Cards in glean's copy, shown next to a full-sync choice. */
+  localCards?: number;
   lastSync: string | null;
   queued: number;
 }
-interface SyncResult { status: Exclude<AnkiState, "off" | "noHelper" | "syncing">; message: string; fullSync: "upload" | "both" | null; lastSync: string | null }
+interface SyncResult {
+  status: Exclude<AnkiState, "off" | "noHelper" | "syncing">;
+  message: string;
+  fullSync: "upload" | "both" | null;
+  lastSync: string | null;
+  localCards?: number;
+}
 
 export interface AnkiLinkLike {
   request<T>(cmd: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<T>;
@@ -25,6 +38,8 @@ export interface AnkiSyncDeps {
   store(): Promise<StatusStore>;
   settings(): Promise<Settings>;
   getPack(id: string): Promise<LanguagePack>;
+  /** All language pack ids (a language missing from Anki's reply has its Anki statuses cleared). */
+  languages: string[];
   broadcast(msg: TabMessage): void;
   /** Keep the status across background restarts (storage.local in the extension). */
   persist?(status: AnkiStatus): void;
@@ -34,18 +49,20 @@ export interface AnkiSyncDeps {
 export interface SaveCard { lang: string; word: string; sentence: string; url: string; title?: string; translation?: string; media?: QueuedCard["media"] }
 
 const NO_HELPER = "helper not installed";
-const IDLE_CLOSE_MS = 30_000;
+const PAGE = 5000;           // entries per reply: well under native messaging's 1 MB limit
+const LONG = 15 * 60_000;    // a first sync downloads a whole collection
 
 export function createAnkiSync(deps: AnkiSyncDeps) {
   let status: AnkiStatus = { state: "off", message: "", fullSync: null, lastSync: null, queued: 0 };
   let restored = false;
   let running: Promise<AnkiStatus> | null = null;
-  let idle: ReturnType<typeof setTimeout> | null = null;
 
   async function current(): Promise<AnkiStatus> {
     if (!restored) {
       restored = true;
-      status = { ...status, ...((await deps.restore?.()) ?? {}) };
+      const saved = (await deps.restore?.()) ?? {};
+      // a sync can't still be running after a restart
+      status = { ...status, ...saved, ...(saved.state === "syncing" ? { state: "ready" as const } : {}) };
     }
     status.queued = (await (await deps.store()).queuedCards()).length;
     return status;
@@ -57,40 +74,50 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
     return status;
   }
 
-  /** Close the helper when glean hasn't needed it for a while, so the collection isn't held open. */
-  function releaseLater() {
-    if (idle) clearTimeout(idle);
-    idle = setTimeout(() => deps.link.close(), IDLE_CLOSE_MS);
+  function fromResult(r: SyncResult): Partial<AnkiStatus> {
+    return { state: r.status, message: r.message, fullSync: r.fullSync, localCards: r.localCards, lastSync: r.lastSync ?? status.lastSync };
   }
 
   function failure(e: unknown): Partial<AnkiStatus> {
     const message = e instanceof Error ? e.message : String(e);
-    return message === NO_HELPER ? { state: "noHelper", message: "glean-helper isn't installed" } : { state: "error", message };
+    if (message === NO_HELPER) return { state: "noHelper", message: "glean-helper isn't installed" };
+    if (/in use by another glean helper/.test(message)) {
+      return { state: "error", message: "glean is using Anki in another browser; close it there or wait half a minute" };
+    }
+    return { state: "error", message };
   }
 
   function broadcastChanges(lang: string, changes: Record<string, Status>) {
     if (Object.keys(changes).length) deps.broadcast({ type: "statusesChanged", lang, changes });
   }
 
-  async function sendQueued(store: StatusStore, settings: Settings) {
-    for (const card of await store.queuedCards()) {
-      try {
-        await deps.link.request("addNote", { deck: settings.anki.deck, fields: card.fields, media: card.media ?? [] });
-        await store.removeCard(card.id!);
-      } catch (e) {
-        if (e instanceof Error && e.message === NO_HELPER) throw e;
-        console.warn("glean: the helper didn't take a card; it stays queued", e);
-      }
-    }
-  }
+  const configure = async (settings: Settings) =>
+    deps.link.request("configure", { noteTypes: settings.anki.noteTypes, knownInterval: settings.anki.knownInterval });
 
   async function applyStatuses(store: StatusStore) {
-    const manual = await deps.link.request<Record<string, [Status, number]>>("getManual");
+    // manual statuses from other browsers (newer ones win)
+    const manual: Record<string, [Status, number]> = {};
+    for (let after: string | null = null; ;) {
+      const page: { records: Record<string, [Status, number]>; next: string | null } =
+        await deps.link.request("getManual", { after, limit: PAGE });
+      Object.assign(manual, page.records);
+      if (page.next === null) break;
+      after = page.next;
+    }
     for (const [lang, changes] of Object.entries(await store.applyManual(manual))) broadcastChanges(lang, changes);
-    const byLang = await deps.link.request<Record<string, Record<string, Status>>>("wordStatuses");
-    for (const [lang, words] of Object.entries(byLang ?? {})) {
+
+    // what the reviews say
+    const byLang: Record<string, Record<string, Status>> = {};
+    for (let offset: number | null = 0; offset !== null;) {
+      const page: { words: Record<string, Record<string, Status>>; next: number | null } =
+        await deps.link.request("wordStatuses", { offset, limit: PAGE });
+      for (const [lang, words] of Object.entries(page.words)) Object.assign((byLang[lang] ??= {}), words);
+      offset = page.next;
+    }
+    for (const lang of new Set([...deps.languages, ...Object.keys(byLang)])) {
       let pack: LanguagePack;
       try { pack = await deps.getPack(lang); } catch { continue; }   // no pack for that language
+      const words = byLang[lang] ?? {};
       pack.addWords?.(Object.keys(words));
       const keyed: Record<string, Status> = {};
       for (const [w, s] of Object.entries(words)) {
@@ -101,22 +128,41 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
     }
   }
 
+  /** Add the queued cards to glean's copy (just synced, so it matches AnkiWeb), then sync them up. */
+  async function sendQueued(store: StatusStore, settings: Settings): Promise<SyncResult | null> {
+    const cards = await store.queuedCards();
+    if (!cards.length) return null;
+    const added: QueuedCard[] = [];
+    for (const card of cards) {
+      try {
+        await deps.link.request("addNote", { deck: settings.anki.deck, fields: card.fields, media: card.media ?? [], cardId: card.uid });
+        added.push(card);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (msg === NO_HELPER || /in use by another glean helper/.test(msg)) throw e;
+        console.warn("glean: the helper didn't take a card; it stays queued", e);
+      }
+    }
+    if (!added.length) return null;
+    const r = await deps.link.request<SyncResult>("sync", {}, LONG);
+    if (r.status === "ready") for (const c of added) await store.removeCard(c.id!);   // on AnkiWeb now
+    return r;
+  }
+
   async function run(): Promise<AnkiStatus> {
     const settings = await deps.settings();
     if (!settings.anki.enabled) return update({ state: "off", message: "" });
     const store = await deps.store();
     update({ state: "syncing", message: "" });
     try {
-      await deps.link.request("configure", { noteTypes: settings.anki.noteTypes, knownInterval: settings.anki.knownInterval });
-      await sendQueued(store, settings);
+      await configure(settings);
       await deps.link.request("putManual", { records: await store.manualRecords() });
-      const r = await deps.link.request<SyncResult>("sync", {}, 15 * 60_000);
-      await applyStatuses(store);   // also when offline: the local collection still knows the reviews
-      update({ state: r.status, message: r.message, fullSync: r.fullSync, lastSync: r.lastSync ?? status.lastSync });
+      let r = await deps.link.request<SyncResult>("sync", {}, LONG);
+      await applyStatuses(store);   // also when offline: glean's copy still knows the reviews
+      if (r.status === "ready") r = (await sendQueued(store, settings)) ?? r;
+      update(fromResult(r));
     } catch (e) {
       update(failure(e));
-    } finally {
-      releaseLater();
     }
     return current();
   }
@@ -129,11 +175,12 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
       return (running ??= run().finally(() => { running = null; }));
     },
 
-    async login(username: string, password: string): Promise<AnkiStatus> {
+    async login(username: string, password: string, endpoint?: string): Promise<AnkiStatus> {
       try {
-        await deps.link.request("login", { username, password });
+        await deps.link.request("login", { username, password, endpoint: endpoint || null });
       } catch (e) {
-        return update({ ...failure(e), state: failure(e).state === "noHelper" ? "noHelper" : "loggedOut" });
+        const f = failure(e);
+        return update(f.state === "noHelper" ? f : { state: "loggedOut", message: f.message ?? "" });
       }
       return this.sync();
     },
@@ -143,20 +190,21 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
       return update({ state: "loggedOut", message: "", fullSync: null });
     },
 
+    /** Apply the user's full-sync choice (for the situation they saw). */
     async resolve(direction: "upload" | "download"): Promise<AnkiStatus> {
+      const expected = status.fullSync;
       try {
-        const r = await deps.link.request<SyncResult>("resolveFullSync", { direction }, 15 * 60_000);
+        await configure(await deps.settings());   // the helper may have restarted since
+        const r = await deps.link.request<SyncResult>("resolveFullSync", { direction, expected }, LONG);
         await applyStatuses(await deps.store());
-        update({ state: r.status, message: r.message, fullSync: r.fullSync, lastSync: r.lastSync ?? status.lastSync });
+        update(fromResult(r));
       } catch (e) {
         update(failure(e));
-      } finally {
-        releaseLater();
       }
       return current();
     },
 
-    /** Save a word as a card: it becomes learning now; the card reaches Anki now or at the next sync. */
+    /** Save a word as a card: it becomes learning now; the card goes to Anki with the next good sync. */
     async saveCard(c: SaveCard): Promise<{ queued: boolean }> {
       const store = await deps.store();
       const settings = await deps.settings();
@@ -166,22 +214,12 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
         Word: c.word, Reading: entry?.reading ?? "", Meaning: entry?.senses.join("; ") ?? "",
         Sentence: c.sentence, SentenceTranslation: c.translation ?? "", Source: c.url,
       };
-      const id = await store.queueCard({ lang: c.lang, fields, media: c.media });
+      await store.queueCard({ uid: crypto.randomUUID(), lang: c.lang, fields, media: c.media });
       const key = pack.normalize(c.word);
       const previous = await store.set(c.lang, { [key]: "learning" });
       if (previous[key] !== "learning") broadcastChanges(c.lang, { [key]: "learning" });
-      if (!settings.anki.enabled) return { queued: true };
-      try {
-        await deps.link.request("addNote", { deck: settings.anki.deck, fields, media: c.media ?? [] });
-        await store.removeCard(id);
-        void this.sync();   // send it up
-        return { queued: false };
-      } catch (e) {
-        if (!(e instanceof Error && e.message === NO_HELPER)) console.warn("glean: card kept for later", e);
-        return { queued: true };
-      } finally {
-        releaseLater();
-      }
+      if (settings.anki.enabled) void this.sync();
+      return { queued: true };
     },
   };
 }

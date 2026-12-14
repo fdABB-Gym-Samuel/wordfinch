@@ -178,7 +178,7 @@ export class PopupController {
     if (!this.state.open || this.state.saved) return;
     this.state.saved = "Saving…";
     send({ type: "saveCard", lang: this.page.lang, word: this.state.surface, sentence: this.state.sentence, url: location.href, title: document.title })
-      .then((r) => { this.state.saved = r.queued ? "Saved. It goes to Anki at the next sync." : "Saved to Anki."; this.state.status = "learning"; })
+      .then(() => { this.state.saved = "Saved. It goes to Anki with the next sync."; this.state.status = "learning"; })
       .catch((e) => { this.state.saved = `Couldn't save: ${e instanceof Error ? e.message : e}`; });
   }
 

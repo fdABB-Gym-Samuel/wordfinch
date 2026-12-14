@@ -59,6 +59,17 @@ def call(server, cmd, **args):
     return server.handle({"id": 1, "cmd": cmd, "args": args})
 
 
+def manual(server):
+    """The whole manual map, page by page."""
+    out, after = {}, None
+    while True:
+        r = call(server, "getManual", after=after, limit=1000)["result"]
+        out.update(r["records"])
+        if r["next"] is None:
+            return out
+        after = r["next"]
+
+
 @pytest.fixture
 def devices(tmp_path, monkeypatch):
     """Named 'devices', each a Server with its own data dir. devices(name) switches to it."""

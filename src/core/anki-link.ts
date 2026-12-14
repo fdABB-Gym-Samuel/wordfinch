@@ -18,15 +18,19 @@ export class AnkiLink {
   private port: NativePort | null = null;
   private pending = new Map<number, Pending>();
   private nextId = 1;
+  private idle: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private connect: () => NativePort) {}
+  /** idleMs: close the helper after this long with nothing pending (so its collection is free). */
+  constructor(private connect: () => NativePort, private opts: { idleMs?: number } = {}) {}
 
   request<T>(cmd: string, args: Record<string, unknown> = {}, timeoutMs = 120_000): Promise<T> {
+    if (this.idle) { clearTimeout(this.idle); this.idle = null; }
     const port = this.ensure();
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
+        this.armIdle();
         reject(new Error(`the helper timed out on ${cmd}`));
       }, timeoutMs);
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
@@ -38,7 +42,14 @@ export class AnkiLink {
     });
   }
 
+  private armIdle() {
+    if (!this.opts.idleMs || this.pending.size || !this.port) return;
+    if (this.idle) clearTimeout(this.idle);
+    this.idle = setTimeout(() => { this.idle = null; if (!this.pending.size) this.close(); }, this.opts.idleMs);
+  }
+
   close(): void {
+    if (this.idle) { clearTimeout(this.idle); this.idle = null; }
     const port = this.port;
     this.port = null;   // the next request connects again
     port?.disconnect();
@@ -55,6 +66,7 @@ export class AnkiLink {
       if (!p) return;
       this.pending.delete(msg.id!);
       clearTimeout(p.timer);
+      this.armIdle();
       if (msg.ok) p.resolve(msg.result);
       else p.reject(new Error(msg.error ?? "the helper failed"));
     });
