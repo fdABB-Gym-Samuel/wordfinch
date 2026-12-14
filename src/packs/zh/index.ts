@@ -38,7 +38,7 @@ export function createZhPack(loadDictionary: () => Promise<ZhDictionary>): Langu
     name: "Chinese",
     bcp47: "zh",
     load() {
-      return (loading ??= loadDictionary().then((x) => { dict = x; }));
+      return (loading ??= loadDictionary().then((x) => { dict = x; }, (e) => { loading = null; throw e; }));
     },
     segment: (text) => segmentZh(d(), text),
     normalize: (surface) => d().toSimp(surface) ?? surface,

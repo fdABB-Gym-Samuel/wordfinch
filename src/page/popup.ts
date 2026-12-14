@@ -14,6 +14,12 @@ const INTERACTIVE = "a, button, label, select, summary, [role=button], [role=lin
 const KEYS: Record<string, Status> = { "1": "unknown", "2": "learning", "3": "known", t: "tracked", i: "ignored" };
 const MAX_SELECTION = 20;
 
+/** Whether a key event goes to an editor (input, textarea, select, contenteditable), looking into shadow roots. */
+function typingIn(e: Event): boolean {
+  const t = e.composedPath()[0];
+  return t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+}
+
 /** The dictionary popup and the input that opens it. */
 export class PopupController {
   private state = new PopupState();
@@ -46,10 +52,11 @@ export class PopupController {
     this.updateSettings(this.settings);
 
     const opts = { signal: this.abort.signal, capture: true };
-    addEventListener("pointermove", (e) => this.onMove(e), { ...opts, passive: true });
-    addEventListener("keydown", (e) => this.onKey(e), opts);
-    addEventListener("click", (e) => this.onClick(e), opts);
-    addEventListener("mouseup", () => setTimeout(() => this.onSelection(), 0), opts);
+    // Only real input counts: a page script must not be able to set statuses by faking events.
+    addEventListener("pointermove", (e) => e.isTrusted && this.onMove(e), { ...opts, passive: true });
+    addEventListener("keydown", (e) => e.isTrusted && this.onKey(e), opts);
+    addEventListener("click", (e) => e.isTrusted && this.onClick(e), opts);
+    addEventListener("mouseup", (e) => e.isTrusted && setTimeout(() => this.onSelection(), 0), opts);
     addEventListener("scroll", () => this.close(), { ...opts, passive: true });
   }
 
@@ -96,13 +103,13 @@ export class PopupController {
   }
 
   private onKey(e: KeyboardEvent) {
+    // Keys typed into an editor are the user's, wherever it is (also inside a page's shadow DOM).
+    if (typingIn(e)) return;
     if (e.key === this.settings.popup.hoverModifier && this.last.x >= 0) {
       this.openAt(this.last.x, this.last.y, false);
       return;
     }
     if (!this.state.open || e.ctrlKey || e.metaKey || e.altKey) return;
-    const active = document.activeElement as HTMLElement | null;
-    if (active && !this.isOwn(active) && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
     if (e.key === "Escape") this.close();
     else if (KEYS[e.key.toLowerCase()]) this.setStatus(KEYS[e.key.toLowerCase()]);
     else return;

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
-import { eventually, popupStyle, popupText, rangesIn, sleep, wordCenter } from "./page-helpers";
+import { eventually, popupStyle, popupText, rangesIn, sleep, wordCenter, wordRect } from "./page-helpers";
 
 const EMPTY = { format: "glean-statuses", version: 1, statuses: [] };
 
@@ -62,15 +62,13 @@ forEachBrowser((name) => {
 
   test("selecting text looks it up", async () => {
     const page = await ready("zh-simple.html");
-    await page.evaluate(() => {
-      const t = document.querySelector("#s1")!.firstChild as Text;
-      const i = t.data.indexOf("家里学");
-      const r = document.createRange();
-      r.setStart(t, i); r.setEnd(t, i + 3);
-      getSelection()!.removeAllRanges();
-      getSelection()!.addRange(r);
-      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    });
+    const r = await wordRect(page, "#s1", "家里学");    // drag across it with the real mouse
+    const y = r.y + r.height / 2;
+    await page.mouse.move(r.x + 1, y);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width / 2, y, { steps: 4 });
+    await page.mouse.move(r.x + r.width - 1, y, { steps: 4 });
+    await page.mouse.up();
     await shown(page, "家里");
     expect(await popupText(page)).toContain("jiālǐ");
   });

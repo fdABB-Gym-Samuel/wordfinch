@@ -1,0 +1,8 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>shadow editor</title>
+<style>body{font:24px/2 sans-serif;margin:40px}</style></head>
+<body><p id="s1">我想你们在家里学习中文。</p><comment-box></comment-box>
+<script>
+  customElements.define("comment-box", class extends HTMLElement {
+    constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = '<input id="in" style="font-size:20px">'; }
+  });
+</script></body></html>

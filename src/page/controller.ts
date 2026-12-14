@@ -9,6 +9,7 @@ import { Scanner } from "./scan";
 
 const MAX_NODES = 100;
 const MAX_CHARS = 20_000;
+const MAX_RETRIES = 5;
 
 interface NodeState { text: string; tokens: AnalyzedToken[] }
 
@@ -24,6 +25,7 @@ export class PageController {
   private busy = false;
   private scoreTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private failures = 0;
   // Only text near the viewport is painted: highlight cost grows with every registered range.
   private near = new Set<Element>();
   private nodesOf = new Map<Element, Set<Text>>();
@@ -91,11 +93,25 @@ export class PageController {
     return s && s.text === node.data ? s.tokens : undefined;
   }
 
-  /** Keys of all words on the page (optionally only those with a status). */
+  /** Analysed text the user can see (not in hidden menus, closed dialogs, …), scrolled into view or not. */
+  private *visibleState(): Iterable<[Text, NodeState]> {
+    const seen = new Map<Element, boolean>();
+    for (const [node, s] of this.state) {
+      const parent = node.parentElement;
+      if (!node.isConnected || !parent) continue;
+      let visible = seen.get(parent);
+      if (visible === undefined) {
+        visible = typeof parent.checkVisibility === "function" ? parent.checkVisibility({ visibilityProperty: true }) : true;
+        seen.set(parent, visible);
+      }
+      if (visible) yield [node, s];
+    }
+  }
+
+  /** Keys of all visible words on the page (optionally only those with a status). */
   allKeys(status?: Status): string[] {
     const keys = new Set<string>();
-    for (const [node, s] of this.state) {
-      if (!node.isConnected) continue;
+    for (const [, s] of this.visibleState()) {
       for (const t of s.tokens) if (t.key !== null && (!status || t.status === status)) keys.add(t.key);
     }
     return [...keys];
@@ -108,7 +124,19 @@ export class PageController {
   }
 
   applyChanges(changes: Record<string, Status>): void {
-    if (this.settings.readings.ruby !== "off" && this.ruby.active) this.ruby.restoreAll();   // re-applied as text comes back
+    const mode = this.settings.readings.ruby;
+    if (mode !== "off") {
+      // words that lose their ruby become plain text again; they keep their analysis, so no gap
+      for (const { node, from } of this.ruby.update(changes, mode)) {
+        const s = this.state.get(from);
+        this.state.delete(from);
+        this.layer.forget(from);
+        if (s && s.text === node.data) {
+          this.state.set(node, { text: s.text, tokens: s.tokens.map((t) => ({ ...t })) });
+          this.track(node);
+        }
+      }
+    }
     for (const [node, s] of this.state) {
       if (!node.isConnected) { this.state.delete(node); this.layer.forget(node); continue; }
       let changed = false;
@@ -122,7 +150,7 @@ export class PageController {
 
   score(): Score {
     const tokens: AnalyzedToken[] = [];
-    for (const [node, s] of this.state) if (node.isConnected) tokens.push(...s.tokens);
+    for (const [, s] of this.visibleState()) tokens.push(...s.tokens);
     return computeScore(tokens);
   }
 
@@ -144,8 +172,14 @@ export class PageController {
         let result: AnalyzedToken[][];
         try {
           result = await send({ type: "analyze", lang: this.lang, texts });
+          this.failures = 0;
         } catch (e) {
-          console.warn("glean: analyse failed", e);
+          // e.g. the background was restarting: try the same text again, a bit later each time
+          this.failures++;
+          console.warn(`glean: analyse failed (attempt ${this.failures})`, e);
+          if (this.failures > MAX_RETRIES) { this.failures = 0; continue; }
+          this.queue.unshift(...batch);
+          await new Promise((r) => setTimeout(r, 250 * 2 ** (this.failures - 1)));
           continue;
         }
         if (this.stopped) return;
@@ -175,6 +209,11 @@ export class PageController {
   private paint(node: Text) {
     const s = this.state.get(node);
     if (!s || !node.parentElement || !this.near.has(node.parentElement)) return;
+    if (s.text !== node.data) {   // changed since it was analysed: old offsets don't fit
+      this.layer.forget(node);
+      this.scanner.requeue(node);
+      return;
+    }
     const mode = this.settings.readings.ruby;
     if (mode !== "off" && this.ruby.apply(node, s.tokens, mode)) {
       // replaced by ruby markup: its new text nodes arrive through the scanner

@@ -39,3 +39,11 @@ test("detectLanguage", () => {
   expect(detectLanguage("I like 中")).toBeNull();
   expect(detectLanguage("今天天气很好")).toBe("zh");
 });
+
+test("a failed dictionary load is retried on the next call", async () => {
+  let calls = 0;
+  const p = createZhPack(async () => { if (++calls === 1) throw new Error("network"); return fixtureDictionary(); });
+  await expect(p.load()).rejects.toThrow("network");
+  await p.load();
+  expect(p.lookup("学习")[0].headword).toBe("学习");
+});

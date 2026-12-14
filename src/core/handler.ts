@@ -13,7 +13,7 @@ export interface HandlerDeps {
 /** The background's request handler. Never rejects: errors become { error } replies. */
 export function createHandler(deps: HandlerDeps) {
   let store: Promise<StatusStore> | null = null;
-  const db = () => (store ??= deps.store());
+  const db = () => (store ??= deps.store().catch((e) => { store = null; throw e; }));
   const stats = { analyze: 0 };
 
   async function setStatus(lang: string, changes: Record<string, Status>) {

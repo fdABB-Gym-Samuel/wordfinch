@@ -92,3 +92,14 @@ test("replace import tells pages which words became unknown", async () => {
   await h({ type: "importStatuses", data, mode: "replace" }, {});
   expect(broadcasts).toEqual([{ type: "statusesChanged", lang: "xx", changes: { old: "unknown", new: "known" } }]);
 });
+
+test("a failed database open is retried on the next request", async () => {
+  let opens = 0;
+  const h = createHandler({
+    getPack: async () => fakePack(),
+    store: () => { if (++opens === 1) return Promise.reject(new Error("blocked")); return StatusStore.open(db); },
+    setBadge: () => {}, broadcast: () => {},
+  });
+  expect(await h({ type: "analyze", lang: "xx", texts: ["a"] }, {})).toEqual({ error: "blocked" });
+  expect(await h({ type: "analyze", lang: "xx", texts: ["a"] }, {})).toEqual([[{ start: 0, end: 1, key: "a", status: "unknown" }]]);
+});

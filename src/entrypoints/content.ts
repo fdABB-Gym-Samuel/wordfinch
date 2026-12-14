@@ -13,8 +13,10 @@ export default defineContentScript({
   runAt: "document_idle",
   cssInjectionMode: "ui",
   async main(ctx) {
-    document.documentElement.dataset.glean = "ready";
-    if (import.meta.env.MODE === "test") testRelay();
+    if (import.meta.env.MODE === "test") {
+      document.documentElement.dataset.glean = "ready";   // tests wait for this; release builds leave pages alone
+      testRelay();
+    }
 
     let settings = await loadSettings();
     if (settings.disabledSites.includes(location.hostname)) return;

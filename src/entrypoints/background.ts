@@ -26,9 +26,16 @@ export default defineBackground(() => {
       const test = testRequest(req as { type: string; [k: string]: unknown }, sender.tab?.id);
       if (test) return test;
     }
+    if (import.meta.env.MODE === "test" && (req as Request).type === "analyze" && failAnalyze > 0) {
+      failAnalyze--;
+      return Promise.reject(new Error("test: analyze failed"));
+    }
     return handler(req as Request, { tabId: sender.tab?.id });
   });
 });
+
+/** Test builds only: how many upcoming analyze requests fail. */
+let failAnalyze = 0;
 
 /** Test builds only: hooks the end-to-end tests use. */
 function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number): Promise<unknown> | null {
@@ -43,6 +50,11 @@ function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number
         : browser.storage.local.set({ __managedStub: req.value })).then(() => null);
     case "__tabId":
       return Promise.resolve(tabId ?? null);
+    case "__failAnalyze":
+      failAnalyze = req.count as number;
+      return Promise.resolve(null);
+    case "__collectUnknown":
+      return tabId === undefined ? Promise.resolve(null) : browser.tabs.sendMessage(tabId, { type: "collectUnknown" });
     case "__score":
       return tabId === undefined ? Promise.resolve(null) : browser.tabs.sendMessage(tabId, { type: "getScore" });
   }
