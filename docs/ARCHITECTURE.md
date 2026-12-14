@@ -1,0 +1,94 @@
+# glean architecture
+
+How the parts fit together, for whoever works on it next. The design and its
+reasons are in `docs/superpowers/specs/2026-12-14-glean-design.md`; this is the
+code as built (phase 1, the page reader).
+
+## Parts
+
+```
+page ── content script (src/entrypoints/content.ts)
+          detect language → PageController (src/page/controller.ts)
+            Scanner      src/page/scan.ts        which text nodes, visible first, mutations
+            HighlightLayer src/page/highlights.ts underlines + reading colours (CSS highlights)
+            RubyLayer    src/page/ruby.ts        <ruby> readings, removable exactly
+          PopupController (src/page/popup.ts)  dictionary popup in a shadow root
+                 │  runtime messages (src/core/messages.ts)
+                 ▼
+background (src/entrypoints/background.ts) → createHandler (src/core/handler.ts)
+            language packs   src/packs/registry.ts → src/packs/zh/*
+            StatusStore      src/core/statuses.ts (IndexedDB "glean")
+            badge            comprehension score per tab
+                 ▲
+toolbar popup (src/ui/Toolbar.svelte), options page (src/ui/Options.svelte)
+settings: src/core/settings.ts (storage.local "settings" + storage.managed)
+```
+
+Rule: `src/core`, `src/page` and `src/ui` never know a language. Everything
+language-specific is in `src/packs/<id>/` behind `LanguagePack`
+(`src/core/types.ts`). Content scripts only import detectors
+(`src/packs/detect.ts`), never dictionaries.
+
+## Data flow on a page
+
+1. The content script samples the page text and runs the detectors. No match:
+   it watches added text for up to 60 s / 50 000 characters, then stops. Pages
+   without the language are never touched and cause no background work.
+2. `Scanner` collects eligible text nodes (not in inputs, editors, code, our own
+   UI or `<rt>`), visible ones first, the rest in idle time, and new or changed
+   ones from a MutationObserver.
+3. `PageController` sends batches (≤ 100 nodes / 20 000 characters) as
+   `analyze` requests. The background segments them with the pack and attaches
+   each word's status and reading. Tokens are kept per text node.
+4. Painting: only text near the viewport (±1 screen, an IntersectionObserver
+   on parent elements) gets highlight ranges. Highlight cost grows with every
+   registered range; painting a 200 000-character page in full froze it for
+   up to half a second per batch.
+5. Ruby (if on) replaces a text node with text + `<ruby data-glean-ruby>` per
+   word. The new text nodes come back through the scanner and are underlined
+   like any other. Turning ruby off (or any status change while it's on)
+   restores every original node, newest first.
+6. `score` requests (debounced) set the toolbar badge.
+
+Status changes (`setStatus`, imports) are broadcast to every tab as
+`statusesChanged`; pages repaint the affected words.
+
+## Messages
+
+`Request` (to the background) and `TabMessage` (to a page) are typed unions in
+`src/core/messages.ts`; `send()` / `sendToTab()` turn `{ error }` replies into
+exceptions. The background never throws at a caller: `createHandler` turns
+every failure into `{ error }`.
+
+## Storage
+
+- Statuses: IndexedDB `glean`, store `statuses`, key `[lang, key]`, value
+  `{ lang, key, status, updated }`. Unknown = no record.
+- Settings: `storage.local.settings` (only what the user changed), merged over
+  `DEFAULT_SETTINGS`, then `storage.managed` (policies) on top. `mergeSettings`
+  validates every value and ignores bad ones.
+- Last bulk "mark as known", for undo: `storage.session.lastBulk`.
+
+## The Chinese pack
+
+- `scripts/build-zh-data.ts` turns the vendored CC-CEDICT and jieba snapshots
+  into `public/packs/zh/dict.tsv.gz` (one row per CEDICT entry with jieba's
+  frequency of its simplified form; first line `#total\t<n>`). The background
+  fetches and decompresses it on first use (well under a second).
+- Segmentation (`segment.ts`) is jieba's method: within each run of Han
+  characters, the split into dictionary words with the highest product of
+  word probabilities. Keys are simplified forms.
+- `lookup` falls back to the longest dictionary prefix, which is what makes
+  looking up a selection like 家里学 show 家里.
+
+## Tests
+
+- Unit (`tests/unit`, Vitest, fake IndexedDB): pinyin, CEDICT parsing,
+  segmentation (fixture dictionary and the real one), pack, settings, store,
+  word lists, score, handler, theme.
+- End-to-end (`tests/e2e`): the test build in real Firefox and Chromium via
+  puppeteer-core, against fixture pages in `tests/fixtures/pages`. The test
+  build adds a page↔background relay to the content script and a few test
+  requests (`__openPage`, `__saveSettings`, `__managedStub`, `__tabId`,
+  `__score`). Firefox runs with `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` so tests can
+  script extension pages.

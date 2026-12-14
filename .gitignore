@@ -4,3 +4,4 @@ node_modules/
 public/packs/
 .superpowers/
 result
+dist/
