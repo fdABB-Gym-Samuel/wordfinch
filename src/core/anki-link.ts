@@ -39,7 +39,9 @@ export class AnkiLink {
   }
 
   close(): void {
-    this.port?.disconnect();
+    const port = this.port;
+    this.port = null;   // the next request connects again
+    port?.disconnect();
     this.fail("closed");
   }
 

@@ -60,3 +60,8 @@ def test_duplicate_is_added_and_flagged(server):
 def test_word_is_required(server):
     r = call(server, "addNote", fields={"Word": "  "})
     assert not r["ok"]
+
+
+def test_word_without_sentence_still_gets_a_card(server):
+    nid = add(server, fields={"Word": "公园", "Reading": "gōngyuán", "Meaning": "park"})["noteId"]
+    assert len(server.collection().get_note(nid).card_ids()) == 1

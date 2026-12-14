@@ -4,6 +4,7 @@
   import type { Score } from "../core/score";
   import { loadSettings, saveSettings, type Settings } from "../core/settings";
   import type { Status } from "../core/types";
+  import type { AnkiStatus } from "../core/anki-sync";
 
   interface Bulk { tabId: number; lang: string; previous: Record<string, Status> }
 
@@ -14,6 +15,18 @@
   let bulk = $state<Bulk | null>(null);
   let message = $state("");
   let loaded = $state(false);
+  let anki = $state<AnkiStatus | null>(null);
+  const ANKI_TEXT: Record<string, string> = {
+    noHelper: "helper not installed", loggedOut: "not logged in", syncing: "syncing…", offline: "offline",
+    fullSyncRequired: "needs a choice (see settings)", error: "error (see settings)",
+  };
+  const ago = (iso: string | null) => {
+    if (!iso) return "";
+    const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    return m < 1 ? "synced just now" : m < 60 ? `synced ${m} min ago` : `synced ${Math.round(m / 60)} h ago`;
+  };
+  const ankiText = $derived(!anki ? "" : ANKI_TEXT[anki.state] ?? (ago(anki.lastSync) || "ready"));
+  async function syncAnki() { anki = { ...anki!, state: "syncing" }; anki = await send({ type: "ankiSync" }).catch(() => anki); }
 
   const enabled = $derived(!!settings && !settings.disabledSites.includes(host));
 
@@ -21,6 +34,7 @@
     const q = new URLSearchParams(location.search).get("tab");
     tabId = q ? Number(q) : ((await browser.tabs.query({ active: true, currentWindow: true }))[0]?.id ?? null);
     settings = await loadSettings();
+    if (settings.anki.enabled) anki = await send({ type: "ankiStatus" }).catch(() => null);
     if (tabId !== null) {
       try { host = new URL((await browser.tabs.get(tabId)).url ?? "").hostname; } catch { host = ""; }
       score = await sendToTab(tabId, { type: "getScore" }).catch(() => null);
@@ -54,6 +68,7 @@
     const sites = enabled ? [...settings.disabledSites, host] : settings.disabledSites.filter((h) => h !== host);
     await saveSettings({ disabledSites: sites });
     settings = await loadSettings();
+    if (settings.anki.enabled) anki = await send({ type: "ankiStatus" }).catch(() => null);
     message = "Reload the page to apply.";
   }
 </script>
@@ -79,6 +94,10 @@
       Enabled on {host}
     </label>
   {/if}
+  {#if anki}
+    <p class="anki muted" data-anki-line>Anki: {ankiText}
+      <button class="mini" title="Sync with Anki now" disabled={anki.state === "syncing" || anki.state === "noHelper"} onclick={syncAnki}>↻</button></p>
+  {/if}
   <p><a href="#options" onclick={(e) => { e.preventDefault(); browser.runtime.openOptionsPage(); }}>Settings</a></p>
 </main>
 
@@ -90,4 +109,6 @@
   .msg { margin: 0 0 8px; }
   .site { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; }
   p { margin: 4px 0; }
+  .anki { display: flex; align-items: center; gap: 6px; }
+  .mini { padding: 0 6px; }
 </style>

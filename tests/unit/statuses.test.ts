@@ -90,3 +90,9 @@ test("queued cards: add, list, remove", async () => {
   await s.removeCard(id);
   expect(await s.queuedCards()).toEqual([]);
 });
+
+test("words with a manual status", async () => {
+  await s.set("zh", { a: "tracked", b: "tracked", c: "known" });
+  await s.set("zh", { b: "unknown" });
+  expect(await s.keysWith("zh", "tracked")).toEqual(["a"]);
+});

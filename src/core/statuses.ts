@@ -72,6 +72,11 @@ export class StatusStore {
     return changes;
   }
 
+  /** Words the user gave this status themselves. */
+  async keysWith(lang: string, status: Status): Promise<string[]> {
+    return ((await this.db.getAll("statuses", range(lang))) as StatusRecord[]).filter((r) => r.status === status).map((r) => r.key);
+  }
+
   /** Words Anki has a status for (for the segmenter). */
   async ankiKeys(lang: string): Promise<string[]> {
     return ((await this.db.getAll("anki", range(lang))) as { key: string }[]).map((r) => r.key);

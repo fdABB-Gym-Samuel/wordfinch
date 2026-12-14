@@ -4,6 +4,7 @@
   import { loadManagedSettings, loadSettings, MOCHA, saveSettings, type CatppuccinColor, type Settings } from "../core/settings";
   import { STATUSES, type Status } from "../core/types";
   import { LANGUAGES } from "../packs/detect";
+  import AnkiSettings from "./AnkiSettings.svelte";
 
   let settings = $state<Settings | null>(null);
   let managed = $state<string[]>([]);
@@ -172,6 +173,8 @@
       </div>
     </details>
   </section>
+
+  <AnkiSettings {settings} {locked} {save} />
 
   <section>
     <h2>Your words</h2>

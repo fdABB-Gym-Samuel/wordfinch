@@ -51,3 +51,19 @@ test("requests time out", async () => {
   const link = new AnkiLink(() => fakePort(() => undefined));
   await expect(link.request("x", {}, 20)).rejects.toThrow(/timed out/);
 });
+
+test("after close, the next request connects again", async () => {
+  let n = 0;
+  const link = new AnkiLink(() => {
+    n++;
+    const p = fakePort((m) => ({ id: m.id, ok: true, result: n }));
+    const post = p.postMessage.bind(p);
+    let closed = false;
+    p.disconnect = () => { closed = true; };
+    p.postMessage = (m) => { if (closed) throw new Error("Attempting to use a disconnected port object"); post(m); };
+    return p;
+  });
+  expect(await link.request("a")).toBe(1);
+  link.close();
+  expect(await link.request("b")).toBe(2);
+});

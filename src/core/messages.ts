@@ -15,6 +15,7 @@ export type Request =
   | { type: "importStatuses"; data: unknown; mode: "merge" | "replace" }
   | { type: "importWordList"; lang: string; text: string; column?: number; status: Status }
   | { type: "stats" }
+  | { type: "listStatus"; lang: string; status: Status }
   | { type: "ankiStatus" }
   | { type: "ankiSync" }
   | { type: "ankiLogin"; username: string; password: string }
@@ -32,6 +33,7 @@ export type ResponseOf<R extends Request> =
   : R extends { type: "stats" } ? { analyze: number }
   : R extends { type: "ankiStatus" | "ankiSync" | "ankiLogin" | "ankiLogout" | "ankiResolve" } ? AnkiStatus
   : R extends { type: "saveCard" } ? { queued: boolean }
+  : R extends { type: "listStatus" } ? string[]
   : never;
 
 /** Messages to content scripts. */

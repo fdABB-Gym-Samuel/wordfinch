@@ -38,6 +38,7 @@ export default defineBackground(() => {
     });
     return port;
   });
+  if (import.meta.env.MODE === "test") ankiLink = link;
   const anki = createAnkiSync({
     link, store, settings: loadSettings, getPack: pack, broadcast,
     persist: (s) => { browser.storage.local.set({ ankiStatus: s }).catch(() => {}); },
@@ -89,6 +90,8 @@ export default defineBackground(() => {
 
 /** Test builds only: how many upcoming analyze requests fail. */
 let failAnalyze = 0;
+/** Test builds only: the helper link, so tests can release the collection. */
+let ankiLink: AnkiLink | null = null;
 
 /** Test builds only: hooks the end-to-end tests use. */
 function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number): Promise<unknown> | null {
@@ -108,6 +111,9 @@ function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number
       return Promise.resolve(null);
     case "__collectUnknown":
       return tabId === undefined ? Promise.resolve(null) : browser.tabs.sendMessage(tabId, { type: "collectUnknown" });
+    case "__ankiClose":
+      ankiLink?.close();
+      return Promise.resolve(null);
     case "__score":
       return tabId === undefined ? Promise.resolve(null) : browser.tabs.sendMessage(tabId, { type: "getScore" });
   }

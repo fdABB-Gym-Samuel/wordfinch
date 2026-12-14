@@ -78,6 +78,7 @@ export function createHandler(deps: HandlerDeps) {
       }
       case "stats":
         return { ...stats };
+      case "listStatus": return (await db()).keysWith(req.lang, req.status);
       case "ankiStatus": return anki().status();
       case "ankiSync": return anki().sync();
       case "ankiLogin": return anki().login(req.username, req.password);

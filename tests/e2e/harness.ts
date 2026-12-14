@@ -64,7 +64,39 @@ export interface Launched {
   close(): Promise<void>;
 }
 
-export async function launch(name: BrowserName, server: FixtureServer): Promise<Launched> {
+export interface HostOptions {
+  /** Install glean-helper as the native messaging host "glean", using this data dir. */
+  helperData?: string;
+}
+
+/** A temp HOME / profile in which the browser finds glean-helper (the dev shell's Python and this checkout). */
+async function nativeHost(name: BrowserName, dir: string, helperData: string): Promise<void> {
+  const { mkdir, writeFile, chmod } = await import("node:fs/promises");
+  const exe = resolve(dir, "glean-helper");
+  await writeFile(exe, `#!/bin/sh\nexport GLEAN_DATA='${helperData}'\nexport PYTHONPATH='${process.env.PYTHONPATH ?? ""}'\nexec '${process.env.GLEAN_PYTHON ?? "python3"}' -m glean_helper "$@"\n`);
+  await chmod(exe, 0o755);
+  const manifest = (allowed: Record<string, string[]>) => JSON.stringify({ name: "glean", description: "glean helper (tests)", path: exe, type: "stdio", ...allowed });
+  const where = name === "firefox"
+    ? resolve(dir, "home/.mozilla/native-messaging-hosts")
+    : resolve(dir, "profile/NativeMessagingHosts");
+  await mkdir(where, { recursive: true });
+  await writeFile(resolve(where, "glean.json"), name === "firefox"
+    ? manifest({ allowed_extensions: ["glean@fdabb-gym-samuel"] })
+    : manifest({ allowed_origins: ["chrome-extension://aajfjahoceomhabkoicfdbecgfeclnmo/"] }));
+}
+
+export async function launch(name: BrowserName, server: FixtureServer, host: HostOptions = {}): Promise<Launched> {
+  const { mkdtemp, mkdir } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const dir = await mkdtemp(resolve(tmpdir(), `glean-e2e-${name}-`));
+  await mkdir(resolve(dir, "home/.config"), { recursive: true });
+  // Firefox gets a temporary HOME (for ~/.mozilla/native-messaging-hosts); keep the user's fonts.
+  const { existsSync } = await import("node:fs");
+  const { symlink } = await import("node:fs/promises");
+  const realFonts = resolve(process.env.HOME ?? "/", ".config/fontconfig");
+  if (existsSync(realFonts)) await symlink(realFonts, resolve(dir, "home/.config/fontconfig"));
+  await mkdir(resolve(dir, "profile"), { recursive: true });
+  if (host.helperData) await nativeHost(name, dir, host.helperData);
   const executablePath = name === "firefox" ? process.env.GLEAN_FIREFOX_BIN : process.env.GLEAN_CHROMIUM_BIN;
   if (!executablePath) throw new Error(`set GLEAN_${name.toUpperCase()}_BIN (run inside \`nix develop\`)`);
   const browser = await puppeteer.launch({
@@ -75,7 +107,11 @@ export async function launch(name: BrowserName, server: FixtureServer): Promise<
     enableExtensions: name === "chromium",
     args: name === "chromium" ? ["--no-sandbox"] : [],
     // Firefox only lets the driver script extension pages with this set.
-    env: name === "firefox" ? { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" } : process.env,
+    env: name === "firefox"
+      ? { ...process.env, HOME: resolve(dir, "home"), MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" }
+      : process.env,
+    // Chromium looks for user-level native hosts in its profile; Firefox in ~/.mozilla.
+    userDataDir: name === "chromium" ? resolve(dir, "profile") : undefined,
   });
   await browser.installExtension(OUTPUT[name]);
   let helper: Page | null = null;

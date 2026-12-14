@@ -93,6 +93,8 @@
           '';
           GLEAN_FIREFOX_BIN = "${pkgs.firefox}/bin/firefox";
           GLEAN_CHROMIUM_BIN = "${pkgs.chromium}/bin/chromium";
+          # Python with Anki, for running the helper as a native host in the end-to-end tests.
+          GLEAN_PYTHON = "${pythonFor pkgs (_: [ ])}/bin/python3";
         };
       });
     };

@@ -32,6 +32,7 @@ export class PopupController {
 
   constructor(private ctx: ContentScriptContext, private page: PageController, private settings: Settings) {
     this.state.onStatus = (s) => this.setStatus(s);
+    this.state.onSave = () => this.saveCard();
   }
 
   async start(): Promise<void> {
@@ -112,6 +113,7 @@ export class PopupController {
     }
     if (!this.state.open || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape") this.close();
+    else if (e.key.toLowerCase() === "s") this.saveCard();
     else if (KEYS[e.key.toLowerCase()]) this.setStatus(KEYS[e.key.toLowerCase()]);
     else return;
     e.preventDefault();
@@ -166,10 +168,18 @@ export class PopupController {
 
   private show(surface: string, key: string, status: Status, entries: Entry[], sentence: string, rect: DOMRect) {
     Object.assign(this.state, {
-      surface, key, status, entries, sentence,
+      surface, key, status, entries, sentence, saved: "",
       anchor: { left: rect.left, top: rect.top, bottom: rect.bottom },
       open: true,
     });
+  }
+
+  private saveCard() {
+    if (!this.state.open || this.state.saved) return;
+    this.state.saved = "Saving…";
+    send({ type: "saveCard", lang: this.page.lang, word: this.state.surface, sentence: this.state.sentence, url: location.href, title: document.title })
+      .then((r) => { this.state.saved = r.queued ? "Saved. It goes to Anki at the next sync." : "Saved to Anki."; this.state.status = "learning"; })
+      .catch((e) => { this.state.saved = `Couldn't save: ${e instanceof Error ? e.message : e}`; });
   }
 
   private setStatus(status: Status) {

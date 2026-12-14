@@ -12,5 +12,8 @@ export class PopupState {
   /** Anchor: the word's rectangle in viewport coordinates. */
   anchor = $state({ left: 0, top: 0, bottom: 0 });
   colors = $state<"off" | "hover" | "always">("off");
+  /** After "Save card": what happened (shown in the popup). */
+  saved = $state("");
   onStatus: (status: Status) => void = () => {};
+  onSave: () => void = () => {};
 }

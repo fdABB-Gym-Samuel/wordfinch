@@ -66,6 +66,10 @@
     {#if parts}
       <p class="sentence">{parts[0]}<mark>{parts[1]}</mark>{parts[2]}</p>
     {/if}
+    <div class="save">
+      {#if popup.saved}<span data-saved>{popup.saved}</span>
+      {:else}<button data-save onclick={() => popup.onSave()}>Save card <kbd>s</kbd></button>{/if}
+    </div>
     <div class="statuses">
       {#each BUTTONS as b}
         <button
@@ -121,4 +125,6 @@
   }
   button.current { border-color: var(--c); box-shadow: inset 0 -2px 0 var(--c); }
   kbd { font: inherit; color: var(--glean-overlay1); }
+  .save { margin-top: 10px; font-size: 12px; color: var(--glean-green); }
+  .save button { border-color: var(--glean-green); }
 </style>
