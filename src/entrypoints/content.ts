@@ -48,11 +48,12 @@ export default defineContentScript({
       switch (m?.type) {
         case "statusesChanged":
           if (controller?.lang === m.lang) { controller.applyChanges(m.changes); popup?.onChanges(m.changes); }
+          youtube?.applyChanges(m.lang, m.changes);
           return undefined;
         case "collectUnknown":
           return Promise.resolve(controller ? { lang: controller.lang, keys: controller.allKeys("unknown") } : null);
         case "getScore":
-          return Promise.resolve(controller ? controller.score() : null);
+          return Promise.resolve(youtube?.score() ?? (controller ? controller.score() : null));   // on a video: the video's
       }
       return undefined;
     });

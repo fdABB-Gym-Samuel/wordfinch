@@ -157,7 +157,8 @@ export class WordLayer {
       parts.push(base);
       if (ruby) {
         const rt = document.createElement("rt");
-        rt.textContent = pieces.length === 1 ? segs.map((x) => x.reading).join("") : s.reading;
+        // lower case above the characters (CC-CEDICT capitalises names: Zhōngwén → zhōngwén)
+        rt.textContent = (pieces.length === 1 ? segs.map((x) => x.reading).join("") : s.reading).toLowerCase();
         parts.push(rt);
       }
     });

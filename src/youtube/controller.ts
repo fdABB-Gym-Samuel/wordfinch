@@ -1,7 +1,10 @@
 // glean's subtitles on YouTube: loads the target-language track through the player, draws the
 // line inside the player as ordinary page text (so the word layer underlines it and the popup
 // works on it), and keeps it in step with the video.
+import { send, type AnalyzedToken } from "../core/messages";
+import { computeScore, type Score } from "../core/score";
 import { saveSettings, type Settings } from "../core/settings";
+import type { Status } from "../core/types";
 import { LANGUAGES } from "../packs/detect";
 import { YouTubeBridge, subtitleUrl, type Track } from "./bridge";
 import { lineAt, parseJson3, type Line } from "./json3";
@@ -32,6 +35,19 @@ const STYLE = `
 /* "only lines with unknown words": hidden until its words are known to include an unknown one */
 [data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])),
 [data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])) + [data-glean-translation] { visibility: hidden; }
+[data-glean-transcript] { margin: 0 0 16px; border: 1px solid rgba(128, 128, 128, .35); border-radius: 12px; overflow: hidden;
+  font-family: var(--glean-font, sans-serif); }
+[data-glean-transcript] header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px;
+  border-bottom: 1px solid rgba(128, 128, 128, .25); }
+[data-glean-transcript] header [data-glean-score] { flex: 1; }
+[data-glean-transcript] button { font: inherit; font-size: 12px; cursor: pointer; background: none; border: 1px solid rgba(128, 128, 128, .5);
+  border-radius: 6px; padding: 2px 8px; color: inherit; }
+[data-glean-transcript] ol { list-style: none; margin: 0; padding: 4px 0; max-height: 45vh; overflow-y: auto; }
+[data-glean-transcript][data-collapsed] ol { display: none; }
+[data-glean-transcript] li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 4px 12px; font-size: 18px; line-height: 1.7; }
+[data-glean-transcript] li[data-current] { background: rgba(128, 128, 128, .18); }
+[data-glean-transcript] [data-glean-time] { border: none; padding: 0; opacity: .7; align-self: start; margin-top: .45em; }
+[data-glean-transcript] .glean-tr { grid-column: 2; font-size: 13px; opacity: .75; line-height: 1.4; }
 [data-glean-toast] { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 61; pointer-events: none;
   background: rgba(8, 8, 8, .8); color: #fff; padding: 4px 12px; border-radius: 6px; font: 14px sans-serif; }
 `;
@@ -69,6 +85,10 @@ export class YouTubeController {
   /** Playback time at the previous render (-1 after a seek). */
   private lastT = -1;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private panel: HTMLElement | null = null;
+  private items: HTMLElement[] = [];
+  /** Every line's words with their statuses, for the video's score. */
+  private tokens: AnalyzedToken[][] = [];
   private abort = new AbortController();
   lang: string | null = null;
   videoId: string | null = null;
@@ -161,6 +181,18 @@ export class YouTubeController {
     el.textContent = text;
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => el!.remove(), 1500);
+  }
+
+  /** The video's comprehension score (all its lines), or null. */
+  score(): Score | null {
+    return this.tokens.length ? computeScore(this.tokens.flat()) : null;
+  }
+
+  /** Statuses changed somewhere: update the video's score. */
+  applyChanges(lang: string, changes: Record<string, Status>): void {
+    if (lang !== this.lang || !this.tokens.length) return;
+    for (const t of this.tokens.flat()) if (t.key !== null && t.key in changes) t.status = changes[t.key];
+    this.showScore();
   }
 
   /** Whether an element is part of glean's subtitles. */
@@ -273,6 +305,79 @@ export class YouTubeController {
     video.addEventListener("play", () => this.loop(), opts);
     this.render();
     if (!video.paused) this.loop();
+    this.buildTranscript();
+  }
+
+  /** The transcript in YouTube's right column: every line, its time (click to go there), and the video's score. */
+  private buildTranscript() {
+    const column = document.querySelector<HTMLElement>("#secondary-inner, #secondary");
+    if (!column) return;
+    const panel = document.createElement("section");
+    panel.dataset.gleanTranscript = "";
+    const header = document.createElement("header");
+    const score = document.createElement("span");
+    score.dataset.gleanScore = "";
+    score.dataset.gleanUi = "";
+    score.textContent = "glean";
+    const toggle = document.createElement("button");
+    toggle.dataset.gleanUi = "";
+    toggle.textContent = "Hide transcript";
+    toggle.addEventListener("click", () => {
+      const collapsed = panel.toggleAttribute("data-collapsed");
+      toggle.textContent = collapsed ? "Show transcript" : "Hide transcript";
+    });
+    header.append(score, toggle);
+    const list = document.createElement("ol");
+    this.items = this.lines.map((line) => {
+      const li = document.createElement("li");
+      const time = document.createElement("button");
+      time.dataset.gleanTime = "";
+      time.dataset.gleanUi = "";
+      const s = Math.floor(line.start);
+      time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      time.addEventListener("click", () => this.seekTo(line.start));
+      const text = document.createElement("span");
+      text.dataset.gleanText = "";
+      text.lang = this.lang ?? "";
+      text.textContent = line.text;
+      li.append(time, text);
+      const mid = (line.start + line.end) / 2;
+      const tr = this.translation.find((t) => t.start <= mid && mid < t.end);
+      if (tr) {
+        const t = document.createElement("span");
+        t.className = "glean-tr";
+        t.dataset.gleanUi = "";
+        t.textContent = tr.text;
+        li.append(t);
+      }
+      list.append(li);
+      return li;
+    });
+    panel.append(header, list);
+    column.prepend(panel);
+    this.panel = panel;
+    this.markCurrent();
+    const lang = this.lang!, gen = this.generation;
+    send({ type: "analyze", lang, texts: this.lines.map((l) => l.text) }).then((tokens) => {
+      if (gen !== this.generation) return;
+      this.tokens = tokens;
+      this.showScore();
+    }).catch(() => {});
+  }
+
+  private showScore() {
+    const el = this.panel?.querySelector("[data-glean-score]");
+    const s = this.score();
+    if (!el || !s) return;
+    el.textContent = s.percent === null ? "glean" : `${s.percent}% understood · ${s.unknownUnique} unknown word${s.unknownUnique === 1 ? "" : "s"}`;
+    void send({ type: "score", score: s }).catch(() => {});   // the toolbar badge shows the video's score
+  }
+
+  private markCurrent() {
+    this.items.forEach((li, i) => li.toggleAttribute("data-current", i === this.current));
+    const li = this.items[this.current];
+    const list = li?.parentElement;
+    if (li && list) list.scrollTop = li.offsetTop - list.offsetTop - list.clientHeight / 3;
   }
 
   private loop() {
@@ -312,6 +417,7 @@ export class YouTubeController {
     const mid = line ? (line.start + line.end) / 2 : -1;
     const tr = line ? this.translation.find((t) => t.start <= mid && mid < t.end) : undefined;
     this.trEl.textContent = tr ? tr.text : "";
+    this.markCurrent();
   }
 
   private teardown() {
@@ -319,6 +425,10 @@ export class YouTubeController {
     this.videoAbort?.abort();
     this.ro?.disconnect();
     this.box?.remove();
+    this.panel?.remove();
+    this.panel = null;
+    this.items = [];
+    this.tokens = [];
     this.style?.remove();
     this.box = this.lineEl = this.trEl = null;
     this.style = null;

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import type { Page } from "puppeteer-core";
-import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
+import { forEachBrowser, launch, relay, startFixtureServer, type FixtureServer, type Launched } from "./harness";
 import { eventually, popupText, rangesIn, sleep, wordCenter } from "./page-helpers";
 
 const EMPTY = { format: "glean-statuses", version: 1, statuses: [] };
@@ -166,10 +166,56 @@ forEachBrowser((name) => {
     const page = await watch("vid1");
     await seek(page, 1);
     const lineVisible = () => page.evaluate(() => (document.querySelector("[data-glean-line]") as HTMLElement | null)?.checkVisibility({ visibilityProperty: true }) ?? null);
-    await eventually(async () => (await rangesIn(page, "glean-known")).includes("学习"), 8000, "line analysed");
+    // the subtitle line's own words (the transcript has the same words)
+    const inLine = (word: string, status: string) => page.evaluate((w, st) => Array.from(document.querySelectorAll("[data-glean-line] glean-word"))
+      .some((e) => e.textContent === w && (e as HTMLElement).dataset.gleanStatus === st), word, status);
+    await eventually(() => inLine("学习", "known"), 8000, "line analysed");
     expect(await lineVisible()).toBe(false);
     await seek(page, 4);
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("天气"), 5000, "line 2 analysed");
+    await eventually(() => inLine("天气", "unknown"), 5000, "line 2 analysed");
     expect(await lineVisible()).toBe(true);
+  });
+
+  const transcript = (p: Page) => p.evaluate(() => {
+    const panel = document.querySelector("#secondary [data-glean-transcript]");
+    if (!panel) return null;
+    const lineText = (li: Element) => {
+      let out = "";
+      const el = li.querySelector("[data-glean-text]")!;
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement?.closest("rt")) out += (n as Text).data;
+      return out;
+    };
+    return {
+      score: (panel.querySelector("[data-glean-score]") as HTMLElement).innerText,
+      lines: Array.from(panel.querySelectorAll("li"), lineText),
+      current: Array.from(panel.querySelectorAll("li")).findIndex((li) => li.hasAttribute("data-current")),
+    };
+  });
+
+  test("the transcript lists the lines with the video's score", async () => {
+    const page = await watch("vid1");
+    await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
+    expect((await transcript(page))!.lines[2]).toBe("我们去公园散步吧。");
+    await eventually(async () => /\b0%/.test((await transcript(page))!.score), 3000, "score 0%");
+    await ctx.bg({ type: "setStatus", lang: "zh", changes: { 我: "known", 想: "known", 你们: "known" } });
+    await eventually(async () => !/\b0%/.test((await transcript(page))!.score), 3000, "score updated");
+    const pct = Number(/(\d+)%/.exec((await transcript(page))!.score)![1]);
+    expect(pct).toBeGreaterThan(0);
+    expect((await relay<{ percent: number }>(page, { type: "__score" })).percent).toBe(pct);   // the toolbar shows the video's
+  });
+
+  test("clicking a line's time seeks there; the current line is marked", async () => {
+    const page = await watch("vid1");
+    await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
+    await page.evaluate(() => (document.querySelectorAll("#secondary [data-glean-transcript] li [data-glean-time]")[2] as HTMLElement).click());
+    await eventually(async () => Math.abs((await time(page)) - 6.5) < 0.3, 3000, "seeked");
+    await eventually(async () => (await transcript(page))!.current === 2, 3000, "current line");
+  });
+
+  test("no transcript without Chinese subtitles", async () => {
+    const page = await watch("none");
+    await sleep(3000);
+    expect(await transcript(page)).toBeNull();
   });
 });
