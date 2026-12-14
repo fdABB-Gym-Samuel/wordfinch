@@ -24,6 +24,17 @@ export interface Settings {
   skipCode: boolean;
   /** Hostnames where glean does nothing. */
   disabledSites: string[];
+  anki: {
+    enabled: boolean;
+    /** Minutes between automatic syncs. */
+    syncMinutes: number;
+    /** A card's interval (days) from which its word counts as known. */
+    knownInterval: number;
+    /** Deck for cards glean adds. */
+    deck: string;
+    /** Which field holds the word, for note types glean can't guess. */
+    noteTypes: { noteType: string; field: string; lang: string }[];
+  };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -37,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   skipCode: true,
   disabledSites: [],
+  anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "glean", noteTypes: [] },
 };
 
 const ENUMS: Record<string, readonly string[]> = {
@@ -61,6 +73,17 @@ function mergeValue(base: unknown, value: unknown, path: string, errors: string[
     return out;
   }
   if (value === null && nullable(path)) return null;
+  if (path === "anki.noteTypes") {
+    const ok = Array.isArray(value) && value.every((m) => isObj(m) && typeof m.noteType === "string" && m.noteType
+      && typeof m.field === "string" && m.field && (m.lang === undefined || typeof m.lang === "string"));
+    if (!ok) { errors.push(`${path}: expected [{ noteType, field, lang }]`); return base; }
+    return (value as Record<string, string>[]).map((m) => ({ noteType: m.noteType, field: m.field, lang: m.lang ?? "zh" }));
+  }
+  if ((path === "anki.syncMinutes" || path === "anki.knownInterval")
+      && (typeof value !== "number" || !Number.isInteger(value) || value < 1)) {
+    errors.push(`${path}: expected a whole number ≥ 1`);
+    return base;
+  }
   if (Array.isArray(base)) {
     const ok = Array.isArray(value) && value.every((x) => typeof x === "string")
       && (path !== "readings.classColors" || (value.length === 5 && value.every((x) => COLOR.test(x))));

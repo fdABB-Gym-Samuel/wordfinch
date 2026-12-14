@@ -37,3 +37,13 @@ test("merging never mutates the base", () => {
   mergeSettings(DEFAULT_SETTINGS, { disabledSites: ["a.com"], theme: { font: "x" } });
   expect(JSON.stringify(DEFAULT_SETTINGS)).toBe(before);
 });
+
+test("anki settings defaults and validation", () => {
+  expect(DEFAULT_SETTINGS.anki).toEqual({ enabled: false, syncMinutes: 30, knownInterval: 21, deck: "glean", noteTypes: [] });
+  const ok = mergeSettings(DEFAULT_SETTINGS, { anki: { noteTypes: [{ noteType: "HSK", field: "Hanzi", lang: "zh" }], knownInterval: 14 } });
+  expect(ok.errors).toEqual([]);
+  expect(ok.settings.anki.noteTypes).toEqual([{ noteType: "HSK", field: "Hanzi", lang: "zh" }]);
+  const bad = mergeSettings(DEFAULT_SETTINGS, { anki: { noteTypes: [{ noteType: 3 }], syncMinutes: -1 } });
+  expect(bad.errors).toHaveLength(2);
+  expect(bad.settings.anki.syncMinutes).toBe(30);
+});

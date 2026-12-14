@@ -45,3 +45,48 @@ test("bad imports are rejected with a readable message and change nothing", asyn
     .rejects.toThrow(/status/);
   expect((await s.get("zh", ["学习"])).get("学习")).toBe("known");
 });
+
+test("effective status: manual tracked/ignored, then Anki, then manual, then unknown", async () => {
+  await s.set("zh", { a: "tracked", b: "known", c: "learning", e: "ignored" });
+  await s.setAnki("zh", { a: "known", b: "learning", d: "known", e: "learning" });
+  expect(await s.get("zh", ["a", "b", "c", "d", "e", "f"])).toEqual(new Map([
+    ["a", "tracked"], ["b", "learning"], ["c", "learning"], ["d", "known"], ["e", "ignored"], ["f", "unknown"],
+  ]));
+});
+
+test("setAnki replaces that language's Anki layer and reports effective changes only", async () => {
+  await s.set("zh", { t: "tracked" });
+  expect(await s.setAnki("zh", { x: "known", t: "known" })).toEqual({ x: "known" });
+  expect(await s.setAnki("zh", { y: "learning" })).toEqual({ x: "unknown", y: "learning" });
+  await s.setAnki("en", { z: "known" });
+  expect((await s.get("zh", ["y"])).get("y")).toBe("learning");
+});
+
+test("set returns the effective previous status", async () => {
+  await s.setAnki("zh", { a: "known" });
+  expect(await s.set("zh", { a: "tracked" })).toEqual({ a: "known" });
+});
+
+test("export and manual records cover manual statuses only", async () => {
+  await s.set("zh", { m: "known" });
+  await s.setAnki("zh", { a: "known" });
+  expect((await s.exportAll()).statuses.map((r) => r.key)).toEqual(["m"]);
+  const recs = await s.manualRecords();
+  expect(Object.keys(recs)).toEqual(["zh\u0001m"]);
+  expect(recs["zh\u0001m"][0]).toBe("known");
+});
+
+test("applyManual takes newer records from Anki, including removals", async () => {
+  await s.set("zh", { a: "known", b: "tracked" });
+  const old = (await s.manualRecords())["zh\u0001a"][1];
+  const changes = await s.applyManual({ "zh\u0001a": ["unknown", old + 10], "zh\u0001b": ["ignored", 1], "zh\u0001c": ["tracked", old + 10] });
+  expect(changes).toEqual({ zh: { a: "unknown", c: "tracked" } });
+  expect(await s.get("zh", ["a", "b", "c"])).toEqual(new Map([["a", "unknown"], ["b", "tracked"], ["c", "tracked"]]));
+});
+
+test("queued cards: add, list, remove", async () => {
+  const id = await s.queueCard({ lang: "zh", fields: { Word: "学习" } });
+  expect((await s.queuedCards()).map((c) => c.fields.Word)).toEqual(["学习"]);
+  await s.removeCard(id);
+  expect(await s.queuedCards()).toEqual([]);
+});

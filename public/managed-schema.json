@@ -34,6 +34,16 @@
       }
     },
     "skipCode": { "type": "boolean" },
-    "disabledSites": { "type": "array", "items": { "type": "string" } }
+    "disabledSites": { "type": "array", "items": { "type": "string" } },
+    "anki": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "syncMinutes": { "type": "integer" },
+        "knownInterval": { "type": "integer" },
+        "deck": { "type": "string" },
+        "noteTypes": { "type": "array", "items": { "type": "object", "properties": { "noteType": { "type": "string" }, "field": { "type": "string" }, "lang": { "type": "string" } } } }
+      }
+    }
   }
 }
