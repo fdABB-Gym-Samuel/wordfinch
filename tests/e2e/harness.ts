@@ -83,15 +83,15 @@ export async function launch(name: BrowserName, server: FixtureServer): Promise<
     await page.waitForFunction(() => document.documentElement.dataset.glean === "ready", { timeout: 10_000 });
     return page;
   };
+  const bg = async <T,>(req: unknown): Promise<T> => {
+    if (!helper || helper.isClosed()) helper = await open(server.url("hello.html"));
+    return relay<T>(helper, req);
+  };
   return {
-    browser, name, open,
-    async bg<T>(req: unknown) {
-      if (!helper || helper.isClosed()) helper = await open(server.url("hello.html"));
-      return relay<T>(helper, req);
-    },
+    browser, name, open, bg,
     async extensionPage(path) {
       const before = new Set(await browser.pages());
-      await this.bg({ type: "__openPage", path });
+      await bg({ type: "__openPage", path });
       for (let i = 0; i < 100; i++) {
         const page = (await browser.pages()).find((p) => !before.has(p) && /^(moz|chrome)-extension:/.test(p.url()));
         if (page) { await page.waitForFunction(() => document.readyState === "complete"); return page; }

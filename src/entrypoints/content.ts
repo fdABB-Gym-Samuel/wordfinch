@@ -1,11 +1,69 @@
+import type { TabMessage } from "../core/messages";
+import { loadSettings, type Settings } from "../core/settings";
+import { PageController } from "../page/controller";
+import { detectLanguage } from "../packs/detect";
+
+const SAMPLE = 20_000;
+const WATCH_MS = 60_000;
+const WATCH_CHARS = 50_000;
+
 export default defineContentScript({
   matches: ["<all_urls>"],
   runAt: "document_idle",
-  main() {
+  async main() {
     document.documentElement.dataset.glean = "ready";
     if (import.meta.env.MODE === "test") testRelay();
+
+    let settings = await loadSettings();
+    if (settings.disabledSites.includes(location.hostname)) return;
+
+    let controller: PageController | null = null;
+    const start = (lang: string) => {
+      if (controller) return;
+      controller = new PageController(lang, settings);
+      controller.start();
+    };
+
+    browser.runtime.onMessage.addListener((msg: unknown) => {
+      const m = msg as TabMessage;
+      switch (m?.type) {
+        case "statusesChanged":
+          if (controller?.lang === m.lang) controller.applyChanges(m.changes);
+          return undefined;
+        case "collectUnknown":
+          return Promise.resolve(controller ? { lang: controller.lang, keys: controller.allKeys("unknown") } : null);
+        case "getScore":
+          return Promise.resolve(controller ? controller.score() : null);
+      }
+      return undefined;
+    });
+
+    browser.storage.onChanged.addListener(async (changes, area) => {
+      if (!("settings" in changes) && area !== "managed") return;
+      settings = await loadSettings();
+      controller?.updateSettings(settings);
+    });
+
+    const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE));
+    if (lang) start(lang);
+    else watchForLanguage(start);
   },
 });
+
+/** Pages that get their text later (apps, infinite scroll): look at added text for a while. */
+function watchForLanguage(start: (lang: string) => void) {
+  let seen = 0;
+  const mo = new MutationObserver((records) => {
+    let text = "";
+    for (const r of records) for (const n of r.addedNodes) text += n.textContent ?? "";
+    seen += text.length;
+    const lang = text ? detectLanguage(text) : null;
+    if (lang) { mo.disconnect(); start(lang); }
+    else if (seen > WATCH_CHARS) mo.disconnect();
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(() => mo.disconnect(), WATCH_MS);
+}
 
 /** Test builds only: lets end-to-end tests talk to the background from page script. */
 function testRelay() {
@@ -15,3 +73,5 @@ function testRelay() {
     postMessage({ gleanTestReply: e.data.gleanTest, res }, "*");
   });
 }
+
+export type { Settings };

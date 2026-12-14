@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>long</title>
+<style>body{font:20px/1.8 sans-serif;margin:40px;background:#fff;color:#000}</style>
+<script>
+  // Responsiveness probe: the longest gap between 50 ms ticks.
+  window.__maxGap = 0;
+  let last = performance.now();
+  // Counted only once glean is active (the page's own parsing and layout come before that).
+  setInterval(() => {
+    const now = performance.now();
+    if (document.documentElement.dataset.gleanLang) window.__maxGap = Math.max(window.__maxGap, now - last);
+    last = now;
+  }, 50);
+</script></head>
+<body><script>
+  const sentences = ["我想你们在家里学习中文。", "今天天气很好，我们去公园散步吧。", "发展中国家的经济正在快速增长。",
+    "他每天早上六点起床，然后去跑步。", "这本书讲的是一个关于友谊的故事。"];
+  let html = "", n = 0, i = 0;
+  while (n < 200000) {
+    let p = "";
+    while (p.length < 100) p += sentences[i++ % sentences.length];
+    html += `<p>${p}</p>`;
+    n += p.length;
+  }
+  document.write(html);
+</script></body></html>

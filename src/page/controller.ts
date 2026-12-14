@@ -1,0 +1,165 @@
+import { send, type AnalyzedToken } from "../core/messages";
+import { computeScore, type Score } from "../core/score";
+import type { Settings } from "../core/settings";
+import type { Status } from "../core/types";
+import { HighlightLayer } from "./highlights";
+import { Scanner } from "./scan";
+
+const MAX_NODES = 100;
+const MAX_CHARS = 20_000;
+
+interface NodeState { text: string; tokens: AnalyzedToken[] }
+
+/** Keeps a page's text analysed and painted. */
+export class PageController {
+  private scanner: Scanner;
+  private layer: HighlightLayer;
+  private state = new Map<Text, NodeState>();
+  private queue: Text[] = [];
+  private busy = false;
+  private scoreTimer: ReturnType<typeof setTimeout> | null = null;
+  private stopped = false;
+  // Only text near the viewport is painted: highlight cost grows with every registered range.
+  private near = new Set<Element>();
+  private nodesOf = new Map<Element, Set<Text>>();
+  private io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const nodes = this.nodesOf.get(e.target);
+      if (e.isIntersecting) {
+        this.near.add(e.target);
+        for (const n of nodes ?? []) { const s = this.state.get(n); if (s) this.layer.paint(n, s.tokens); }
+      } else {
+        this.near.delete(e.target);
+        for (const n of nodes ?? []) this.layer.forget(n);
+      }
+    }
+  }, { rootMargin: "100% 0px" });
+
+  constructor(readonly lang: string, private settings: Settings) {
+    this.layer = new HighlightLayer(settings);
+    this.scanner = new Scanner(document.body ?? document.documentElement, {
+      skipCode: settings.skipCode,
+      onNodes: (nodes) => { this.queue.push(...nodes); this.pump(); },
+    });
+  }
+
+  start(): void {
+    document.documentElement.dataset.gleanLang = this.lang;
+    this.scanner.start();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.scanner.stop();
+    this.io.disconnect();
+    this.layer.destroy();
+    this.state.clear();
+    delete document.documentElement.dataset.gleanLang;
+  }
+
+  updateSettings(settings: Settings): void {
+    this.settings = settings;
+    this.layer.restyle(settings);
+  }
+
+  tokensOf(node: Text): AnalyzedToken[] | undefined {
+    const s = this.state.get(node);
+    return s && s.text === node.data ? s.tokens : undefined;
+  }
+
+  /** Keys of all words on the page (optionally only those with a status). */
+  allKeys(status?: Status): string[] {
+    const keys = new Set<string>();
+    for (const [node, s] of this.state) {
+      if (!node.isConnected) continue;
+      for (const t of s.tokens) if (t.key !== null && (!status || t.status === status)) keys.add(t.key);
+    }
+    return [...keys];
+  }
+
+  applyChanges(changes: Record<string, Status>): void {
+    for (const [node, s] of this.state) {
+      if (!node.isConnected) { this.state.delete(node); this.layer.forget(node); continue; }
+      let changed = false;
+      for (const t of s.tokens) {
+        if (t.key !== null && t.key in changes && t.status !== changes[t.key]) { t.status = changes[t.key]; changed = true; }
+      }
+      if (changed) this.paint(node);
+    }
+    this.scheduleScore();
+  }
+
+  score(): Score {
+    const tokens: AnalyzedToken[] = [];
+    for (const [node, s] of this.state) if (node.isConnected) tokens.push(...s.tokens);
+    return computeScore(tokens);
+  }
+
+  private async pump() {
+    if (this.busy || this.stopped) return;
+    this.busy = true;
+    try {
+      while (this.queue.length && !this.stopped) {
+        const batch: Text[] = [];
+        let chars = 0;
+        while (this.queue.length && batch.length < MAX_NODES && chars < MAX_CHARS) {
+          const n = this.queue.shift()!;
+          if (!n.isConnected) continue;
+          batch.push(n);
+          chars += n.data.length;
+        }
+        if (!batch.length) break;
+        const texts = batch.map((n) => n.data);
+        let result: AnalyzedToken[][];
+        try {
+          result = await send({ type: "analyze", lang: this.lang, texts });
+        } catch (e) {
+          console.warn("glean: analyse failed", e);
+          continue;
+        }
+        if (this.stopped) return;
+        batch.forEach((node, i) => {
+          if (!node.isConnected) return;
+          if (node.data !== texts[i]) { this.scanner.requeue(node); return; }   // changed meanwhile
+          this.state.set(node, { text: texts[i], tokens: result[i] });
+          this.track(node);
+          this.paint(node);
+        });
+        this.prune();
+        this.scheduleScore();
+        await new Promise((r) => setTimeout(r, 0));   // let the page breathe between batches
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private track(node: Text) {
+    const parent = node.parentElement!;
+    let set = this.nodesOf.get(parent);
+    if (!set) { this.nodesOf.set(parent, (set = new Set())); this.io.observe(parent); }
+    set.add(node);
+  }
+
+  private paint(node: Text) {
+    const s = this.state.get(node);
+    if (s && node.parentElement && this.near.has(node.parentElement)) this.layer.paint(node, s.tokens);
+  }
+
+  private prune() {
+    for (const node of this.state.keys()) if (!node.isConnected) this.state.delete(node);
+    for (const [el, nodes] of this.nodesOf) {
+      for (const n of nodes) if (!n.isConnected || n.parentElement !== el) nodes.delete(n);
+      if (!nodes.size) { this.nodesOf.delete(el); this.near.delete(el); this.io.unobserve(el); }
+    }
+    this.layer.prune();
+  }
+
+  private scheduleScore() {
+    if (this.scoreTimer) return;
+    this.scoreTimer = setTimeout(() => {
+      this.scoreTimer = null;
+      if (!this.stopped) send({ type: "score", score: this.score() }).catch(() => {});
+    }, 1000);
+  }
+}
