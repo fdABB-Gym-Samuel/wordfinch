@@ -1,0 +1,58 @@
+import type { Entry, LanguagePack, ReadingSegment } from "../../core/types";
+import type { CedictEntry } from "./cedict";
+import type { ZhDictionary } from "./dictionary";
+import { readingSegments } from "./pinyin";
+import { segmentZh } from "./segment";
+
+const VARIANT = /^(old |archaic |erhua )?variant of /;
+
+/** Common entries first: not "variant of …", lower-case pinyin (not names); otherwise dictionary order. */
+function rank(e: CedictEntry): number {
+  return (VARIANT.test(e.senses[0] ?? "") ? 2 : 0) + (/^[A-Z]/.test(e.pinyin) ? 1 : 0);
+}
+
+function toEntry(e: CedictEntry, freq: number): Entry {
+  const segments = readingSegments(e.simp, e.pinyin);
+  return {
+    headword: e.simp,
+    variants: e.trad !== e.simp ? [e.trad] : [],
+    reading: segments.map((s) => s.reading).join(segments.length > 1 ? "" : " "),
+    segments,
+    senses: e.senses,
+    frequency: freq,
+  };
+}
+
+export function createZhPack(loadDictionary: () => Promise<ZhDictionary>): LanguagePack {
+  let dict: ZhDictionary | null = null;
+  let loading: Promise<void> | null = null;
+  const d = () => {
+    if (!dict) throw new Error("the Chinese pack isn't loaded yet");
+    return dict;
+  };
+  const sorted = (surface: string) =>
+    d().entries(surface).map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map((x) => x.e);
+
+  return {
+    id: "zh",
+    name: "Chinese",
+    bcp47: "zh",
+    load() {
+      return (loading ??= loadDictionary().then((x) => { dict = x; }));
+    },
+    segment: (text) => segmentZh(d(), text),
+    normalize: (surface) => d().toSimp(surface) ?? surface,
+    lookup(surface) {
+      const chars = Array.from(surface.trim());
+      for (let n = chars.length; n > 0; n--) {
+        const s = chars.slice(0, n).join("");
+        if (d().has(s)) return sorted(s).map((e) => toEntry(e, d().freq(e.simp)));
+      }
+      return [];
+    },
+    readingOf(key): ReadingSegment[] | null {
+      const [best] = sorted(key);
+      return best ? readingSegments(key, best.pinyin) : null;
+    },
+  };
+}

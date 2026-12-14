@@ -1,5 +1,5 @@
 {
   "extends": "./.wxt/tsconfig.json",
-  "compilerOptions": { "strict": true, "allowImportingTsExtensions": true },
+  "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": false, "allowImportingTsExtensions": true },
   "include": ["src", "tests", "scripts", ".wxt/wxt.d.ts"]
 }

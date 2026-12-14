@@ -5,3 +5,42 @@ export interface ReadingSegment {
   /** 0 = no class; 1..5 = pack-defined class (e.g. tones), coloured by settings. */
   cls: number;
 }
+
+export type Status = "unknown" | "learning" | "known" | "tracked" | "ignored";
+export const STATUSES: readonly Status[] = ["unknown", "learning", "known", "tracked", "ignored"];
+
+/** A slice of text. key: the word's status key, or null when it isn't a word (space, punctuation, other script). */
+export interface Token {
+  start: number;
+  end: number;
+  key: string | null;
+}
+
+/** A dictionary entry as shown to the user. */
+export interface Entry {
+  headword: string;
+  /** Other written forms (e.g. traditional). */
+  variants: string[];
+  reading: string;
+  segments: ReadingSegment[];
+  senses: string[];
+  frequency?: number;
+}
+
+/** Everything language-specific. The core only talks to packs through this. */
+export interface LanguagePack {
+  id: string;
+  name: string;
+  /** BCP 47 tag, e.g. "zh". */
+  bcp47: string;
+  /** Load data. Idempotent. */
+  load(): Promise<void>;
+  /** Split text into tokens covering it completely, in order. */
+  segment(text: string): Token[];
+  /** The status key for a surface form. */
+  normalize(surface: string): string;
+  /** Entries for a surface form, best first; falls back to the longest dictionary prefix. */
+  lookup(surface: string): Entry[];
+  /** Preferred reading for a word, for ruby and reading colours. */
+  readingOf?(key: string): ReadingSegment[] | null;
+}
