@@ -2,10 +2,14 @@ import { decodeRow, type CedictEntry } from "./cedict";
 
 interface Item { entry: CedictEntry; freq: number }
 
+const USER_WORD_FREQ = 5000;
+
 /** CC-CEDICT indexed by simplified and traditional headwords, with jieba frequencies. */
 export class ZhDictionary {
   private bySurface = new Map<string, Item[]>();
   private freqBySimp = new Map<string, number>();
+  /** Words the user studies that CC-CEDICT doesn't have (set phrases, names): kept whole by the segmenter. */
+  private userWords = new Set<string>();
   /** Longest headword, in code points. */
   maxLen = 1;
 
@@ -42,6 +46,15 @@ export class ZhDictionary {
     return this.bySurface.has(surface);
   }
 
+  /** Make the segmenter treat `word` as one word, about as likely as a common word. */
+  addUserWord(word: string): void {
+    if (this.bySurface.has(word) || this.userWords.has(word)) return;
+    this.userWords.add(word);
+    this.freqBySimp.set(word, USER_WORD_FREQ);
+    const len = Array.from(word).length;
+    if (len > this.maxLen) this.maxLen = len;
+  }
+
   entries(surface: string): CedictEntry[] {
     return (this.bySurface.get(surface) ?? []).map((i) => i.entry);
   }
@@ -54,7 +67,7 @@ export class ZhDictionary {
   /** The simplified form of a dictionary word, or null when it isn't one. */
   toSimp(surface: string): string | null {
     const list = this.bySurface.get(surface);
-    if (!list) return null;
+    if (!list) return this.userWords.has(surface) ? surface : null;
     return list.find((i) => i.entry.simp === surface)?.entry.simp ?? list[0].entry.simp;
   }
 }

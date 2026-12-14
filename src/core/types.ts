@@ -43,4 +43,6 @@ export interface LanguagePack {
   lookup(surface: string): Entry[];
   /** Preferred reading for a word, for ruby and reading colours. */
   readingOf?(key: string): ReadingSegment[] | null;
+  /** Words the user studies (e.g. from Anki) that the segmenter should keep whole. */
+  addWords?(words: string[]): void;
 }

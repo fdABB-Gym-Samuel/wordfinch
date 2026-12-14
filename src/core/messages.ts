@@ -1,3 +1,4 @@
+import type { AnkiStatus } from "./anki-sync";
 import type { Score } from "./score";
 import type { StatusExport } from "./statuses";
 import type { Entry, ReadingSegment, Status, Token } from "./types";
@@ -13,7 +14,13 @@ export type Request =
   | { type: "exportStatuses" }
   | { type: "importStatuses"; data: unknown; mode: "merge" | "replace" }
   | { type: "importWordList"; lang: string; text: string; column?: number; status: Status }
-  | { type: "stats" };
+  | { type: "stats" }
+  | { type: "ankiStatus" }
+  | { type: "ankiSync" }
+  | { type: "ankiLogin"; username: string; password: string }
+  | { type: "ankiLogout" }
+  | { type: "ankiResolve"; direction: "upload" | "download" }
+  | { type: "saveCard"; lang: string; word: string; sentence: string; url: string; title?: string };
 
 export type ResponseOf<R extends Request> =
   R extends { type: "analyze" } ? AnalyzedToken[][]
@@ -23,6 +30,8 @@ export type ResponseOf<R extends Request> =
   : R extends { type: "exportStatuses" } ? StatusExport
   : R extends { type: "importStatuses" | "importWordList" } ? number
   : R extends { type: "stats" } ? { analyze: number }
+  : R extends { type: "ankiStatus" | "ankiSync" | "ankiLogin" | "ankiLogout" | "ankiResolve" } ? AnkiStatus
+  : R extends { type: "saveCard" } ? { queued: boolean }
   : never;
 
 /** Messages to content scripts. */

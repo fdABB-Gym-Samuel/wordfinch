@@ -72,6 +72,11 @@ export class StatusStore {
     return changes;
   }
 
+  /** Words Anki has a status for (for the segmenter). */
+  async ankiKeys(lang: string): Promise<string[]> {
+    return ((await this.db.getAll("anki", range(lang))) as { key: string }[]).map((r) => r.key);
+  }
+
   /** All manual records (including removal markers), for mirroring into Anki. */
   async manualRecords(): Promise<ManualRecords> {
     const all = (await this.db.getAll("statuses")) as StatusRecord[];

@@ -1,3 +1,4 @@
+import type { AnkiSync } from "./anki-sync";
 import type { AnalyzedToken, Request, TabMessage } from "./messages";
 import type { StatusStore } from "./statuses";
 import type { LanguagePack, Status } from "./types";
@@ -8,6 +9,7 @@ export interface HandlerDeps {
   store(): Promise<StatusStore>;
   setBadge(tabId: number, text: string): void;
   broadcast(msg: TabMessage): void;
+  anki?: AnkiSync;
 }
 
 /** The background's request handler. Never rejects: errors become { error } replies. */
@@ -15,6 +17,10 @@ export function createHandler(deps: HandlerDeps) {
   let store: Promise<StatusStore> | null = null;
   const db = () => (store ??= deps.store().catch((e) => { store = null; throw e; }));
   const stats = { analyze: 0 };
+  const anki = () => {
+    if (!deps.anki) throw new Error("Anki isn't available here");
+    return deps.anki;
+  };
 
   async function setStatus(lang: string, changes: Record<string, Status>) {
     const previous = await (await db()).set(lang, changes);
@@ -72,6 +78,12 @@ export function createHandler(deps: HandlerDeps) {
       }
       case "stats":
         return { ...stats };
+      case "ankiStatus": return anki().status();
+      case "ankiSync": return anki().sync();
+      case "ankiLogin": return anki().login(req.username, req.password);
+      case "ankiLogout": return anki().logout();
+      case "ankiResolve": return anki().resolve(req.direction);
+      case "saveCard": return anki().saveCard(req);
       default:
         throw new Error(`unknown request "${(req as { type?: unknown }).type}"`);
     }

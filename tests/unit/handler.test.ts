@@ -103,3 +103,27 @@ test("a failed database open is retried on the next request", async () => {
   expect(await h({ type: "analyze", lang: "xx", texts: ["a"] }, {})).toEqual({ error: "blocked" });
   expect(await h({ type: "analyze", lang: "xx", texts: ["a"] }, {})).toEqual([[{ start: 0, end: 1, key: "a", status: "unknown" }]]);
 });
+
+test("anki requests go to the anki sync; without it they're an error", async () => {
+  const seen: string[] = [];
+  const anki = {
+    status: async () => { seen.push("status"); return { state: "off" }; },
+    sync: async () => { seen.push("sync"); return { state: "ready" }; },
+    login: async (u: string, p: string) => { seen.push(`login ${u} ${p}`); return { state: "ready" }; },
+    logout: async () => { seen.push("logout"); return { state: "loggedOut" }; },
+    resolve: async (d: string) => { seen.push(`resolve ${d}`); return { state: "ready" }; },
+    saveCard: async (c: { word: string }) => { seen.push(`save ${c.word}`); return { queued: false }; },
+  };
+  const h = createHandler({
+    getPack: async () => fakePack(), store: () => StatusStore.open(db), setBadge: () => {}, broadcast: () => {},
+    anki: anki as never,
+  });
+  await h({ type: "ankiStatus" }, {});
+  await h({ type: "ankiSync" }, {});
+  await h({ type: "ankiLogin", username: "u", password: "p" }, {});
+  await h({ type: "ankiLogout" }, {});
+  await h({ type: "ankiResolve", direction: "upload" }, {});
+  expect(await h({ type: "saveCard", lang: "zh", word: "学", sentence: "", url: "" }, {})).toEqual({ queued: false });
+  expect(seen).toEqual(["status", "sync", "login u p", "logout", "resolve upload", "save 学"]);
+  expect(await make()({ type: "ankiSync" }, {})).toEqual({ error: expect.stringMatching(/anki/i) });
+});

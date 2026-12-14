@@ -50,6 +50,9 @@ export function createZhPack(loadDictionary: () => Promise<ZhDictionary>): Langu
       }
       return [];
     },
+    addWords(words) {
+      for (const w of words) if (/\p{Script=Han}/u.test(w) && !/\s/.test(w)) d().addUserWord(w);
+    },
     readingOf(key): ReadingSegment[] | null {
       const [best] = sorted(key);
       return best ? readingSegments(key, best.pinyin) : null;
