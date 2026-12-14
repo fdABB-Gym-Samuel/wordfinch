@@ -60,9 +60,51 @@
           export PYTHONPATH=${ankiPath pkgs}:${./helper}''${PYTHONPATH:+:$PYTHONPATH}
           exec ${pythonFor pkgs (_: [ ])}/bin/python3 -m glean_helper "$@"
         '';
+
+        # Native messaging manifests pointing at the helper:
+        #   lib/mozilla/native-messaging-hosts/glean.json  (Firefox; programs.firefox.nativeMessagingHosts)
+        #   etc/chromium/native-messaging-hosts/glean.json (Chromium)
+        native-host = let
+          manifest = allowed: builtins.toJSON ({
+            name = "glean";
+            description = "glean: Anki for the glean browser extension";
+            path = "${helper}/bin/glean-helper";
+            type = "stdio";
+          } // allowed);
+        in pkgs.runCommand "glean-native-host" { } ''
+          mkdir -p $out/lib/mozilla/native-messaging-hosts $out/etc/chromium/native-messaging-hosts
+          cat > $out/lib/mozilla/native-messaging-hosts/glean.json <<'EOF'
+          ${manifest { allowed_extensions = [ "glean@fdabb-gym-samuel" ]; }}
+          EOF
+          cat > $out/etc/chromium/native-messaging-hosts/glean.json <<'EOF'
+          ${manifest { allowed_origins = [ "chrome-extension://aajfjahoceomhabkoicfdbecgfeclnmo/" ]; }}
+          EOF
+        '';
       });
 
       checks = forAll (pkgs: {
+        # The manifests are valid, allow the extension, and point at a helper that answers.
+        native-host = let host = self.packages.${pkgs.stdenv.hostPlatform.system}.native-host; in
+          pkgs.runCommand "glean-native-host-check" { nativeBuildInputs = [ pkgs.jq pkgs.python3 ]; } ''
+            export HOME=$TMPDIR GLEAN_DATA=$TMPDIR/data
+            for m in ${host}/lib/mozilla/native-messaging-hosts/glean.json ${host}/etc/chromium/native-messaging-hosts/glean.json; do
+              jq -e '.name == "glean" and .type == "stdio"' $m >/dev/null
+              [ -x "$(jq -r .path $m)" ]
+            done
+            jq -e '.allowed_extensions | index("glean@fdabb-gym-samuel")' ${host}/lib/mozilla/native-messaging-hosts/glean.json >/dev/null
+            jq -e '.allowed_origins | index("chrome-extension://aajfjahoceomhabkoicfdbecgfeclnmo/")' ${host}/etc/chromium/native-messaging-hosts/glean.json >/dev/null
+            exe=$(jq -r .path ${host}/lib/mozilla/native-messaging-hosts/glean.json)
+            python3 -c '
+import json, struct, subprocess, sys
+p = subprocess.Popen([sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+body = json.dumps({"id": 1, "cmd": "status", "args": {}}).encode()
+out, _ = p.communicate(struct.pack("=I", len(body)) + body, timeout=60)
+n = struct.unpack("=I", out[:4])[0]
+r = json.loads(out[4:4 + n])
+assert r["ok"] and r["result"]["loggedIn"] is False, r
+' "$exe"
+            touch $out
+          '';
         pytest = pkgs.runCommand "glean-helper-pytest" {
           nativeBuildInputs = [ (pythonFor pkgs (ps: [ ps.pytest ])) ];
         } ''

@@ -8,9 +8,9 @@ comprehension score. No account, no server: everything stays in your browser.
 Chinese (simplified and traditional) is the first language. The core knows
 nothing about Chinese; a language is a *pack* (see [Adding a language](#adding-a-language)).
 
-Status: phase 1 (the page reader). Next are Anki (your review history decides
-which words you know; new cards go to Anki), then YouTube subtitles. See
-`docs/superpowers/specs/2026-12-14-glean-design.md`.
+Status: the page reader and Anki are done (your Anki reviews decide which
+words you know; words you save become Anki cards). Next: YouTube subtitles.
+See `docs/superpowers/specs/2026-12-14-glean-design.md`.
 
 ## What it does
 
@@ -96,6 +96,60 @@ mode and *Load unpacked* `result/chromium` (or `.output/chrome-mv3`).
 Policies can force-install it and set its settings the same way as Firefox
 (`3rdparty.extensions.<id>`).
 
+## Anki
+
+With Anki on, your reviews decide what's underlined, and **Save card** (in the
+popup, or `s`) adds a card. glean keeps **its own copy of your collection**,
+synced with AnkiWeb like any other device (your phone, desktop Anki, anki-bar).
+That copy is looked after by **glean-helper**, a small program the browser
+starts when needed (native messaging). It doesn't depend on desktop Anki or
+anki-bar.
+
+- **Known:** one of the word's cards has an interval of 21 days or more
+  (changeable). **Learning:** you've studied one of its cards and it isn't
+  suspended. Cards you haven't studied yet don't count, so a big deck doesn't
+  turn hundreds of unseen words yellow.
+- Words you **track** or **ignore** keep that status whatever Anki says.
+  Otherwise Anki's status wins over one you set by hand.
+- glean finds the word in note fields named `Word`, `Hanzi`, `Simplified` or
+  `Expression`. Other note types: name the field in the settings.
+- Cards go to the deck `glean` (changeable), note type `glean`: the sentence on
+  the front, the word, pinyin and meaning on the back. A card saved while the
+  helper isn't running waits and is sent at the next sync.
+- Your own statuses (tracked, ignored, …) are also stored in the collection, so
+  they sync between browsers and survive reinstalling.
+- Sync runs when the browser starts, every 30 minutes, after saving a card, and
+  with the ↻ button in the toolbar. If AnkiWeb and glean's copy can't be merged,
+  nothing is overwritten until you pick one in the settings.
+- Only one browser at a time can use the collection. glean lets the helper go
+  after 30 idle seconds, so two browsers can take turns.
+
+### Install the helper with Nix (Home Manager)
+
+```nix
+# flake inputs: glean.url = "github:<you>/glean";
+programs.firefox.nativeMessagingHosts = [ inputs.glean.packages.${pkgs.system}.native-host ];
+
+# Chromium:
+xdg.configFile."chromium/NativeMessagingHosts/glean.json".source =
+  "${inputs.glean.packages.${pkgs.system}.native-host}/etc/chromium/native-messaging-hosts/glean.json";
+```
+
+### Install the helper without Nix
+
+```sh
+python3 -m pip install --user anki   # Anki's Python library
+helper/install.sh                    # installs ~/.local/bin/glean-helper and the browser manifests
+```
+
+`helper/install.sh --uninstall` removes it (your collection in
+`~/.local/share/glean` stays).
+
+Then restart the browser, turn Anki on in glean's settings, and log in to
+AnkiWeb there. Only a sync key is stored (`~/.local/share/glean/auth.json`,
+readable by you only), never your password. The first sync downloads your
+collection, including its audio and images, so it can take a while.
+
 ## Develop
 
 ```sh
@@ -105,10 +159,13 @@ pnpm test            # unit tests (Vitest)
 pnpm e2e             # builds the test build and runs it in real Firefox and Chromium
 pnpm check           # type check
 nix build            # result/firefox, result/chromium and their zips
-nix flake check      # unit tests in the Nix sandbox
+nix flake check      # unit tests, helper tests and the native host, in the Nix sandbox
 ```
 
-`GLEAN_BROWSERS=firefox pnpm e2e` runs one browser only. The end-to-end tests use
+`GLEAN_BROWSERS=firefox pnpm e2e` runs one browser only. The helper's tests:
+`cd helper && python3 -m pytest tests` (they start a local Anki sync server).
+The end-to-end tests install the helper as a native host in a temporary
+browser profile. The end-to-end tests use
 a test build (`--mode test`) that adds a few hooks (`testRelay` in
 `src/entrypoints/content.ts`, `testRequest` in `background.ts`); release builds
 don't contain them.

@@ -65,6 +65,34 @@ Status changes (`setStatus`, imports) are broadcast to every tab as
 exceptions. The background never throws at a caller: `createHandler` turns
 every failure into `{ error }`.
 
+## Anki (phase 2)
+
+```
+background ── AnkiLink (src/core/anki-link.ts) ── runtime.connectNative("glean")
+   createAnkiSync (src/core/anki-sync.ts)               │ native messaging (length + JSON)
+                                                         ▼
+                                    glean-helper (helper/glean_helper, Python + nixpkgs anki)
+                                    $GLEAN_DATA (~/.local/share/glean): collection.anki2, auth.json
+                                         ▲ AnkiWeb sync
+```
+
+- Helper commands (`server.py`): `status`, `login`, `logout`, `configure`
+  (note type fields, known interval), `sync`, `resolveFullSync`,
+  `wordStatuses`, `getManual`/`putManual` (manual statuses in the collection
+  config `glean.statuses`, newest per word wins), `addNote`.
+- A sync (`anki-sync.ts`): configure → send queued cards → `putManual` → `sync` →
+  `getManual` (newer records applied locally) → `wordStatuses` → the pack learns
+  the words (`addWords`) → `StatusStore.setAnki` → `statusesChanged` broadcast.
+  The link closes 30 s after the last request so the collection is free for
+  another browser.
+- Statuses have two layers: `statuses` (the user's; removals are kept as dated
+  `unknown` records) and `anki`. Shown: manual tracked/ignored, else Anki, else
+  manual known/learning.
+- Triggers: `runtime.onStartup`, an alarm every `anki.syncMinutes`, switching
+  Anki on, after `saveCard`, and the sync buttons.
+- The Chromium build has a fixed id (manifest `key`) because the native host
+  manifest allows the extension by id.
+
 ## Storage
 
 - Statuses: IndexedDB `glean`, store `statuses`, key `[lang, key]`, value
@@ -73,6 +101,8 @@ every failure into `{ error }`.
   `DEFAULT_SETTINGS`, then `storage.managed` (policies) on top. `mergeSettings`
   validates every value and ignores bad ones.
 - Last bulk "mark as known", for undo: `storage.session.lastBulk`.
+- Anki: `anki` store (statuses from Anki), `cards` store (cards waiting for the
+  helper), `storage.local.ankiStatus` (last sync state, shown in the UI).
 
 ## The Chinese pack
 
