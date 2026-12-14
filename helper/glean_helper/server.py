@@ -4,7 +4,7 @@ import os
 import sys
 import time
 
-from . import auth, paths, words
+from . import auth, notes, paths, words
 from .sync import Syncer
 
 
@@ -107,6 +107,9 @@ class Server:
 
     def cmd_putManual(self, records: dict):
         return words.put_manual(self.collection(), records)
+
+    def cmd_addNote(self, fields: dict, deck: str = "glean", media: list | None = None):
+        return notes.add_note(self.collection(), fields, deck, media)
 
 
 def _friendly(e: Exception) -> str:
