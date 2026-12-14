@@ -57,3 +57,48 @@ def server(data_dir):
 
 def call(server, cmd, **args):
     return server.handle({"id": 1, "cmd": cmd, "args": args})
+
+
+@pytest.fixture
+def devices(tmp_path, monkeypatch):
+    """Named 'devices', each a Server with its own data dir. devices(name) switches to it."""
+    from glean_helper.server import Server
+    servers = {}
+
+    def use(name):
+        monkeypatch.setenv("GLEAN_DATA", str(tmp_path / f"dev-{name}"))
+        if name not in servers:
+            servers[name] = Server()
+        return servers[name]
+
+    yield use
+    for s in servers.values():
+        s.close()
+
+
+def add_vocab(col, words, model="Vocab", field="Word"):
+    """Add notes of a simple note type with a `field` field; returns {word: card id}."""
+    mm = col.models
+    m = mm.by_name(model)
+    if m is None:
+        m = mm.new(model)
+        for f in (field, "Meaning"):
+            mm.add_field(m, mm.new_field(f))
+        t = mm.new_template("Card 1")
+        t["qfmt"] = "{{" + field + "}}"
+        t["afmt"] = "{{FrontSide}}<hr id=answer>{{Meaning}}"
+        mm.add_template(m, t)
+        mm.add(m)
+        m = mm.by_name(model)
+    deck = col.decks.id("Vocab")
+    out = {}
+    for w in words:
+        n = col.new_note(m)
+        n[field] = w
+        col.add_note(n, deck)
+        out[w] = n.card_ids()[0]
+    return out
+
+
+def set_card(col, cid, *, type=2, queue=2, ivl=1):
+    col.db.execute("update cards set type=?, queue=?, ivl=? where id=?", type, queue, ivl, cid)

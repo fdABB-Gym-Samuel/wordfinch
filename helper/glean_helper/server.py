@@ -4,7 +4,8 @@ import os
 import sys
 import time
 
-from . import auth, paths
+from . import auth, paths, words
+from .sync import Syncer
 
 
 def _log(msg: str) -> None:
@@ -18,6 +19,9 @@ class InUse(Exception):
 class Server:
     def __init__(self, open_wait: float | None = None):
         self.col = None
+        self.syncer = Syncer()
+        self.note_types: list[dict] = []
+        self.known_interval = 21
         self.open_wait = float(os.environ.get("GLEAN_OPEN_WAIT", "10")) if open_wait is None else open_wait
 
     # ----- collection -----
@@ -77,6 +81,32 @@ class Server:
     def cmd_logout(self):
         auth.forget()
         return None
+
+    def cmd_configure(self, noteTypes: list | None = None, knownInterval: int | None = None):
+        if noteTypes is not None:
+            if not all(isinstance(m, dict) and isinstance(m.get("noteType"), str) and isinstance(m.get("field"), str) for m in noteTypes):
+                raise ValueError("noteTypes: expected [{noteType, field, lang}]")
+            self.note_types = noteTypes
+        if knownInterval is not None:
+            if not isinstance(knownInterval, int) or knownInterval < 1:
+                raise ValueError("knownInterval: expected a whole number of days ≥ 1")
+            self.known_interval = knownInterval
+        return None
+
+    def cmd_sync(self):
+        return self.syncer.sync(self.collection())
+
+    def cmd_resolveFullSync(self, direction: str):
+        return self.syncer.resolve(self.collection(), direction)
+
+    def cmd_wordStatuses(self):
+        return words.word_statuses(self.collection(), self.note_types, self.known_interval)
+
+    def cmd_getManual(self):
+        return words.get_manual(self.collection())
+
+    def cmd_putManual(self, records: dict):
+        return words.put_manual(self.collection(), records)
 
 
 def _friendly(e: Exception) -> str:
