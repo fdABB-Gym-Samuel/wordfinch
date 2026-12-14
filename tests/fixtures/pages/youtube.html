@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>fake YouTube</title>
+<style>
+  body { font: 16px sans-serif; margin: 20px; background: #fff; display: flex; gap: 20px; }
+  #movie_player { position: relative; width: 640px; height: 360px; background: #000; }
+  #movie_player video { width: 100%; height: 100%; }
+  .ytp-caption-window-container { position: absolute; bottom: 40px; width: 100%; text-align: center; color: #fff; }
+  #secondary { width: 360px; }
+</style></head>
+<body>
+<div id="primary">
+  <!-- Stands in for YouTube's player: the parts glean uses. -->
+  <div id="movie_player" class="html5-video-player" data-glean-fake>
+    <video class="html5-main-video" src="media/test.webm" playsinline></video>
+    <div class="ytp-caption-window-container"><span class="ytp-caption-segment">YOUTUBE OWN CAPTION</span></div>
+  </div>
+  <div id="comment"><textarea id="comment-box" placeholder="Add a comment"></textarea></div>
+</div>
+<div id="secondary"><div id="secondary-inner"><p>Up next…</p></div></div>
+<script>
+  const VIDEOS = {
+    vid1: { title: "测试视频 1", tracks: [
+      { languageCode: "zh-Hans", kind: "", name: { simpleText: "Chinese (Simplified)" }, baseUrl: "/api/timedtext?v=vid1&lang=zh-Hans", isTranslatable: true },
+      { languageCode: "en", kind: "", name: { simpleText: "English" }, baseUrl: "/api/timedtext?v=vid1&lang=en", isTranslatable: true } ] },
+    vid2: { title: "测试视频 2", tracks: [
+      { languageCode: "zh-CN", kind: "asr", name: { simpleText: "Chinese (auto-generated)" }, baseUrl: "/api/timedtext?v=vid2&lang=zh-CN&kind=asr", isTranslatable: true } ] },
+    none: { title: "English only", tracks: [
+      { languageCode: "en", kind: "", name: { simpleText: "English" }, baseUrl: "/api/timedtext?v=none&lang=en", isTranslatable: true } ] },
+  };
+  let vid = new URLSearchParams(location.search).get("v") || "vid1";
+  const player = document.getElementById("movie_player");
+  const video = player.querySelector("video");
+  window.__requests = [];
+  player.getPlayerResponse = () => ({
+    videoDetails: { videoId: vid, title: VIDEOS[vid].title },
+    captions: { playerCaptionsTracklistRenderer: { captionTracks: VIDEOS[vid].tracks } },
+  });
+  player.loadModule = () => {};
+  // Like the real player: choosing a track downloads it, with a token only the player has.
+  player.setOption = (mod, opt, val) => {
+    if (mod !== "captions" || opt !== "track" || !val || !val.languageCode) return;
+    const t = VIDEOS[vid].tracks.find((x) => x.languageCode === val.languageCode);
+    if (!t) return;
+    const url = t.baseUrl + "&fmt=json3&pot=PLAYER-TOKEN";
+    window.__requests.push(url);
+    const xhr = new XMLHttpRequest();   // the real player uses XHR
+    xhr.open("GET", url);
+    xhr.send();
+  };
+  // Like YouTube's in-page navigation to another video.
+  window.__navigate = (v) => {
+    vid = v;
+    history.pushState({}, "", "?v=" + v);
+    video.currentTime = 0;
+    document.dispatchEvent(new CustomEvent("yt-navigate-finish"));
+  };
+</script>
+</body></html>

@@ -15,17 +15,28 @@ export type BrowserName = "firefox" | "chromium";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const FIXTURES = resolve(ROOT, "tests/fixtures/pages");
+const TIMEDTEXT = resolve(ROOT, "tests/fixtures/youtube");
 const OUTPUT: Record<BrowserName, string> = {
   firefox: resolve(ROOT, ".output/firefox-mv3-test"),
   chromium: resolve(ROOT, ".output/chrome-mv3-test"),
 };
 
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".webm": "video/webm" };
 
 export interface FixtureServer { url(path: string): string; close(): Promise<void> }
 
 export async function startFixtureServer(): Promise<FixtureServer> {
   const server = createServer(async (req, res) => {
+    const u = new URL(req.url ?? "/", "http://x");
+    if (u.pathname === "/api/timedtext") {
+      // Like YouTube: without the player's proof-of-origin token, an empty 200.
+      if (!u.searchParams.get("pot")) { res.writeHead(200, { "content-type": "application/json" }).end(""); return; }
+      const name = [u.searchParams.get("v"), u.searchParams.get("lang"), u.searchParams.get("tlang")].filter(Boolean).join("-");
+      try {
+        res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(await readFile(resolve(TIMEDTEXT, `${name}.json`)));
+      } catch { res.writeHead(404).end(); }
+      return;
+    }
     const path = resolve(FIXTURES, "." + decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));
     if (!path.startsWith(FIXTURES)) { res.writeHead(403).end(); return; }
     try {

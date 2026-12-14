@@ -1,0 +1,1 @@
+{"wireMagic": "pb3", "events": [{"tStartMs": 0, "dDurationMs": 3000, "segs": [{"utf8": "我想你们在家里学习中文。"}]}, {"tStartMs": 3500, "dDurationMs": 2500, "segs": [{"utf8": "今天天气很好。"}]}, {"tStartMs": 6500, "dDurationMs": 2500, "segs": [{"utf8": "我们去公园散步吧。"}]}, {"tStartMs": 9500, "dDurationMs": 2500, "segs": [{"utf8": "这是一个测试。"}]}]}

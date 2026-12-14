@@ -34,6 +34,18 @@ export interface Settings {
     deck: string;
     /** Which field holds the word, for note types glean can't guess. */
     noteTypes: { noteType: string; field: string; lang: string }[];
+    /** Sync the collection's media (needed for screenshots and audio in cards; downloads the decks' media). */
+    syncMedia: boolean;
+  };
+  youtube: {
+    enabled: boolean;
+    /** Language of the second subtitle line (a YouTube track or YouTube's own translation); "" for none. */
+    translation: string;
+    translationMode: "shown" | "blurred" | "hidden";
+    /** Pause at the end of every line. */
+    autoPause: boolean;
+    /** "unknown": show the subtitle only for lines with unknown words. */
+    showSubs: "always" | "unknown";
   };
 }
 
@@ -48,13 +60,16 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   skipCode: true,
   disabledSites: [],
-  anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "glean", noteTypes: [] },
+  anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "glean", noteTypes: [], syncMedia: true },
+  youtube: { enabled: true, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always" },
 };
 
 const ENUMS: Record<string, readonly string[]> = {
   "popup.hoverModifier": ["Shift", "Alt", "Control", "none", "off"],
   "readings.ruby": ["off", "unknown", "all"],
   "readings.colors": ["off", "hover", "always"],
+  "youtube.translationMode": ["shown", "blurred", "hidden"],
+  "youtube.showSubs": ["always", "unknown"],
 };
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
 const isColorPath = (p: string) => p.startsWith("theme.colors.") || p.startsWith("statusColors.") || p === "readings.classColors";
