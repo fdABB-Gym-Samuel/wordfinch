@@ -8,7 +8,7 @@ import { PopupState } from "../ui/popup-state.svelte";
 import { themeCss } from "../ui/theme";
 import WordPopup from "../ui/WordPopup.svelte";
 import type { PageController } from "./controller";
-import { hitTest, sentenceAround } from "./hit";
+import { sentenceAround } from "./sentence";
 
 const INTERACTIVE = "a, button, label, select, summary, [role=button], [role=link], [onclick]";
 const KEYS: Record<string, Status> = { "1": "unknown", "2": "learning", "3": "known", t: "tracked", i: "ignored" };
@@ -99,14 +99,15 @@ export class PopupController {
     this.last = { x: e.clientX, y: e.clientY };
     if (!this.modifierHeld(e) || this.isOwn(e.target)) return;
     cancelAnimationFrame(this.frame);
-    this.frame = requestAnimationFrame(() => this.openAt(this.last.x, this.last.y, false));
+    const target = e.target;
+    this.frame = requestAnimationFrame(() => this.openAt(this.last.x, this.last.y, target, false));
   }
 
   private onKey(e: KeyboardEvent) {
     // Keys typed into an editor are the user's, wherever it is (also inside a page's shadow DOM).
     if (typingIn(e)) return;
     if (e.key === this.settings.popup.hoverModifier && this.last.x >= 0) {
-      this.openAt(this.last.x, this.last.y, false);
+      this.openAt(this.last.x, this.last.y, document.elementFromPoint(this.last.x, this.last.y), false);
       return;
     }
     if (!this.state.open || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -122,7 +123,7 @@ export class PopupController {
     const sel = getSelection();
     if (sel && !sel.isCollapsed) return;   // a selection: handled on mouseup
     const interactive = e.target instanceof Element && e.target.closest(INTERACTIVE);
-    if (!interactive && this.settings.popup.click && this.openAt(e.clientX, e.clientY, true)) return;
+    if (!interactive && this.settings.popup.click && this.openAt(e.clientX, e.clientY, e.target, true)) return;
     this.close();
   }
 
@@ -132,11 +133,11 @@ export class PopupController {
     const text = sel.toString().trim();
     const node = sel.anchorNode;
     if (!text || Array.from(text).length > MAX_SELECTION || !node || node.nodeType !== Node.TEXT_NODE) return;
-    if (!this.page.tokensOf(node as Text)) return;
-    const range = sel.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-    const start = range.startContainer === node ? range.startOffset : 0;
-    const sentence = sentenceAround((node as Text).data, start, start + text.length);
+    if (!this.page.owns(node)) return;
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    const source = this.page.wordAt(node.parentElement)?.info.text ?? (node as Text).data;
+    const start = Math.max(0, source.indexOf(text));
+    const sentence = sentenceAround(source, start, start + text.length);
     const id = ++this.requestId;
     send({ type: "lookup", lang: this.page.lang, text }).then((entries) => {
       if (id !== this.requestId) return;
@@ -146,16 +147,19 @@ export class PopupController {
     }).catch(() => {});
   }
 
-  /** Open the popup for the word at a point. Returns whether there was one. */
-  private openAt(x: number, y: number, fromClick: boolean): boolean {
-    const hit = hitTest(x, y, (n) => this.page.tokensOf(n));
+  /** Open the popup for the word at a point (target: the element there). Returns whether there was one. */
+  private openAt(x: number, y: number, target: EventTarget | null, fromClick: boolean): boolean {
+    const hit = this.page.wordAt(target);
     if (!hit) return false;
-    if (!fromClick && this.state.open && this.state.key === hit.token.key && this.state.anchor.top === hit.rect.top) return true;
-    const surface = hit.node.data.slice(hit.token.start, hit.token.end);
+    const rects = Array.from(hit.el.getClientRects());
+    const rect = rects.find((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1) ?? rects[0] ?? hit.el.getBoundingClientRect();
+    const { token, text } = hit.info;
+    if (!fromClick && this.state.open && this.state.key === token.key && this.state.anchor.top === rect.top) return true;
+    const surface = text.slice(token.start, token.end);
     const id = ++this.requestId;
     send({ type: "lookup", lang: this.page.lang, text: surface }).then((entries) => {
       if (id !== this.requestId) return;
-      this.show(surface, hit.token.key!, hit.token.status, entries, sentenceAround(hit.node.data, hit.token.start, hit.token.end), hit.rect);
+      this.show(surface, token.key!, token.status, entries, sentenceAround(text, token.start, token.end), rect);
     }).catch(() => {});
     return true;
   }

@@ -16,9 +16,11 @@ which words you know; new cards go to Anki), then YouTube subtitles. See
 
 - **Underlines** each word by status: unknown (red), learning (yellow),
   tracked (mauve); known and ignored words aren't underlined. Colours and
-  which statuses show are settings. The page itself isn't changed: underlines
-  are drawn with the browser's CSS Custom Highlight API, so links, inputs and
-  layout behave as before.
+  which statuses show are settings. Every word has its own underline, like
+  Migaku: words near the screen are wrapped in `<glean-word>` elements. Nothing
+  moves, links still work, and inputs and editors are never touched. If a site
+  changes or removes its text, glean follows. Pages without Chinese are left
+  completely alone.
 - **Dictionary popup:** hold Shift and point at a word, or click a word that
   isn't a link. It shows the word (and its traditional form), pinyin, how
   common it is, every meaning, and the sentence it's in. Select text to look

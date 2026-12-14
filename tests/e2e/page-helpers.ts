@@ -1,38 +1,48 @@
 import { PNG } from "pngjs";
 import type { Page } from "puppeteer-core";
 
-/** Texts of all ranges in a named CSS highlight. */
+/** Words shown with a status ("glean-unknown" → unknown), as their text (pinyin left out). */
 export function rangesIn(page: Page, name: string): Promise<string[]> {
-  return page.evaluate((n) => {
-    const h = CSS.highlights.get(n);
-    return h ? Array.from(h as Iterable<AbstractRange>, (r) => (r as Range).toString()) : [];
-  }, name);
+  return page.evaluate((status) => {
+    const text = (el: Element) => {
+      let out = "";
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement?.closest("rt")) out += (n as Text).data;
+      return out;
+    };
+    return Array.from(document.querySelectorAll(`glean-word[data-glean-status="${status}"]`), text);
+  }, name.replace(/^glean-/, ""));
 }
 
-/** Whether any range of a highlight lies inside the element matching selector. */
-export function highlightInside(page: Page, name: string, selector: string): Promise<boolean> {
-  return page.evaluate((n, sel) => {
-    const el = document.querySelector(sel)!;
-    const h = CSS.highlights.get(n);
-    return !!h && Array.from(h as Iterable<AbstractRange>).some((r) => el.contains(r.startContainer));
-  }, name, selector);
+/** Whether any glean word element is inside the element matching selector. */
+export function highlightInside(page: Page, _name: string, selector: string): Promise<boolean> {
+  return page.evaluate((sel) => !!document.querySelector(sel)?.querySelector("glean-word"), selector);
 }
 
-/** Client rect of the first occurrence of `word` in the element matching selector. */
+/** Client rect of the first occurrence of `text` in the element matching selector (may span word elements; pinyin ignored). */
 export function wordRect(page: Page, selector: string, word: string): Promise<{ x: number; y: number; width: number; height: number }> {
   return page.evaluate((sel, w) => {
     const el = document.querySelector(sel)!;
+    const nodes: Text[] = [];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const i = (n as Text).data.indexOf(w);
-      if (i < 0) continue;
-      const r = document.createRange();
-      r.setStart(n, i);
-      r.setEnd(n, i + w.length);
-      const b = r.getBoundingClientRect();
-      return { x: b.x, y: b.y, width: b.width, height: b.height };
-    }
-    throw new Error(`"${w}" not found in ${sel}`);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (!n.parentElement?.closest("rt")) nodes.push(n as Text);
+    const all = nodes.map((n) => n.data).join("");
+    const i = all.indexOf(w);
+    if (i < 0) throw new Error(`"${w}" not found in ${sel}`);
+    const at = (pos: number, end: boolean): [Text, number] => {
+      let acc = 0;
+      for (const n of nodes) {
+        if (pos < acc + n.data.length || (end && pos === acc + n.data.length)) return [n, pos - acc];
+        acc += n.data.length;
+      }
+      const last = nodes[nodes.length - 1];
+      return [last, last.data.length];
+    };
+    const r = document.createRange();
+    r.setStart(...at(i, false));
+    r.setEnd(...at(i + w.length, true));
+    const b = r.getBoundingClientRect();
+    return { x: b.x, y: b.y, width: b.width, height: b.height };
   }, selector, word);
 }
 

@@ -1,7 +1,7 @@
 // Finds the text nodes glean may read: visible ones first, the rest when the
 // page is idle, and new or changed ones as the page updates.
 
-const SKIP = "input, textarea, select, script, style, noscript, template, svg, rt, rp, [contenteditable]:not([contenteditable='false']), [data-glean-ui]";
+const SKIP = "input, textarea, select, script, style, noscript, template, svg, rt, rp, glean-word, [contenteditable]:not([contenteditable='false']), [data-glean-ui]";
 const SKIP_CODE = ", code, pre, kbd, samp";
 const CHUNK = 200;
 
@@ -9,6 +9,10 @@ export interface ScannerOptions {
   skipCode: boolean;
   /** Called with batches of eligible text nodes (possibly ones seen before, when their text changed). */
   onNodes(nodes: Text[]): void;
+  /** Text nodes taken out of the page. */
+  onRemoved(nodes: Text[]): void;
+  /** Nodes to leave alone (glean's own). */
+  ignore(node: Node): boolean;
 }
 
 const idle: (cb: () => void) => void = typeof requestIdleCallback === "function"
@@ -36,10 +40,15 @@ export class Scanner {
       this.schedule();
     }, { rootMargin: "200px" });
     this.mo = new MutationObserver((records) => {
+      const removed: Text[] = [];
       for (const r of records) {
         if (r.type === "characterData") this.add(r.target);
-        else for (const n of r.addedNodes) this.collect(n);
+        else {
+          for (const n of r.addedNodes) this.collect(n);
+          for (const n of r.removedNodes) if (n instanceof Text && !n.isConnected) removed.push(n);
+        }
       }
+      if (removed.length) this.opts.onRemoved(removed);
       this.schedule();
     });
   }
@@ -47,7 +56,7 @@ export class Scanner {
   /** Whether glean may read this text node. */
   eligible(node: Text): boolean {
     const parent = node.parentElement;
-    if (!parent || !node.isConnected || !/\S/.test(node.data)) return false;
+    if (!parent || !node.isConnected || !/\S/.test(node.data) || this.opts.ignore(node)) return false;
     if (parent.isContentEditable) return false;
     return parent.closest(this.selector) === null;
   }

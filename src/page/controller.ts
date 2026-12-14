@@ -2,10 +2,8 @@ import { send, type AnalyzedToken } from "../core/messages";
 import { computeScore, type Score } from "../core/score";
 import type { Settings } from "../core/settings";
 import type { Status } from "../core/types";
-import { HighlightLayer } from "./highlights";
-import { hitTest } from "./hit";
-import { RubyLayer } from "./ruby";
 import { Scanner } from "./scan";
+import { WordLayer, WORD_TAG, type WordInfo } from "./words";
 
 const MAX_NODES = 100;
 const MAX_CHARS = 20_000;
@@ -13,84 +11,71 @@ const MAX_RETRIES = 5;
 
 interface NodeState { text: string; tokens: AnalyzedToken[] }
 
-/** Keeps a page's text analysed and painted. */
+/** Keeps a page's text analysed and its words marked. */
 export class PageController {
   private scanner: Scanner;
-  private layer: HighlightLayer;
-  private ruby = new RubyLayer();
-  private abort = new AbortController();
-  private hoverFrame = 0;
+  private words: WordLayer;
+  /** Analysed page text nodes (the page's own nodes; emptied once glean's word elements stand in for them). */
   private state = new Map<Text, NodeState>();
   private queue: Text[] = [];
   private busy = false;
   private scoreTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
   private failures = 0;
-  // Only text near the viewport is painted: highlight cost grows with every registered range.
+  // Words are only marked near the viewport: a whole novel chapter as elements would be heavy.
   private near = new Set<Element>();
   private nodesOf = new Map<Element, Set<Text>>();
   private io = new IntersectionObserver((entries) => {
     for (const e of entries) {
-      const nodes = this.nodesOf.get(e.target);
-      if (e.isIntersecting) {
-        this.near.add(e.target);
-        for (const n of [...(nodes ?? [])]) this.paint(n);
-      } else {
-        this.near.delete(e.target);
-        for (const n of nodes ?? []) this.layer.forget(n);
-      }
+      if (!e.isIntersecting) { this.near.delete(e.target); continue; }
+      this.near.add(e.target);
+      for (const n of [...(this.nodesOf.get(e.target) ?? [])]) this.paint(n);
     }
   }, { rootMargin: "100% 0px" });
 
   constructor(readonly lang: string, private settings: Settings) {
-    this.layer = new HighlightLayer(settings);
+    this.words = new WordLayer(settings);
     this.scanner = new Scanner(document.body ?? document.documentElement, {
       skipCode: settings.skipCode,
-      onNodes: (nodes) => { this.queue.push(...nodes); this.pump(); },
+      ignore: (n) => this.words.ours.has(n),
+      onNodes: (nodes) => this.onNodes(nodes),
+      onRemoved: (nodes) => { for (const n of nodes) this.words.unwrap(n, false); },
     });
   }
 
   start(): void {
     document.documentElement.dataset.gleanLang = this.lang;
     this.scanner.start();
-    addEventListener("pointermove", (e) => {
-      if (this.settings.readings.colors !== "hover") return;
-      cancelAnimationFrame(this.hoverFrame);
-      const { clientX: x, clientY: y } = e;
-      this.hoverFrame = requestAnimationFrame(() => {
-        const hit = hitTest(x, y, (n) => this.tokensOf(n));
-        this.layer.setHover(hit?.node ?? null, hit?.token ?? null);
-      });
-    }, { passive: true, signal: this.abort.signal });
   }
 
   stop(): void {
     this.stopped = true;
-    this.abort.abort();
-    this.ruby.restoreAll();
     this.scanner.stop();
     this.io.disconnect();
-    this.layer.destroy();
+    this.words.destroy();
     this.state.clear();
     delete document.documentElement.dataset.gleanLang;
   }
 
   updateSettings(settings: Settings): void {
-    const old = this.settings;
     this.settings = settings;
-    this.layer.restyle(settings);
-    if (old.readings.colors !== settings.readings.colors) this.layer.setHover(null, null);
-    if (old.readings.ruby !== settings.readings.ruby) this.ruby.restoreAll();   // restored text comes back through the scanner
-    if (old.readings.colors !== settings.readings.colors || old.readings.ruby !== settings.readings.ruby) this.repaintAll();
+    this.words.restyle(settings);
   }
 
-  private repaintAll() {
-    for (const node of [...this.state.keys()]) this.paint(node);
+  /** The word under an event target, if glean marked it. */
+  wordAt(target: EventTarget | null): { el: HTMLElement; info: WordInfo } | null {
+    return this.words.wordAt(target);
   }
 
-  tokensOf(node: Text): AnalyzedToken[] | undefined {
-    const s = this.state.get(node);
-    return s && s.text === node.data ? s.tokens : undefined;
+  /** Whether a text node is part of text glean has read (for selections). */
+  owns(node: Node): boolean {
+    return (node instanceof Text && (this.state.has(node) || this.words.ours.has(node))) || !!node.parentElement?.closest(WORD_TAG);
+  }
+
+  /** A word's status as last seen on this page ("unknown" if it isn't on the page). */
+  statusOf(key: string): Status {
+    for (const s of this.state.values()) for (const t of s.tokens) if (t.key === key) return t.status;
+    return "unknown";
   }
 
   /** Analysed text the user can see (not in hidden menus, closed dialogs, …), scrolled into view or not. */
@@ -117,34 +102,13 @@ export class PageController {
     return [...keys];
   }
 
-  /** A word's status as last seen on this page ("unknown" if it isn't on the page). */
-  statusOf(key: string): Status {
-    for (const s of this.state.values()) for (const t of s.tokens) if (t.key === key) return t.status;
-    return "unknown";
-  }
-
   applyChanges(changes: Record<string, Status>): void {
-    const mode = this.settings.readings.ruby;
-    if (mode !== "off") {
-      // words that lose their ruby become plain text again; they keep their analysis, so no gap
-      for (const { node, from } of this.ruby.update(changes, mode)) {
-        const s = this.state.get(from);
-        this.state.delete(from);
-        this.layer.forget(from);
-        if (s && s.text === node.data) {
-          this.state.set(node, { text: s.text, tokens: s.tokens.map((t) => ({ ...t })) });
-          this.track(node);
-        }
-      }
-    }
     for (const [node, s] of this.state) {
-      if (!node.isConnected) { this.state.delete(node); this.layer.forget(node); continue; }
-      let changed = false;
-      for (const t of s.tokens) {
-        if (t.key !== null && t.key in changes && t.status !== changes[t.key]) { t.status = changes[t.key]; changed = true; }
-      }
-      if (changed) this.paint(node);
+      if (!node.isConnected) { this.state.delete(node); continue; }
+      if (this.words.isWrapped(node)) continue;   // its tokens are shared with the word elements
+      for (const t of s.tokens) if (t.key !== null && t.key in changes) t.status = changes[t.key];
     }
+    this.words.setStatus(changes);
     this.scheduleScore();
   }
 
@@ -152,6 +116,16 @@ export class PageController {
     const tokens: AnalyzedToken[] = [];
     for (const [, s] of this.visibleState()) tokens.push(...s.tokens);
     return computeScore(tokens);
+  }
+
+  private onNodes(nodes: Text[]) {
+    for (const n of nodes) {
+      // the page put new text into a node glean had stood in for: drop glean's copy, read it again
+      if (this.words.isWrapped(n)) this.words.unwrap(n, false);
+      this.state.delete(n);
+    }
+    this.queue.push(...nodes);
+    this.pump();
   }
 
   private async pump() {
@@ -163,7 +137,7 @@ export class PageController {
         let chars = 0;
         while (this.queue.length && batch.length < MAX_NODES && chars < MAX_CHARS) {
           const n = this.queue.shift()!;
-          if (!n.isConnected) continue;
+          if (!n.isConnected || this.words.isWrapped(n)) continue;
           batch.push(n);
           chars += n.data.length;
         }
@@ -184,7 +158,7 @@ export class PageController {
         }
         if (this.stopped) return;
         batch.forEach((node, i) => {
-          if (!node.isConnected) return;
+          if (!node.isConnected || this.words.isWrapped(node)) return;
           if (node.data !== texts[i]) { this.scanner.requeue(node); return; }   // changed meanwhile
           this.state.set(node, { text: texts[i], tokens: result[i] });
           this.track(node);
@@ -208,20 +182,9 @@ export class PageController {
 
   private paint(node: Text) {
     const s = this.state.get(node);
-    if (!s || !node.parentElement || !this.near.has(node.parentElement)) return;
-    if (s.text !== node.data) {   // changed since it was analysed: old offsets don't fit
-      this.layer.forget(node);
-      this.scanner.requeue(node);
-      return;
-    }
-    const mode = this.settings.readings.ruby;
-    if (mode !== "off" && this.ruby.apply(node, s.tokens, mode)) {
-      // replaced by ruby markup: its new text nodes arrive through the scanner
-      this.state.delete(node);
-      this.layer.forget(node);
-      return;
-    }
-    this.layer.paint(node, s.tokens);
+    if (!s || this.words.isWrapped(node) || !node.parentElement || !this.near.has(node.parentElement)) return;
+    if (s.text !== node.data) { this.scanner.requeue(node); return; }   // changed since it was analysed
+    this.words.wrap(node, s.tokens);
   }
 
   private prune() {
@@ -230,7 +193,7 @@ export class PageController {
       for (const n of nodes) if (!n.isConnected || n.parentElement !== el) nodes.delete(n);
       if (!nodes.size) { this.nodesOf.delete(el); this.near.delete(el); this.io.unobserve(el); }
     }
-    this.layer.prune();
+    this.words.prune();
   }
 
   private scheduleScore() {

@@ -10,8 +10,7 @@ code as built (phase 1, the page reader).
 page ── content script (src/entrypoints/content.ts)
           detect language → PageController (src/page/controller.ts)
             Scanner      src/page/scan.ts        which text nodes, visible first, mutations
-            HighlightLayer src/page/highlights.ts underlines + reading colours (CSS highlights)
-            RubyLayer    src/page/ruby.ts        <ruby> readings, removable exactly
+            WordLayer    src/page/words.ts       <glean-word> elements: underlines, ruby, tone colours
           PopupController (src/page/popup.ts)  dictionary popup in a shadow root
                  │  runtime messages (src/core/messages.ts)
                  ▼
@@ -40,14 +39,20 @@ language-specific is in `src/packs/<id>/` behind `LanguagePack`
 3. `PageController` sends batches (≤ 100 nodes / 20 000 characters) as
    `analyze` requests. The background segments them with the pack and attaches
    each word's status and reading. Tokens are kept per text node.
-4. Painting: only text near the viewport (±1 screen, an IntersectionObserver
-   on parent elements) gets highlight ranges. Highlight cost grows with every
-   registered range; painting a 200 000-character page in full froze it for
-   up to half a second per batch.
-5. Ruby (if on) replaces a text node with text + `<ruby data-glean-ruby>` per
-   word. The new text nodes come back through the scanner and are underlined
-   like any other. Turning ruby off (or any status change while it's on)
-   restores every original node, newest first.
+4. Marking: only text near the viewport (±1 screen, an IntersectionObserver
+   on parent elements) is turned into word elements; the rest stays analysed
+   but untouched, so a whole novel chapter doesn't become 100 000 elements.
+   `WordLayer.wrap` inserts glean's copy (`<glean-word data-glean-key
+   data-glean-status>` per word, plain text between) before the page's text
+   node and empties that node, which stays in place. If the page writes new
+   text into it, the scanner reports it and the copy is rebuilt; if the page
+   removes it, the copy is removed (`onRemoved`). The scanner ignores word
+   elements and glean's own text pieces.
+5. Underlines are CSS on `glean-word[data-glean-status]`: a background line
+   inset 1px at each end, so neighbouring words have separate underlines and
+   layout doesn't change. A status change just sets the attribute. Ruby (one
+   `<rt>` per character) and tone colours (`<glean-c data-c>` per character,
+   coloured by CSS, `:hover` for hover mode) are rebuilt inside the word.
 6. `score` requests (debounced) set the toolbar badge.
 
 Status changes (`setStatus`, imports) are broadcast to every tab as

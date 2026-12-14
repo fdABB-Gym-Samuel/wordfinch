@@ -88,7 +88,7 @@ it forward so the reader knows their words from the start instead of
 showing everything as unknown.)
 
 **Building blocks** (my calls, described below): WXT for cross-browser
-builds; CSS Custom Highlight API for underlines; `Intl.Segmenter` as the
+builds; words wrapped in their own elements for underlines (user's choice, see below); `Intl.Segmenter` as the
 default word splitter; CC-CEDICT + jieba frequencies for the Chinese pack.
 
 ## Architecture
@@ -166,18 +166,21 @@ interface. Fields (names indicative):
   our own UI. A MutationObserver picks up new text (infinite scroll, SPAs).
   Work is chunked (`requestIdleCallback`) and prioritises the visible part
   of the page (IntersectionObserver); text far off-screen is done lazily.
-- **Underlines:** the **CSS Custom Highlight API** — one `Highlight` per
-  status, ranges over the existing text nodes. The page's DOM is not
-  changed, so links, selection and layout are unaffected. Fallback for
-  browsers without the API: wrap words in spans (the builder verifies
-  support in the target Firefox/Chromium versions; both have it in current
-  releases).
-- **Ruby (pinyin above words):** needs DOM changes, so only done when the
-  user turns it on; the affected text nodes are replaced by `<ruby>` markup
-  and restored when turned off. Modes: off / unknown words only / all.
-  "On hover" shows the reading in the popup instead.
-- **Tone colours:** highlights too (one per tone) when on; off / on hover
-  (colours the hovered word only) / always.
+- **Underlines, like Migaku (user's decision, after phase 1 first used the
+  CSS Custom Highlight API):** each word near the viewport is wrapped in a
+  `<glean-word data-glean-key data-glean-status>` element with its own
+  underline (a 2px background line inset 1px at each end, so neighbouring
+  words' lines don't join and nothing moves). The Highlight API couldn't
+  separate adjacent words. The page's own text node stays in place, emptied,
+  with glean's copy inserted before it: when the page changes that node
+  (frameworks update text in place) glean rebuilds its copy, and when the
+  page removes it glean removes its copy too.
+- **Ruby (pinyin above words):** one reading per character (user's decision),
+  inside the word element, so a word's characters still belong to one word.
+  Modes: off / unknown words only / all. "On hover" shows the reading in the
+  popup instead.
+- **Tone colours:** per-character elements inside the word, coloured by CSS
+  when on: off / on hover (`:hover` on the word) / always.
 - **Popup:** hovering a word while holding a modifier (default Shift,
   configurable; or "hover without modifier" mode) or clicking a word that
   isn't inside a link opens a popup next to it: headword, reading (with

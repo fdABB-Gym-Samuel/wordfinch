@@ -36,20 +36,20 @@ forEachBrowser((name) => {
     await page.evaluate(() => {
       const t = document.querySelector("#a")!.firstChild as Text;
       const long = t.data;
-      setInterval(() => { t.data = t.data.length > 1 ? "学" : long; }, 3);
+      (window as unknown as { __flip: unknown }).__flip = setInterval(() => { t.data = t.data.length > 1 ? "学" : long; }, 3);
     });
     await sleep(200);
-    const bShows = (status: string) => page.evaluate((st) => {
-      const b = document.querySelector("#b")!.firstChild;
-      const h = CSS.highlights.get(`glean-${st}`)!;
-      return Array.from(h as Iterable<AbstractRange>).some((r) => r.startContainer === b && (r as Range).toString() === "中文");
-    }, status);
+    const bShows = (status: string) => page.evaluate((st) =>
+      Array.from(document.querySelectorAll("#b glean-word")).some((w) => w.textContent === "中文" && (w as HTMLElement).dataset.gleanStatus === st), status);
     for (const status of ["known", "learning", "known", "learning", "known", "learning"]) {
       await ctx.bg({ type: "setStatus", lang: "zh", changes: { 中文: status } });
       await eventually(() => bShows(status), 2000, `中文 in #b shown as ${status}`);
       await sleep(300);
     }
     expect(errors.filter((e) => /IndexSizeError/.test(e))).toEqual([]);
+    await page.evaluate(() => clearInterval((window as unknown as { __flip: number }).__flip as never));
+    await sleep(800);
+    expect(["我想你们在家里学习中文。", "学"]).toContain(await page.evaluate(() => document.querySelector("#a")!.textContent));
   });
 
   test("typing in a shadow-DOM editor is never taken over", async () => {
@@ -81,19 +81,18 @@ forEachBrowser((name) => {
     expect(score.total).toBeLessThan(10);
   });
 
-  test("ruby of other words stays put when one word's status changes", async () => {
+  test("other words stay put when one word's status changes", async () => {
     await ctx.bg({ type: "__saveSettings", patch: { readings: { ruby: "unknown" } } });
     const page = await ctx.open(server.url("zh-simple.html"));
-    await eventually(async () => page.evaluate(() => Array.from(document.querySelectorAll("rt"), (r) => r.textContent).includes("xuéxí")), 3000, "ruby");
+    await eventually(async () => page.evaluate(() => Array.from(document.querySelectorAll("rt"), (r) => r.textContent).includes("xué")), 3000, "ruby");
     await page.evaluate(() => {
-      for (const rt of document.querySelectorAll("rt")) if (rt.textContent === "jiālǐ") (rt.parentElement as HTMLElement & { __mark?: number }).__mark = 1;
+      for (const w of document.querySelectorAll("glean-word")) if (w.textContent?.startsWith("家")) (w as HTMLElement & { __mark?: number }).__mark = 1;
     });
     await ctx.bg({ type: "setStatus", lang: "zh", changes: { 学习: "known" } });
-    await eventually(async () => page.evaluate(() => !Array.from(document.querySelectorAll("rt"), (r) => r.textContent).includes("xuéxí")), 3000, "xuéxí gone");
-    expect(await page.evaluate(() => Array.from(document.querySelectorAll("rt"))
-      .some((rt) => rt.textContent === "jiālǐ" && (rt.parentElement as HTMLElement & { __mark?: number }).__mark === 1))).toBe(true);
-    // the word that lost its ruby is still painted, now as known
-    await eventually(async () => (await rangesIn(page, "glean-known")).includes("学习"), 3000, "学习 painted known");
+    await eventually(async () => page.evaluate(() => !Array.from(document.querySelectorAll("rt"), (r) => r.textContent).includes("xué")), 3000, "xué gone");
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll("glean-word"))
+      .some((w) => (w as HTMLElement & { __mark?: number }).__mark === 1 && w.querySelector("rt")?.textContent === "jiā"))).toBe(true);
+    expect(await rangesIn(page, "glean-known")).toContain("学习");
   });
 
   test("pages can't fake clicks or keys to change statuses", async () => {
