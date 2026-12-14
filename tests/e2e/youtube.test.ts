@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
 import { eventually, popupText, rangesIn, sleep, wordCenter } from "./page-helpers";
@@ -22,6 +22,7 @@ export const subs = (p: Page) => p.evaluate(() => {
 export async function seek(p: Page, t: number, play = false) {
   await p.evaluate(async (t, play) => {
     const v = document.querySelector("video")!;
+    v.muted = true;   // headless Firefox's audio clock can stall after another tab played sound
     v.currentTime = t;
     if (play) await v.play(); else v.pause();
   }, t, play);
@@ -37,8 +38,12 @@ forEachBrowser((name) => {
     await ctx.bg({ type: "__saveSettings", patch: { youtube: { translation: "en", translationMode: "shown", autoPause: false, showSubs: "always" } } });
   });
 
+  // each test closes its pages: a video left playing in another tab stalls playback in Firefox
+  const opened: Page[] = [];
+  afterEach(async () => { for (const p of opened.splice(0)) await p.close().catch(() => {}); });
   const watch = async (v: string) => {
     const page = await ctx.open(server.url(`youtube.html?v=${v}`));
+    opened.push(page);
     await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
     return page;
   };
