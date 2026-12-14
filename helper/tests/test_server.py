@@ -1,0 +1,74 @@
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from conftest import call
+from glean_helper.protocol import read_message, write_message
+
+
+def test_status_when_logged_out(server, data_dir):
+    r = call(server, "status")
+    assert r["ok"]
+    assert r["result"]["loggedIn"] is False
+    assert r["result"]["dataDir"] == str(data_dir)
+
+
+def test_unknown_command(server):
+    r = call(server, "nope")
+    assert r == {"id": 1, "ok": False, "error": "unknown command 'nope'"}
+
+
+def test_login_stores_key_not_password(server, data_dir, sync_server):
+    r = call(server, "login", username="u", password="p", endpoint=sync_server)
+    assert r["ok"], r
+    auth = data_dir / "auth.json"
+    assert oct(auth.stat().st_mode & 0o777) == "0o600"
+    data = json.loads(auth.read_text())
+    assert data["hkey"] and "p" not in data.values()
+    assert call(server, "status")["result"]["loggedIn"] is True
+    assert call(server, "logout")["ok"]
+    assert call(server, "status")["result"]["loggedIn"] is False
+
+
+def test_bad_password_is_a_readable_error(server, sync_server):
+    r = call(server, "login", username="u", password="wrong", endpoint=sync_server)
+    assert not r["ok"]
+    assert "password" in r["error"].lower() or "invalid" in r["error"].lower()
+
+
+def _spawn(data_dir, wait):
+    env = dict(os.environ, GLEAN_DATA=str(data_dir), GLEAN_OPEN_WAIT=str(wait))
+    return subprocess.Popen([sys.executable, "-m", "glean_helper"], env=env, cwd=Path(__file__).parent.parent,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+def _ask(proc, cmd):
+    write_message(proc.stdin, {"id": 7, "cmd": cmd, "args": {}})
+    proc.stdin.flush()
+    return read_message(proc.stdout)
+
+
+def test_second_helper_waits_then_reports_in_use(data_dir):
+    first = _spawn(data_dir, 1)
+    try:
+        assert _ask(first, "openCollection")["ok"]
+        second = _spawn(data_dir, 1)
+        t = time.time()
+        r = _ask(second, "openCollection")
+        assert time.time() - t >= 0.9
+        assert r == {"id": 7, "ok": False, "error": "collection in use by another glean helper"}
+        second.stdin.close()
+        second.wait(timeout=10)
+    finally:
+        first.stdin.close()
+        first.wait(timeout=10)
+
+
+def test_helper_exits_at_end_of_input(data_dir):
+    p = _spawn(data_dir, 1)
+    assert _ask(p, "status")["ok"]
+    p.stdin.close()
+    assert p.wait(timeout=10) == 0

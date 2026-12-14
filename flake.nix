@@ -8,6 +8,10 @@
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
+      # Python with Anki's own library (nixpkgs' `anki`, lib output), for the helper.
+      pythonFor = pkgs: extra: pkgs.python3.withPackages (ps: pkgs.anki.dependencies ++ extra ps);
+      ankiPath = pkgs: "${pkgs.anki.lib}/${pkgs.python3.sitePackages}";
+
       src = nixpkgs.lib.fileset.toSource {
         root = ./.;
         fileset = nixpkgs.lib.fileset.unions [
@@ -50,9 +54,24 @@
           '';
         };
         default = glean;
+
+        # `glean-helper`: the native messaging host (reads/writes native messages on stdin/stdout).
+        helper = pkgs.writeShellScriptBin "glean-helper" ''
+          export PYTHONPATH=${ankiPath pkgs}:${./helper}''${PYTHONPATH:+:$PYTHONPATH}
+          exec ${pythonFor pkgs (_: [ ])}/bin/python3 -m glean_helper "$@"
+        '';
       });
 
       checks = forAll (pkgs: {
+        pytest = pkgs.runCommand "glean-helper-pytest" {
+          nativeBuildInputs = [ (pythonFor pkgs (ps: [ ps.pytest ])) ];
+        } ''
+          export HOME=$TMPDIR
+          export PYTHONPATH=${ankiPath pkgs}:${./helper}
+          cd ${./helper}
+          python3 -m pytest -q -p no:cacheprovider tests
+          touch $out
+        '';
         unit = withDeps pkgs {
           pname = "glean-unit-tests";
           buildPhase = ''
@@ -68,7 +87,10 @@
 
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
-          packages = [ pkgs.nodejs_22 pkgs.pnpm pkgs.firefox pkgs.chromium pkgs.web-ext ];
+          packages = [ pkgs.nodejs_22 pkgs.pnpm pkgs.firefox pkgs.chromium pkgs.web-ext (pythonFor pkgs (ps: [ ps.pytest ])) ];
+          shellHook = ''
+            export PYTHONPATH=${ankiPath pkgs}:$PWD/helper''${PYTHONPATH:+:$PYTHONPATH}
+          '';
           GLEAN_FIREFOX_BIN = "${pkgs.firefox}/bin/firefox";
           GLEAN_CHROMIUM_BIN = "${pkgs.chromium}/bin/chromium";
         };
