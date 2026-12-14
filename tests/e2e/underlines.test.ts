@@ -12,8 +12,11 @@ forEachBrowser((name) => {
   afterAll(async () => { await ctx?.close(); await server?.close(); });
   beforeEach(async () => { await ctx.bg({ type: "importStatuses", data: EMPTY, mode: "replace" }); });
 
-  const painted = (page: Awaited<ReturnType<Launched["open"]>>, word: string) =>
-    eventually(async () => (await rangesIn(page, "glean-unknown")).includes(word), 5000, `${word} underlined`);
+  // Hidden tabs are painted when shown (Chromium runs no IntersectionObserver callbacks for them).
+  const painted = async (page: Awaited<ReturnType<Launched["open"]>>, word: string) => {
+    await page.bringToFront();
+    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes(word), 5000, `${word} underlined`);
+  };
 
   test("zh page painted", async () => {
     const page = await ctx.open(server.url("zh-simple.html"));
