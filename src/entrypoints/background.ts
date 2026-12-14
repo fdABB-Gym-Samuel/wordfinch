@@ -21,13 +21,30 @@ export default defineBackground(() => {
   });
 
   browser.runtime.onMessage.addListener((req: unknown, sender) => {
-    if (import.meta.env.MODE === "test" && (req as { type?: string })?.type === "__openPage") {
-      return browser.tabs.create({ url: browser.runtime.getURL((req as { path: string }).path as "/") }).then(() => null);
-    }
-    if (import.meta.env.MODE === "test" && (req as { type?: string })?.type === "__saveSettings") {
-      return saveSettings((req as { patch: unknown }).patch).then(() => null);
-    }
     if (!req || typeof req !== "object" || !("type" in req)) return undefined;
+    if (import.meta.env.MODE === "test") {
+      const test = testRequest(req as { type: string; [k: string]: unknown }, sender.tab?.id);
+      if (test) return test;
+    }
     return handler(req as Request, { tabId: sender.tab?.id });
   });
 });
+
+/** Test builds only: hooks the end-to-end tests use. */
+function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number): Promise<unknown> | null {
+  switch (req.type) {
+    case "__openPage":
+      return browser.tabs.create({ url: browser.runtime.getURL(req.path as "/") }).then(() => null);
+    case "__saveSettings":
+      return saveSettings(req.patch).then(() => null);
+    case "__managedStub":
+      return (req.value === null
+        ? browser.storage.local.remove("__managedStub")
+        : browser.storage.local.set({ __managedStub: req.value })).then(() => null);
+    case "__tabId":
+      return Promise.resolve(tabId ?? null);
+    case "__score":
+      return tabId === undefined ? Promise.resolve(null) : browser.tabs.sendMessage(tabId, { type: "getScore" });
+  }
+  return null;
+}

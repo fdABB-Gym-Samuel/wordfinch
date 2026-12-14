@@ -86,6 +86,10 @@ export function mergeSettings(base: Settings, ...layers: unknown[]): { settings:
 }
 
 async function managed(): Promise<Record<string, unknown>> {
+  if (import.meta.env.MODE === "test") {   // end-to-end tests stand in for a policy
+    const { __managedStub } = await browser.storage.local.get("__managedStub");
+    if (__managedStub) return __managedStub as Record<string, unknown>;
+  }
   try {
     return (await browser.storage.managed.get(null)) ?? {};
   } catch {

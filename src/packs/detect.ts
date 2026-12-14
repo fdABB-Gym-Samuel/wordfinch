@@ -8,3 +8,6 @@ export function detectLanguage(text: string): string | null {
   for (const [id, detect] of DETECTORS) if (detect(text)) return id;
   return null;
 }
+
+/** The available language packs, for menus. */
+export const LANGUAGES: { id: string; name: string }[] = [{ id: "zh", name: "Chinese" }];

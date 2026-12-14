@@ -1,0 +1,230 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { send } from "../core/messages";
+  import { loadManagedSettings, loadSettings, MOCHA, saveSettings, type CatppuccinColor, type Settings } from "../core/settings";
+  import { STATUSES, type Status } from "../core/types";
+  import { LANGUAGES } from "../packs/detect";
+
+  let settings = $state<Settings | null>(null);
+  let managed = $state<string[]>([]);
+  let exportLink = $state<{ href: string; name: string } | null>(null);
+  let importMode = $state<"merge" | "replace">("merge");
+  let importResult = $state("");
+  let wordlist = $state("");
+  let wordlistLang = $state(LANGUAGES[0].id);
+  let wordlistColumn = $state(1);
+  let wordlistStatus = $state<Status>("known");
+  let wordlistResult = $state("");
+
+  const COLORS = Object.keys(MOCHA) as CatppuccinColor[];
+  const STATUS_LABEL: Record<Status, string> = { unknown: "Unknown", learning: "Learning", known: "Known", tracked: "Tracked", ignored: "Ignored" };
+
+  function flatten(obj: unknown, prefix = ""): string[] {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return prefix ? [prefix] : [];
+    return Object.entries(obj).flatMap(([k, v]) => flatten(v, prefix ? `${prefix}.${k}` : k));
+  }
+  const locked = (path: string) => managed.some((p) => p === path || path.startsWith(p + ".") || p.startsWith(path + "."));
+
+  async function reload() {
+    settings = await loadSettings();
+    managed = flatten(await loadManagedSettings());
+  }
+  onMount(() => {
+    reload();
+    browser.storage.onChanged.addListener((c) => { if ("settings" in c || "__managedStub" in c) reload(); });
+  });
+
+  /** Save one setting by its dotted path. "readings.classColors.2" updates that list entry. */
+  async function save(path: string, value: unknown) {
+    const parts = path.split(".");
+    if (parts[0] === "readings" && parts[1] === "classColors") {
+      const list = [...settings!.readings.classColors];
+      list[Number(parts[2])] = value as string;
+      return saveSettings({ readings: { classColors: list } });
+    }
+    const patch: Record<string, unknown> = {};
+    let at = patch;
+    parts.slice(0, -1).forEach((p) => { at = (at[p] = {}) as Record<string, unknown>; });
+    at[parts[parts.length - 1]] = value;
+    await saveSettings(patch);
+  }
+  const onInput = (path: string) => (e: Event) => {
+    const el = e.currentTarget as HTMLInputElement;
+    save(path, el.type === "checkbox" ? el.checked : el.value);
+  };
+
+  async function exportStatuses() {
+    const data = await send({ type: "exportStatuses" });
+    if (exportLink) URL.revokeObjectURL(exportLink.href);
+    const href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+    exportLink = { href, name: `glean-statuses-${new Date().toISOString().slice(0, 10)}.json` };
+    queueMicrotask(() => document.querySelector<HTMLAnchorElement>("[data-export-link]")?.click());
+  }
+
+  async function importStatuses(e: Event) {
+    const file = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      const n = await send({ type: "importStatuses", data: JSON.parse(await file.text()), mode: importMode });
+      importResult = `Imported ${n} words.`;
+    } catch (err) {
+      importResult = `Couldn't import: ${err instanceof Error ? err.message : err}`;
+    }
+  }
+
+  async function loadWordlistFile(e: Event) {
+    const file = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (file) wordlist = await file.text();
+  }
+
+  async function importWordlist() {
+    try {
+      const n = await send({ type: "importWordList", lang: wordlistLang, text: wordlist, column: wordlistColumn - 1, status: wordlistStatus });
+      wordlistResult = `Set ${n} words to ${STATUS_LABEL[wordlistStatus].toLowerCase()}.`;
+    } catch (err) {
+      wordlistResult = `Couldn't import: ${err instanceof Error ? err.message : err}`;
+    }
+  }
+</script>
+
+{#snippet lock(path: string)}
+  {#if locked(path)}<span class="locked">set by your system configuration</span>{/if}
+{/snippet}
+
+{#if settings}
+<main data-loaded>
+  <h1>glean settings</h1>
+
+  <section>
+    <h2>Underlines</h2>
+    <div class="grid">
+      {#each STATUSES as s}
+        <span>{STATUS_LABEL[s]}</span>
+        <span class="row">
+          <input type="checkbox" aria-label="Underline {s} words" checked={settings.statusColors[s] !== null}
+            disabled={locked(`statusColors.${s}`)}
+            onchange={(e) => save(`statusColors.${s}`, (e.currentTarget as HTMLInputElement).checked ? (DEFAULT_COLOR[s]) : null)} />
+          <input type="color" data-setting="statusColors.{s}" value={settings.statusColors[s] ?? DEFAULT_COLOR[s]}
+            disabled={settings.statusColors[s] === null || locked(`statusColors.${s}`)} onchange={onInput(`statusColors.${s}`)} />
+          {@render lock(`statusColors.${s}`)}
+        </span>
+      {/each}
+    </div>
+  </section>
+
+  <section>
+    <h2>Dictionary popup</h2>
+    <label class="row">Open while holding
+      <select data-setting="popup.hoverModifier" value={settings.popup.hoverModifier} disabled={locked("popup.hoverModifier")} onchange={onInput("popup.hoverModifier")}>
+        <option value="Shift">Shift</option><option value="Alt">Alt</option><option value="Control">Ctrl</option>
+        <option value="none">nothing (any hover)</option><option value="off">never on hover</option>
+      </select>
+      {@render lock("popup.hoverModifier")}
+    </label>
+    <label class="row"><input type="checkbox" data-setting="popup.click" checked={settings.popup.click} disabled={locked("popup.click")} onchange={onInput("popup.click")} />
+      Open by clicking a word (not inside links or buttons) {@render lock("popup.click")}</label>
+  </section>
+
+  <section>
+    <h2>Reading aids</h2>
+    <label class="row">Reading above words
+      <select data-setting="readings.ruby" value={settings.readings.ruby} disabled={locked("readings.ruby")} onchange={onInput("readings.ruby")}>
+        <option value="off">off</option><option value="unknown">unknown words</option><option value="all">all words</option>
+      </select>
+      {@render lock("readings.ruby")}
+    </label>
+    <label class="row">Reading colours (tones)
+      <select data-setting="readings.colors" value={settings.readings.colors} disabled={locked("readings.colors")} onchange={onInput("readings.colors")}>
+        <option value="off">off</option><option value="hover">on hover</option><option value="always">always</option>
+      </select>
+      {@render lock("readings.colors")}
+    </label>
+    <div class="row">
+      {#each settings.readings.classColors as c, i}
+        <label class="row small">{i + 1}<input type="color" data-setting="readings.classColors.{i}" value={c}
+          disabled={locked("readings.classColors")} onchange={onInput(`readings.classColors.${i}`)} /></label>
+      {/each}
+      {@render lock("readings.classColors")}
+    </div>
+  </section>
+
+  <section>
+    <h2>Pages</h2>
+    <label class="row"><input type="checkbox" data-setting="skipCode" checked={settings.skipCode} disabled={locked("skipCode")} onchange={onInput("skipCode")} />
+      Skip code blocks {@render lock("skipCode")}</label>
+    <label for="sites">Switched off on these sites (one per line) {@render lock("disabledSites")}</label>
+    <textarea id="sites" rows="3" data-setting="disabledSites" value={settings.disabledSites.join("\n")} disabled={locked("disabledSites")}
+      onchange={(e) => save("disabledSites", (e.currentTarget as HTMLTextAreaElement).value.split("\n").map((s) => s.trim()).filter(Boolean))}></textarea>
+  </section>
+
+  <section>
+    <h2>Appearance</h2>
+    <label class="row">Font
+      <input type="text" data-setting="theme.font" value={settings.theme.font} disabled={locked("theme.font")} onchange={onInput("theme.font")} />
+      {@render lock("theme.font")}</label>
+    <details>
+      <summary>Theme colours</summary>
+      <div class="colors">
+        {#each COLORS as c}
+          <label class="row small"><input type="color" data-setting="theme.colors.{c}" value={settings.theme.colors[c]}
+            disabled={locked(`theme.colors.${c}`)} onchange={onInput(`theme.colors.${c}`)} />{c}</label>
+        {/each}
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <h2>Your words</h2>
+    <p class="muted">Statuses are stored in this browser. Export them to keep a backup or move them to another browser.</p>
+    <div class="row">
+      <button data-export onclick={exportStatuses}>Export statuses</button>
+      {#if exportLink}<a data-export-link href={exportLink.href} download={exportLink.name}>{exportLink.name}</a>{/if}
+    </div>
+    <div class="row">
+      <label class="row">Import
+        <select data-import-mode bind:value={importMode}><option value="merge">add to my words</option><option value="replace">replace my words</option></select>
+        <input type="file" accept=".json,application/json" data-import-file onchange={importStatuses} />
+      </label>
+    </div>
+    {#if importResult}<p data-import-result>{importResult}</p>{/if}
+
+    <h2>Import a word list</h2>
+    <p class="muted">One word per line, or a column of a CSV/TSV file (e.g. exported from Anki).</p>
+    <textarea rows="5" data-wordlist bind:value={wordlist} placeholder="学习&#10;中文"></textarea>
+    <div class="row">
+      <input type="file" accept=".txt,.csv,.tsv,text/plain" onchange={loadWordlistFile} />
+      <label class="row small">Column <input type="number" min="1" data-wordlist-column bind:value={wordlistColumn} style="width: 4em" /></label>
+      <select data-wordlist-lang bind:value={wordlistLang}>{#each LANGUAGES as l}<option value={l.id}>{l.name}</option>{/each}</select>
+      <label class="row small">as
+        <select data-wordlist-status bind:value={wordlistStatus}>{#each STATUSES as s}<option value={s}>{STATUS_LABEL[s]}</option>{/each}</select>
+      </label>
+      <button class="primary" data-wordlist-import onclick={importWordlist} disabled={!wordlist.trim()}>Import</button>
+    </div>
+    {#if wordlistResult}<p data-wordlist-result>{wordlistResult}</p>{/if}
+  </section>
+
+  <section>
+    <h2>About</h2>
+    <p class="muted">Chinese dictionary: <a href="https://cc-cedict.org/">CC-CEDICT</a>, CC BY-SA 4.0. Word frequencies: <a href="https://github.com/fxsjy/jieba">jieba</a>, MIT.</p>
+  </section>
+</main>
+{/if}
+
+<script lang="ts" module>
+  import { DEFAULT_SETTINGS } from "../core/settings";
+  const DEFAULT_COLOR: Record<string, string> = Object.fromEntries(
+    (Object.entries(DEFAULT_SETTINGS.statusColors) as [string, string | null][]).map(([k, v]) => [k, v ?? DEFAULT_SETTINGS.theme.colors.green]),
+  );
+</script>
+
+<style>
+  main { max-width: 720px; margin: 0 auto; padding: 24px; }
+  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--glean-surface0); border-radius: 10px; background: var(--glean-mantle); }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .small { gap: 4px; margin: 0; }
+  .grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; align-items: center; }
+  .grid .row { margin: 0; }
+  .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-top: 8px; }
+  textarea { width: 100%; }
+  details summary { cursor: pointer; color: var(--glean-subtext1); }
+</style>

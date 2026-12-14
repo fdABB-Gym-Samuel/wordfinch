@@ -74,6 +74,8 @@ export async function launch(name: BrowserName, server: FixtureServer): Promise<
     pipe: name === "chromium",
     enableExtensions: name === "chromium",
     args: name === "chromium" ? ["--no-sandbox"] : [],
+    // Firefox only lets the driver script extension pages with this set.
+    env: name === "firefox" ? { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" } : process.env,
   });
   await browser.installExtension(OUTPUT[name]);
   let helper: Page | null = null;
@@ -93,8 +95,15 @@ export async function launch(name: BrowserName, server: FixtureServer): Promise<
       const before = new Set(await browser.pages());
       await bg({ type: "__openPage", path });
       for (let i = 0; i < 100; i++) {
-        const page = (await browser.pages()).find((p) => !before.has(p) && /^(moz|chrome)-extension:/.test(p.url()));
-        if (page) { await page.waitForFunction(() => document.readyState === "complete"); return page; }
+        for (const page of await browser.pages()) {
+          if (before.has(page)) continue;
+          // Firefox's driver keeps reporting about:blank for extension tabs, so ask the page itself.
+          const href = await page.evaluate(() => location.href).catch(() => "");
+          if (/^(moz|chrome)-extension:/.test(href)) {
+            await page.waitForFunction(() => document.readyState === "complete");
+            return page;
+          }
+        }
         await new Promise((r) => setTimeout(r, 100));
       }
       throw new Error(`extension page ${path} did not open`);
