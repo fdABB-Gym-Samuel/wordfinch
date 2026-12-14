@@ -1,0 +1,28 @@
+{
+  "name": "glean",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "node scripts/build-zh-data.ts",
+    "build": "wxt build -b firefox --mv3 && wxt build -b chrome",
+    "build:test": "wxt build -b firefox --mv3 --mode test && wxt build -b chrome --mode test",
+    "dev": "wxt",
+    "test": "vitest run --project unit",
+    "e2e": "vitest run --project e2e",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@wxt-dev/module-svelte": "2.0.5",
+    "fake-indexeddb": "^6.2.9",
+    "idb": "^8.0.4",
+    "puppeteer-core": "^26.1.0",
+    "svelte": "^5.61.0",
+    "svelte-check": "^4.8.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "wxt": "0.21.5"
+  }
+}
