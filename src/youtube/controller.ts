@@ -1,7 +1,7 @@
 // glean's subtitles on YouTube: loads the target-language track through the player, draws the
 // line inside the player as ordinary page text (so the word layer underlines it and the popup
 // works on it), and keeps it in step with the video.
-import type { Settings } from "../core/settings";
+import { saveSettings, type Settings } from "../core/settings";
 import { LANGUAGES } from "../packs/detect";
 import { YouTubeBridge, subtitleUrl, type Track } from "./bridge";
 import { lineAt, parseJson3, type Line } from "./json3";
@@ -29,7 +29,20 @@ const STYLE = `
 [data-glean-translation] { display: block; width: fit-content; margin: 6px auto 0; font-size: calc(var(--glean-sub-size, 26px) * .62); color: #e6e6e6; }
 [data-glean-subs][data-mode="blurred"] [data-glean-translation]:not(:hover) { filter: blur(6px); }
 [data-glean-subs][data-mode="hidden"] [data-glean-translation] { display: none; }
+/* "only lines with unknown words": hidden until its words are known to include an unknown one */
+[data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])),
+[data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])) + [data-glean-translation] { visibility: hidden; }
+[data-glean-toast] { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 61; pointer-events: none;
+  background: rgba(8, 8, 8, .8); color: #fff; padding: 4px 12px; border-radius: 6px; font: 14px sans-serif; }
 `;
+
+const MODES = ["shown", "blurred", "hidden"] as const;
+
+/** Whether a key event goes to an editor (also inside shadow DOM). */
+function typingIn(e: Event): boolean {
+  const t = e.composedPath()[0];
+  return t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+}
 
 export interface YouTubeHooks {
   /** Start glean's page reader for this language (subtitles are page text). */
@@ -51,6 +64,11 @@ export class YouTubeController {
   private videoAbort: AbortController | null = null;
   private frame = 0;
   private pausedByPopup = false;
+  /** The line auto-pause last stopped at (play continues past it). */
+  private autoPaused = -1;
+  /** Playback time at the previous render (-1 after a seek). */
+  private lastT = -1;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private abort = new AbortController();
   lang: string | null = null;
   videoId: string | null = null;
@@ -59,6 +77,7 @@ export class YouTubeController {
   constructor(private settings: Settings, private hooks: YouTubeHooks) {}
 
   start(): void {
+    addEventListener("keydown", (e) => this.onKey(e), { capture: true, signal: this.abort.signal });
     const reload = () => { void this.load(); };
     document.addEventListener("yt-navigate-finish", reload, { signal: this.abort.signal });
     addEventListener("popstate", reload, { signal: this.abort.signal });
@@ -74,7 +93,74 @@ export class YouTubeController {
 
   updateSettings(settings: Settings): void {
     this.settings = settings;
-    if (this.box) this.box.dataset.mode = settings.youtube.translationMode;
+    if (this.box) {
+      this.box.dataset.mode = settings.youtube.translationMode;
+      this.box.dataset.show = settings.youtube.showSubs;
+    }
+  }
+
+  /** Study keys: a previous line, d next line, r replay, q auto-pause, e translation mode. */
+  private onKey(e: KeyboardEvent) {
+    if (!e.isTrusted || !this.video || !this.lines.length || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
+    const v = this.video;
+    const t = v.currentTime;
+    // the line we're in, or the last one before now
+    let i = this.lines.findIndex((l) => l.start > t) - 1;
+    if (i < -1) i = this.lines.length - 1;
+    switch (e.key.toLowerCase()) {
+      case "a": {
+        const inLine = i >= 0 && t < this.lines[i].end;
+        const target = inLine ? i - 1 : i;
+        this.seekTo(this.lines[Math.max(0, target)].start);
+        break;
+      }
+      case "d": this.seekTo(this.lines[Math.min(this.lines.length - 1, i + 1)].start); break;
+      case "r":
+        this.seekTo(this.lines[Math.max(0, i)].start);
+        void v.play().catch(() => {});
+        break;
+      case "q": {
+        const on = !this.settings.youtube.autoPause;
+        this.settings = { ...this.settings, youtube: { ...this.settings.youtube, autoPause: on } };   // now, not after the reload
+        void saveSettings({ youtube: { autoPause: on } });
+        this.toast(on ? "Pause after each line: on" : "Pause after each line: off");
+        break;
+      }
+      case "e": {
+        const next = MODES[(MODES.indexOf(this.settings.youtube.translationMode) + 1) % MODES.length];
+        this.settings = { ...this.settings, youtube: { ...this.settings.youtube, translationMode: next } };
+        void saveSettings({ youtube: { translationMode: next } });
+        if (this.box) this.box.dataset.mode = next;
+        this.toast(`Translation: ${next}`);
+        break;
+      }
+      default: return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  private seekTo(t: number) {
+    if (!this.video) return;
+    this.autoPaused = -1;
+    this.lastT = -1;
+    this.video.currentTime = Math.max(0, t + 0.01);
+    this.render();
+  }
+
+  private toast(text: string) {
+    const player = this.box?.parentElement;
+    if (!player) return;
+    let el = player.querySelector<HTMLElement>("[data-glean-toast]");
+    if (!el) {
+      el = document.createElement("div");
+      el.dataset.gleanToast = "";
+      el.dataset.gleanUi = "";
+      player.append(el);
+    }
+    el.textContent = text;
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => el!.remove(), 1500);
   }
 
   /** Whether an element is part of glean's subtitles. */
@@ -161,6 +247,7 @@ export class YouTubeController {
     this.box = document.createElement("div");
     this.box.dataset.gleanSubs = "";
     this.box.dataset.mode = this.settings.youtube.translationMode;
+    this.box.dataset.show = this.settings.youtube.showSubs;
     this.lineEl = document.createElement("div");
     this.lineEl.dataset.gleanLine = "";
     this.lineEl.lang = this.lang ?? "";
@@ -181,7 +268,8 @@ export class YouTubeController {
     this.video = video;
     this.videoAbort = new AbortController();
     const opts = { signal: this.videoAbort.signal };
-    for (const type of ["timeupdate", "seeked", "seeking", "loadedmetadata"]) video.addEventListener(type, () => this.render(), opts);
+    video.addEventListener("timeupdate", () => this.render(), opts);
+    for (const type of ["seeked", "seeking", "loadedmetadata"]) video.addEventListener(type, () => { this.lastT = -1; this.render(); }, opts);
     video.addEventListener("play", () => this.loop(), opts);
     this.render();
     if (!video.paused) this.loop();
@@ -198,8 +286,26 @@ export class YouTubeController {
 
   private render() {
     if (!this.video || !this.lineEl || !this.trEl) return;
-    const i = lineAt(this.lines, this.video.currentTime);
+    const t = this.video.currentTime;
+    const prev = this.lastT;
+    this.lastT = t;
+    // auto-pause: playing (not seeking) across a line's end stops there, once; playing on continues
+    if (this.settings.youtube.autoPause && !this.video.paused && prev >= 0 && t > prev && t - prev < 1) {
+      const k = this.lines.findIndex((l) => prev < l.end - 0.08 && l.end - 0.08 <= t);
+      if (k >= 0 && k !== this.autoPaused) {
+        this.autoPaused = k;
+        this.video.pause();
+        this.show(k);   // keep showing the line it paused on
+        return;
+      }
+    }
+    const i = lineAt(this.lines, t);
     if (i === this.current) return;
+    this.show(i);
+  }
+
+  private show(i: number) {
+    if (!this.lineEl || !this.trEl || i === this.current) return;
     this.current = i;
     const line = i >= 0 ? this.lines[i] : null;
     this.lineEl.textContent = line ? line.text : "";

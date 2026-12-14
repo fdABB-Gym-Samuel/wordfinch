@@ -101,6 +101,8 @@ function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number
       return browser.tabs.create({ url: browser.runtime.getURL(req.path as "/") }).then(() => null);
     case "__saveSettings":
       return saveSettings(req.patch).then(() => null);
+    case "__getSettings":
+      return loadSettings();
     case "__managedStub":
       return (req.value === null
         ? browser.storage.local.remove("__managedStub")
