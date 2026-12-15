@@ -66,6 +66,10 @@ class Server:
             _log(f"{cmd} failed: {e!r}")
             return {"id": rid, "ok": False, "error": _friendly(e)}
 
+    def cmd_version(self):
+        from . import PROTOCOL, __version__
+        return {"version": __version__, "protocol": PROTOCOL}
+
     def cmd_status(self):
         a = auth.load()
         return {"loggedIn": a is not None, "endpoint": a.endpoint if a else None, "dataDir": str(paths.data_dir())}

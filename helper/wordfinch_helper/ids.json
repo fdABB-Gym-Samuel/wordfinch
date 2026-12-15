@@ -1,0 +1,5 @@
+{
+  "_comment": "Extensions allowed to start wordfinch-helper. Read by the helper, the flake and the e2e tests. Add the Chrome Web Store / Edge Add-ons ids here once they are known (docs/RELEASING.md).",
+  "firefox": ["wordfinch@fdabb-gym-samuel"],
+  "chromium": ["aajfjahoceomhabkoicfdbecgfeclnmo"]
+}

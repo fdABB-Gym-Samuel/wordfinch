@@ -85,3 +85,11 @@ def test_data_from_before_the_rename_is_moved(tmp_path, monkeypatch):
     assert d == tmp_path / "wordfinch"
     assert (d / "collection.anki2").read_text() == "x"
     assert not old.exists()
+
+
+def test_version_reports_the_helper_and_protocol_versions(data_dir):
+    from wordfinch_helper import PROTOCOL, __version__
+    from wordfinch_helper.server import Server
+    r = Server().handle({"id": 1, "cmd": "version"})
+    assert r == {"id": 1, "ok": True, "result": {"version": __version__, "protocol": PROTOCOL}}
+    assert PROTOCOL >= 1

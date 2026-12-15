@@ -65,6 +65,7 @@
         #   lib/mozilla/native-messaging-hosts/wordfinch.json  (Firefox; programs.firefox.nativeMessagingHosts)
         #   etc/chromium/native-messaging-hosts/wordfinch.json (Chromium)
         native-host = let
+          ids = builtins.fromJSON (builtins.readFile ./helper/wordfinch_helper/ids.json);
           manifest = allowed: builtins.toJSON ({
             name = "wordfinch";
             description = "wordfinch: Anki for the wordfinch browser extension";
@@ -74,10 +75,10 @@
         in pkgs.runCommand "wordfinch-native-host" { } ''
           mkdir -p $out/lib/mozilla/native-messaging-hosts $out/etc/chromium/native-messaging-hosts
           cat > $out/lib/mozilla/native-messaging-hosts/wordfinch.json <<'EOF'
-          ${manifest { allowed_extensions = [ "wordfinch@fdabb-gym-samuel" ]; }}
+          ${manifest { allowed_extensions = ids.firefox; }}
           EOF
           cat > $out/etc/chromium/native-messaging-hosts/wordfinch.json <<'EOF'
-          ${manifest { allowed_origins = [ "chrome-extension://aajfjahoceomhabkoicfdbecgfeclnmo/" ]; }}
+          ${manifest { allowed_origins = map (i: "chrome-extension://${i}/") ids.chromium; }}
           EOF
         '';
       });
