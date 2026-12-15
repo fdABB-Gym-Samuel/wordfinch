@@ -131,7 +131,7 @@ test("manual statuses go to Anki, and newer ones come back", async () => {
   expect((await store.get("zh", ["狗"])).get("狗")).toBe("ignored");
 });
 
-test("offline still applies what glean's copy knows", async () => {
+test("offline still applies what wordfinch's copy knows", async () => {
   const h = fakeHelper({ sync: { status: "offline", message: "AnkiWeb is unreachable", fullSync: null, lastSync: null }, wordStatuses: { zh: { 中文: "known" } } });
   expect(await make(h).sync()).toMatchObject({ state: "offline", message: "AnkiWeb is unreachable" });
   expect((await store.get("zh", ["中文"])).get("中文")).toBe("known");
@@ -160,7 +160,7 @@ test("saving a card: learning now, queued, and not added before a sync has match
   expect(await a.saveCard(card)).toEqual({ queued: true });
   expect((await store.get("zh", ["学习"])).get("学习")).toBe("learning");
   await a.sync();
-  expect(h.calls.some((c) => c.cmd === "addNote")).toBe(false);   // logged out: glean's copy may be empty
+  expect(h.calls.some((c) => c.cmd === "addNote")).toBe(false);   // logged out: wordfinch's copy may be empty
   expect((await a.status()).queued).toBe(1);
 });
 
@@ -174,7 +174,7 @@ test("queued cards are added after a good sync and dropped only once a later syn
   expect(cmds.indexOf("addNote")).toBeGreaterThan(cmds.indexOf("sync"));
   expect(cmds.lastIndexOf("sync")).toBeGreaterThan(cmds.indexOf("addNote"));
   const add = h.calls.find((c) => c.cmd === "addNote")!;
-  expect(add.args).toMatchObject({ deck: "glean", fields: { Word: "学习", Reading: "xuéxí", Meaning: "to learn; to study", Sentence: "我学习中文。" } });
+  expect(add.args).toMatchObject({ deck: "wordfinch", fields: { Word: "学习", Reading: "xuéxí", Meaning: "to learn; to study", Sentence: "我学习中文。" } });
   expect(typeof add.args.cardId).toBe("string");
   expect((await a.status()).queued).toBe(0);
 });
@@ -187,7 +187,7 @@ test("a card added but not yet sent stays, and goes again after choosing AnkiWeb
   await a.sync();                       // added, then the upload sync hit a conflict
   expect((await a.status()).queued).toBe(1);
   const first = h.calls.filter((c) => c.cmd === "addNote").length;
-  await a.resolve("download");          // glean's copy replaced: the card is gone from it
+  await a.resolve("download");          // wordfinch's copy replaced: the card is gone from it
   h.calls.length = 0;
   await a.sync();
   expect(h.calls.filter((c) => c.cmd === "addNote").length).toBe(1);

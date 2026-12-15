@@ -3,9 +3,9 @@ import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, relay, startFixtureServer, type FixtureServer, type Launched } from "./harness";
 import { eventually, popupText, rangesIn, sleep, wordCenter } from "./page-helpers";
 
-const EMPTY = { format: "glean-statuses", version: 1, statuses: [] };
+const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 
-/** Text of glean's subtitle line / translation line (pinyin left out). */
+/** Text of wordfinch's subtitle line / translation line (pinyin left out). */
 export const subs = (p: Page) => p.evaluate(() => {
   const text = (el: Element | null) => {
     if (!el) return null;
@@ -14,8 +14,8 @@ export const subs = (p: Page) => p.evaluate(() => {
     for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement?.closest("rt")) out += (n as Text).data;
     return out;
   };
-  const box = document.querySelector("[data-glean-subs]");
-  return box ? { line: text(box.querySelector("[data-glean-line]")), translation: text(box.querySelector("[data-glean-translation]")),
+  const box = document.querySelector("[data-wordfinch-subs]");
+  return box ? { line: text(box.querySelector("[data-wordfinch-line]")), translation: text(box.querySelector("[data-wordfinch-translation]")),
     visible: (box as HTMLElement).checkVisibility() } : null;
 });
 
@@ -53,7 +53,7 @@ forEachBrowser((name) => {
     await seek(page, 1);
     await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 8000, "line shown");
     expect((await subs(page))!.translation).toBe("I think you study Chinese at home.");
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 5000, "words underlined");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 5000, "words underlined");
     expect(await page.evaluate(() => getComputedStyle(document.querySelector(".ytp-caption-window-container")!).display)).toBe("none");
     expect(await page.evaluate(() => (window as unknown as { __requests: string[] }).__requests[0])).toMatch(/lang=zh-Hans/);
   });
@@ -98,8 +98,8 @@ forEachBrowser((name) => {
   test("the popup works on subtitle words and pauses the video", async () => {
     const page = await watch("vid1");
     await seek(page, 1, true);
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 8000, "words underlined");
-    const c = await wordCenter(page, "[data-glean-line]", "学习");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 8000, "words underlined");
+    const c = await wordCenter(page, "[data-wordfinch-line]", "学习");
     await page.mouse.click(c.x, c.y);
     await eventually(async () => (await popupText(page))?.includes("xuéxí") ?? false, 3000, "popup");
     expect(await page.evaluate(() => document.querySelector("video")!.paused)).toBe(true);
@@ -142,13 +142,13 @@ forEachBrowser((name) => {
 
   test("e cycles the translation: shown, blurred, hidden", async () => {
     const page = await ready("vid1", 1);
-    const mode = () => page.evaluate(() => (document.querySelector("[data-glean-subs]") as HTMLElement).dataset.mode);
+    const mode = () => page.evaluate(() => (document.querySelector("[data-wordfinch-subs]") as HTMLElement).dataset.mode);
     await eventually(async () => (await mode()) === "shown", 3000, "starts shown");   // settings may still be applying
     await page.keyboard.press("e");
     await eventually(async () => (await mode()) === "blurred", 3000, "blurred");
     await page.keyboard.press("e");
     await eventually(async () => (await mode()) === "hidden", 3000, "hidden");
-    expect(await page.evaluate(() => (document.querySelector("[data-glean-translation]") as HTMLElement).checkVisibility())).toBe(false);
+    expect(await page.evaluate(() => (document.querySelector("[data-wordfinch-translation]") as HTMLElement).checkVisibility())).toBe(false);
     // let the saves land before the next test resets the settings
     await eventually(async () => (await ctx.bg<{ youtube: { translationMode: string } }>({ type: "__getSettings" })).youtube.translationMode === "hidden", 3000, "saved");
   });
@@ -167,10 +167,10 @@ forEachBrowser((name) => {
     await ctx.bg({ type: "__saveSettings", patch: { youtube: { showSubs: "unknown" } } });
     const page = await watch("vid1");
     await seek(page, 1);
-    const lineVisible = () => page.evaluate(() => (document.querySelector("[data-glean-line]") as HTMLElement | null)?.checkVisibility({ visibilityProperty: true }) ?? null);
+    const lineVisible = () => page.evaluate(() => (document.querySelector("[data-wordfinch-line]") as HTMLElement | null)?.checkVisibility({ visibilityProperty: true }) ?? null);
     // the subtitle line's own words (the transcript has the same words)
-    const inLine = (word: string, status: string) => page.evaluate((w, st) => Array.from(document.querySelectorAll("[data-glean-line] glean-word"))
-      .some((e) => e.textContent === w && (e as HTMLElement).dataset.gleanStatus === st), word, status);
+    const inLine = (word: string, status: string) => page.evaluate((w, st) => Array.from(document.querySelectorAll("[data-wordfinch-line] wordfinch-word"))
+      .some((e) => e.textContent === w && (e as HTMLElement).dataset.wordfinchStatus === st), word, status);
     await eventually(() => inLine("学习", "known"), 8000, "line analysed");
     expect(await lineVisible()).toBe(false);
     await seek(page, 4);
@@ -179,17 +179,17 @@ forEachBrowser((name) => {
   });
 
   const transcript = (p: Page) => p.evaluate(() => {
-    const panel = document.querySelector("#secondary [data-glean-transcript]");
+    const panel = document.querySelector("#secondary [data-wordfinch-transcript]");
     if (!panel) return null;
     const lineText = (li: Element) => {
       let out = "";
-      const el = li.querySelector("[data-glean-text]")!;
+      const el = li.querySelector("[data-wordfinch-text]")!;
       const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement?.closest("rt")) out += (n as Text).data;
       return out;
     };
     return {
-      score: (panel.querySelector("[data-glean-score]") as HTMLElement).innerText,
+      score: (panel.querySelector("[data-wordfinch-score]") as HTMLElement).innerText,
       lines: Array.from(panel.querySelectorAll("li"), lineText),
       current: Array.from(panel.querySelectorAll("li")).findIndex((li) => li.hasAttribute("data-current")),
     };
@@ -210,7 +210,7 @@ forEachBrowser((name) => {
   test("clicking a line's time seeks there; the current line is marked", async () => {
     const page = await watch("vid1");
     await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
-    await page.evaluate(() => (document.querySelectorAll("#secondary [data-glean-transcript] li [data-glean-time]")[2] as HTMLElement).click());
+    await page.evaluate(() => (document.querySelectorAll("#secondary [data-wordfinch-transcript] li [data-wordfinch-time]")[2] as HTMLElement).click());
     await eventually(async () => Math.abs((await time(page)) - 6.5) < 0.3, 3000, "seeked");
     await eventually(async () => (await transcript(page))!.current === 2, 3000, "current line");
   });
@@ -226,8 +226,8 @@ forEachBrowser((name) => {
   test("saving from a playing video: after the popup closes it plays on", async () => {
     const page = await watch("vid1");
     await seek(page, 3.6, true);
-    await eventually(async () => page.evaluate(() => Array.from(document.querySelectorAll("[data-glean-line] glean-word")).some((w) => w.textContent === "天气")), 8000, "words");
-    const c = await wordCenter(page, "[data-glean-line]", "天气");
+    await eventually(async () => page.evaluate(() => Array.from(document.querySelectorAll("[data-wordfinch-line] wordfinch-word")).some((w) => w.textContent === "天气")), 8000, "words");
+    const c = await wordCenter(page, "[data-wordfinch-line]", "天气");
     await page.mouse.click(c.x, c.y);
     await eventually(async () => (await popupText(page))?.includes("tiānqì") ?? false, 3000, "popup");
     await page.keyboard.press("s");
@@ -280,15 +280,15 @@ forEachBrowser((name) => {
   test("the popup shows in fullscreen", async () => {
     const page = await watch("vid1");
     await seek(page, 1);
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 8000, "words");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 8000, "words");
     await page.click("#secondary");
     await page.evaluate(() => document.querySelector("#movie_player")!.requestFullscreen());
     await eventually(async () => page.evaluate(() => !!document.fullscreenElement), 3000, "fullscreen");
     await sleep(500);
-    const c = await wordCenter(page, "[data-glean-line]", "学习");
+    const c = await wordCenter(page, "[data-wordfinch-line]", "学习");
     await page.mouse.click(c.x, c.y);
     await eventually(async () => (await popupText(page))?.includes("xuéxí") ?? false, 3000, "popup");
-    expect(await page.evaluate(() => document.fullscreenElement!.contains(document.querySelector("glean-ui")))).toBe(true);
+    expect(await page.evaluate(() => document.fullscreenElement!.contains(document.querySelector("wordfinch-ui")))).toBe(true);
     await page.evaluate(() => document.exitFullscreen());
   });
 
@@ -326,11 +326,11 @@ forEachBrowser((name) => {
   test("the popup has a close button, and a click outside it only closes it", async () => {
     const page = await watch("vid1");
     await seek(page, 1, true);
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 8000, "words");
-    const c = await wordCenter(page, "[data-glean-line]", "学习");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 8000, "words");
+    const c = await wordCenter(page, "[data-wordfinch-line]", "学习");
     await page.mouse.click(c.x, c.y);
     await eventually(async () => (await popupText(page))?.includes("xuéxí") ?? false, 3000, "popup");
-    await page.evaluate(() => document.querySelector("glean-ui")!.shadowRoot!.querySelector<HTMLElement>("[data-close]")!.click());
+    await page.evaluate(() => document.querySelector("wordfinch-ui")!.shadowRoot!.querySelector<HTMLElement>("[data-close]")!.click());
     await eventually(async () => (await popupText(page)) === null, 2000, "closed by the button");
     await eventually(async () => page.evaluate(() => !document.querySelector("video")!.paused), 2000, "playing again");
     // open it again, then click the video beside it: the popup closes and the video plays on (the player doesn't toggle)
@@ -346,7 +346,7 @@ forEachBrowser((name) => {
     const page = await ctx.open(server.url("youtube.html?v=vid1&dark=1"));
     opened.push(page);
     await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
-    const color = await page.evaluate(() => getComputedStyle(document.querySelector("[data-glean-transcript] li [data-glean-text]")!).color);
+    const color = await page.evaluate(() => getComputedStyle(document.querySelector("[data-wordfinch-transcript] li [data-wordfinch-text]")!).color);
     const [r, g, b] = color.match(/\d+/g)!.map(Number);
     expect(r + g + b, color).toBeGreaterThan(600);   // light text on the dark page
   });
@@ -357,14 +357,14 @@ forEachBrowser((name) => {
     await seek(page, 1);
     await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 8000, "line");
     const box = () => page.evaluate(() => {
-      const b = document.querySelector("[data-glean-subs]")!.getBoundingClientRect();
+      const b = document.querySelector("[data-wordfinch-subs]")!.getBoundingClientRect();
       const p = document.querySelector("#movie_player")!.getBoundingClientRect();
       return { top: b.top - p.top, left: b.left - p.left, bottom: p.bottom - b.bottom };
     });
     const before = await box();
-    await page.hover("[data-glean-line]");
+    await page.hover("[data-wordfinch-line]");
     const grip = await page.evaluate(() => {
-      const g = document.querySelector("[data-glean-grip]")!.getBoundingClientRect();
+      const g = document.querySelector("[data-wordfinch-grip]")!.getBoundingClientRect();
       return { x: g.x + g.width / 2, y: g.y + g.height / 2 };
     });
     await page.mouse.move(grip.x, grip.y);
@@ -378,12 +378,12 @@ forEachBrowser((name) => {
     const again = await watch("vid1");
     await seek(again, 1);
     await eventually(async () => (await subs(again))?.line === "我想你们在家里学习中文。", 8000, "line");
-    const there = await again.evaluate(() => document.querySelector("[data-glean-subs]")!.getBoundingClientRect().top - document.querySelector("#movie_player")!.getBoundingClientRect().top);
+    const there = await again.evaluate(() => document.querySelector("[data-wordfinch-subs]")!.getBoundingClientRect().top - document.querySelector("#movie_player")!.getBoundingClientRect().top);
     expect(Math.abs(there - after.top)).toBeLessThan(20);
     await ctx.bg({ type: "__saveSettings", patch: { youtube: { position: null } } });
   });
 
-  test("h hides glean's subtitles for this video only", async () => {
+  test("h hides wordfinch's subtitles for this video only", async () => {
     const page = await ready("vid1", 1);
     await page.keyboard.press("h");
     await eventually(async () => (await subs(page))?.visible === false, 2000, "hidden");
@@ -396,11 +396,11 @@ forEachBrowser((name) => {
     const page = await watch("vid1");
     await seek(page, 1);
     await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
-    await page.evaluate(() => document.querySelector<HTMLButtonElement>("[data-glean-transcript] [data-glean-hide-subs]")!.click());
+    await page.evaluate(() => document.querySelector<HTMLButtonElement>("[data-wordfinch-transcript] [data-wordfinch-hide-subs]")!.click());
     await eventually(async () => (await subs(page))?.visible === false, 2000, "hidden");
   });
 
-  test.runIf(!!process.env.GLEAN_MT_DIR)("when YouTube won't translate, the lines are translated in the browser", async () => {
+  test.runIf(!!process.env.WORDFINCH_MT_DIR)("when YouTube won't translate, the lines are translated in the browser", async () => {
     await ctx.bg({ type: "__mtBase", value: { records: server.url("mt/records"), attachments: server.url("mt/att/") } });
     const page = await ctx.open(server.url("youtube.html?v=vid2&notl=1"));
     opened.push(page);
@@ -408,7 +408,7 @@ forEachBrowser((name) => {
     await eventually(async () => (await subs(page))?.line === "发展中国家的经济正在快速增长。", 8000, "line");
     await eventually(async () => /develop/i.test((await subs(page))?.translation ?? ""), 90_000, "translated in the browser");
     await eventually(async () => (await transcript(page))?.lines.length === 2, 3000, "transcript");
-    expect(await page.evaluate(() => Array.from(document.querySelectorAll("[data-glean-transcript] .glean-tr"), (e) => e.textContent ?? "")
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll("[data-wordfinch-transcript] .wordfinch-tr"), (e) => e.textContent ?? "")
       .every((t) => t.length > 3))).toBe(true);
     await ctx.bg({ type: "__mtBase", value: null });
   }, 120_000);
@@ -422,13 +422,13 @@ forEachBrowser((name) => {
     await page.evaluate(() => {
       const w = window as unknown as { __firstLook: { words: boolean; rt: boolean } | null };
       w.__firstLook = null;
-      const line = document.querySelector("[data-glean-line]")!;
+      const line = document.querySelector("[data-wordfinch-line]")!;
       const mo = new MutationObserver(() => {
         let text = "";   // the line's own text, without pinyin
         const tw = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
         for (let n = tw.nextNode(); n; n = tw.nextNode()) if (!n.parentElement?.closest("rt")) text += (n as Text).data;
         if (w.__firstLook || !text.includes("天气")) return;
-        w.__firstLook = { words: !!line.querySelector("glean-word"), rt: !!line.querySelector("rt") };
+        w.__firstLook = { words: !!line.querySelector("wordfinch-word"), rt: !!line.querySelector("rt") };
         mo.disconnect();
       });
       mo.observe(line, { childList: true, subtree: true, characterData: true });

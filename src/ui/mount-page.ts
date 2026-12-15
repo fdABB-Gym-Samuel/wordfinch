@@ -3,7 +3,7 @@ import { loadSettings } from "../core/settings";
 import { themeCss } from "./theme";
 import "./page.css";
 
-/** Mount one of glean's own pages with the theme applied (and kept up to date). */
+/** Mount one of wordfinch's own pages with the theme applied (and kept up to date). */
 export async function mountPage(component: Component): Promise<void> {
   const style = document.createElement("style");
   document.head.append(style);

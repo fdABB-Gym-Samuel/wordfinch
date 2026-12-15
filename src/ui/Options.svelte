@@ -59,7 +59,7 @@
     const data = await send({ type: "exportStatuses" });
     if (exportLink) URL.revokeObjectURL(exportLink.href);
     const href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
-    exportLink = { href, name: `glean-statuses-${new Date().toISOString().slice(0, 10)}.json` };
+    exportLink = { href, name: `wordfinch-statuses-${new Date().toISOString().slice(0, 10)}.json` };
     queueMicrotask(() => document.querySelector<HTMLAnchorElement>("[data-export-link]")?.click());
   }
 
@@ -95,7 +95,7 @@
 
 {#if settings}
 <main data-loaded>
-  <h1>glean settings</h1>
+  <h1>Wordfinch settings</h1>
 
   <section>
     <h2>Underlines</h2>
@@ -225,12 +225,12 @@
 
 <style>
   main { max-width: 720px; margin: 0 auto; padding: 24px; }
-  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--glean-surface0); border-radius: 10px; background: var(--glean-mantle); }
+  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--wordfinch-surface0); border-radius: 10px; background: var(--wordfinch-mantle); }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   .small { gap: 4px; margin: 0; }
   .grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; align-items: center; }
   .grid .row { margin: 0; }
   .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-top: 8px; }
   textarea { width: 100%; }
-  details summary { cursor: pointer; color: var(--glean-subtext1); }
+  details summary { cursor: pointer; color: var(--wordfinch-subtext1); }
 </style>

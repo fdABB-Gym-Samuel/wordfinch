@@ -1,7 +1,7 @@
 import { PNG } from "pngjs";
 import type { Page } from "puppeteer-core";
 
-/** Words shown with a status ("glean-unknown" → unknown), as their text (pinyin left out). */
+/** Words shown with a status ("wordfinch-unknown" → unknown), as their text (pinyin left out). */
 export function rangesIn(page: Page, name: string): Promise<string[]> {
   return page.evaluate((status) => {
     const text = (el: Element) => {
@@ -10,13 +10,13 @@ export function rangesIn(page: Page, name: string): Promise<string[]> {
       for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement?.closest("rt")) out += (n as Text).data;
       return out;
     };
-    return Array.from(document.querySelectorAll(`glean-word[data-glean-status="${status}"]`), text);
-  }, name.replace(/^glean-/, ""));
+    return Array.from(document.querySelectorAll(`wordfinch-word[data-wordfinch-status="${status}"]`), text);
+  }, name.replace(/^wordfinch-/, ""));
 }
 
-/** Whether any glean word element is inside the element matching selector. */
+/** Whether any wordfinch word element is inside the element matching selector. */
 export function highlightInside(page: Page, _name: string, selector: string): Promise<boolean> {
-  return page.evaluate((sel) => !!document.querySelector(sel)?.querySelector("glean-word"), selector);
+  return page.evaluate((sel) => !!document.querySelector(sel)?.querySelector("wordfinch-word"), selector);
 }
 
 /** Client rect of the first occurrence of `text` in the element matching selector (may span word elements; pinyin ignored). */
@@ -91,7 +91,7 @@ export async function eventually(fn: () => Promise<boolean>, timeout = 5000, wha
 /** The word popup's text, or null when it isn't shown. */
 export function popupText(page: Page): Promise<string | null> {
   return page.evaluate(() => {
-    const el = document.querySelector("glean-ui")?.shadowRoot?.querySelector<HTMLElement>("[data-popup]");
+    const el = document.querySelector("wordfinch-ui")?.shadowRoot?.querySelector<HTMLElement>("[data-popup]");
     return el && el.getClientRects().length > 0 ? el.innerText : null;
   });
 }
@@ -99,7 +99,7 @@ export function popupText(page: Page): Promise<string | null> {
 /** Computed style property of an element inside the popup. */
 export function popupStyle(page: Page, selector: string, prop: string): Promise<string | null> {
   return page.evaluate((sel, p) => {
-    const el = document.querySelector("glean-ui")?.shadowRoot?.querySelector(sel);
+    const el = document.querySelector("wordfinch-ui")?.shadowRoot?.querySelector(sel);
     return el ? getComputedStyle(el).getPropertyValue(p) : null;
   }, selector, prop);
 }

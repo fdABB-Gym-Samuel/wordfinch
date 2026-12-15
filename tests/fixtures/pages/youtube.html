@@ -8,8 +8,8 @@
 </style></head>
 <body>
 <div id="primary">
-  <!-- Stands in for YouTube's player: the parts glean uses. -->
-  <div id="movie_player" class="html5-video-player" data-glean-fake>
+  <!-- Stands in for YouTube's player: the parts wordfinch uses. -->
+  <div id="movie_player" class="html5-video-player" data-wordfinch-fake>
     <video class="html5-main-video" src="media/test.webm" playsinline></video>
     <div class="ytp-caption-window-container"><span class="ytp-caption-segment">YOUTUBE OWN CAPTION</span></div>
   </div>
@@ -37,7 +37,7 @@
     videoDetails: { videoId: vid, title: VIDEOS[vid].title },
     captions: { playerCaptionsTracklistRenderer: { captionTracks: VIDEOS[vid].tracks } },
   });
-  // The player's caption state, like YouTube's (glean must put it back as it found it).
+  // The player's caption state, like YouTube's (wordfinch must put it back as it found it).
   window.__captions = null;
   player.loadModule = (m) => { if (m === "captions" && !window.__captions) window.__captions = {}; };
   // Like the real player: switching captions off cancels caption downloads still running.
@@ -85,7 +85,7 @@
   if (q.get("late")) setTimeout(addColumn, 3000); else addColumn();
   // YouTube's dark theme: its colours come from CSS variables, the page text stays black underneath.
   if (q.get("dark")) {
-    // like the real site: the attribute and a dark background, no colour variables glean could use
+    // like the real site: the attribute and a dark background, no colour variables wordfinch could use
     document.documentElement.setAttribute("dark", "");
     document.documentElement.style.background = "#0f0f0f";
     document.body.style.background = "#0f0f0f";

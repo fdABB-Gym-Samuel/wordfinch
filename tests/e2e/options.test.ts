@@ -3,7 +3,7 @@ import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
 import { colorBelow, eventually, rangesIn } from "./page-helpers";
 
-const EMPTY = { format: "glean-statuses", version: 1, statuses: [] };
+const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 const BLUE = "#89b4fa";
 
 forEachBrowser((name) => {
@@ -19,7 +19,7 @@ forEachBrowser((name) => {
 
   const ready = async () => {
     const page = await ctx.open(server.url("zh-simple.html"));
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 5000, "page painted");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 5000, "page painted");
     return page;
   };
   const options = async () => {
@@ -49,7 +49,7 @@ forEachBrowser((name) => {
     const json = await opts.waitForSelector("[data-export-link]").then(() =>
       opts.$eval("[data-export-link]", async (a) => (await fetch((a as HTMLAnchorElement).href)).text()));
     expect(JSON.parse(json).statuses).toHaveLength(2);
-    expect(await opts.$eval("[data-export-link]", (a) => (a as HTMLAnchorElement).download)).toMatch(/^glean-statuses-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(await opts.$eval("[data-export-link]", (a) => (a as HTMLAnchorElement).download)).toMatch(/^wordfinch-statuses-\d{4}-\d{2}-\d{2}\.json$/);
     await ctx.bg({ type: "importStatuses", data: EMPTY, mode: "replace" });
     await opts.evaluate((text) => {   // the import reads this file input
       const input = document.querySelector<HTMLInputElement>("[data-import-file]")!;
@@ -72,7 +72,7 @@ forEachBrowser((name) => {
     await eventually(async () => (await opts.evaluate(() => document.querySelector("[data-wordlist-result]")?.textContent ?? "")).includes("2"), 3000, "imported");
     await page.bringToFront();
     await eventually(async () => {
-      const r = await rangesIn(page, "glean-unknown");
+      const r = await rangesIn(page, "wordfinch-unknown");
       return !r.includes("学习") && !r.includes("中文");
     }, 3000, "words known on the page");
   });

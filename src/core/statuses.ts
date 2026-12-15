@@ -3,7 +3,7 @@ import { STATUSES, type Status } from "./types";
 
 /** A manual status. "unknown" records are kept as markers of a removal (so syncing knows it's newer). */
 export interface StatusRecord { lang: string; key: string; status: Status; updated: number }
-export interface StatusExport { format: "glean-statuses"; version: 1; statuses: StatusRecord[] }
+export interface StatusExport { format: "wordfinch-statuses"; version: 1; statuses: StatusRecord[] }
 /** Manual statuses as mirrored in Anki: "lang\u0001key" → [status, updatedMs]. */
 export type ManualRecords = Record<string, [Status, number]>;
 /** A card waiting to reach AnkiWeb. uid makes adding it to the collection idempotent. */
@@ -24,7 +24,7 @@ function effective(manual: Status | undefined, anki: Status | undefined): Status
 export class StatusStore {
   private constructor(private db: IDBPDatabase) {}
 
-  static async open(dbName = "glean"): Promise<StatusStore> {
+  static async open(dbName = "wordfinch"): Promise<StatusStore> {
     const db = await openDB(dbName, 2, {
       upgrade(db, oldVersion) {
         if (oldVersion < 1) db.createObjectStore("statuses", { keyPath: ["lang", "key"] });
@@ -111,14 +111,14 @@ export class StatusStore {
 
   async exportAll(): Promise<StatusExport> {
     const all = (await this.db.getAll("statuses")) as StatusRecord[];
-    return { format: "glean-statuses", version: 1, statuses: all.filter((r) => r.status !== "unknown") };
+    return { format: "wordfinch-statuses", version: 1, statuses: all.filter((r) => r.status !== "unknown") };
   }
 
   /** Import an export file's contents (manual statuses). Validates everything first; on error nothing changes. */
   async importAll(data: unknown, mode: "merge" | "replace"): Promise<number> {
     const d = data as Partial<StatusExport> | null;
-    if (!d || d.format !== "glean-statuses" || d.version !== 1 || !Array.isArray(d.statuses)) {
-      throw new Error("this file is not a glean status export");
+    if (!d || d.format !== "wordfinch-statuses" || d.version !== 1 || !Array.isArray(d.statuses)) {
+      throw new Error("this file is not a wordfinch status export");
     }
     const now = Date.now();
     const records = d.statuses.map((r, i) => {

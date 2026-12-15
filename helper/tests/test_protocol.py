@@ -1,6 +1,6 @@
 import io
 
-from glean_helper.protocol import read_message, write_message
+from wordfinch_helper.protocol import read_message, write_message
 
 
 def test_round_trip_with_non_ascii_and_two_messages():

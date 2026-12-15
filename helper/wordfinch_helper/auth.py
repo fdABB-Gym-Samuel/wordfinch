@@ -10,7 +10,7 @@ from . import paths
 
 
 def _log(msg: str) -> None:
-    print(f"glean-helper: {msg}", file=sys.stderr)
+    print(f"wordfinch-helper: {msg}", file=sys.stderr)
 
 
 def load() -> SyncAuth | None:

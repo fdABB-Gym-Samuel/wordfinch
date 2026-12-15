@@ -1,31 +1,31 @@
-/* Shared look of glean's own pages (toolbar popup, options). Colours come from themeCss(). */
+/* Shared look of wordfinch's own pages (toolbar popup, options). Colours come from themeCss(). */
 :root { color-scheme: dark; }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--glean-base);
-  color: var(--glean-text);
-  font-family: var(--glean-font);
+  background: var(--wordfinch-base);
+  color: var(--wordfinch-text);
+  font-family: var(--wordfinch-font);
   font-size: 14px;
   line-height: 1.5;
 }
 h1, h2 { font-weight: 600; margin: 0 0 8px; }
 h1 { font-size: 20px; }
-h2 { font-size: 15px; color: var(--glean-subtext1); }
-a { color: var(--glean-blue); }
+h2 { font-size: 15px; color: var(--wordfinch-subtext1); }
+a { color: var(--wordfinch-blue); }
 button, select, input, textarea {
   font: inherit;
-  color: var(--glean-text);
-  background: var(--glean-surface0);
-  border: 1px solid var(--glean-surface1);
+  color: var(--wordfinch-text);
+  background: var(--wordfinch-surface0);
+  border: 1px solid var(--wordfinch-surface1);
   border-radius: 6px;
   padding: 4px 8px;
 }
 button { cursor: pointer; }
-button:hover:not(:disabled) { background: var(--glean-surface1); }
-button.primary { background: var(--glean-blue); color: var(--glean-base); border-color: var(--glean-blue); }
+button:hover:not(:disabled) { background: var(--wordfinch-surface1); }
+button.primary { background: var(--wordfinch-blue); color: var(--wordfinch-base); border-color: var(--wordfinch-blue); }
 :disabled { opacity: 0.55; cursor: not-allowed; }
 input[type="color"] { padding: 0; width: 34px; height: 26px; }
-input[type="checkbox"] { accent-color: var(--glean-blue); }
-.muted { color: var(--glean-subtext0); }
-.locked { color: var(--glean-peach); font-size: 12px; }
+input[type="checkbox"] { accent-color: var(--wordfinch-blue); }
+.muted { color: var(--wordfinch-subtext0); }
+.locked { color: var(--wordfinch-peach); font-size: 12px; }

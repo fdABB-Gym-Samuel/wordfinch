@@ -4,8 +4,8 @@
 export interface Track { languageCode: string; kind: string; baseUrl: string; name: string }
 export interface VideoInfo { videoId: string | null; title: string; tracks: Track[] }
 
-const OUT = "glean-yt";
-const IN = "glean-yt-main";
+const OUT = "wordfinch-yt";
+const IN = "wordfinch-yt-main";
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 export class YouTubeBridge {

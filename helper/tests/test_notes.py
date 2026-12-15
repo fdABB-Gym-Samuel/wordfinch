@@ -16,12 +16,12 @@ def test_note_type_and_deck_created_once(server):
     add(server, fields=FIELDS)
     add(server, fields={**FIELDS, "Word": "中文"})
     col = server.collection()
-    m = col.models.by_name("glean")
+    m = col.models.by_name("wordfinch")
     assert [f["name"] for f in m["flds"]] == ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation",
                                                "Screenshot", "Audio", "Source"]
     assert len(m["tmpls"]) == 1
-    assert len([x for x in col.models.all_names_and_ids() if x.name == "glean"]) == 1
-    assert len(col.find_notes('deck:glean')) == 2
+    assert len([x for x in col.models.all_names_and_ids() if x.name == "wordfinch"]) == 1
+    assert len(col.find_notes('deck:wordfinch')) == 2
 
 
 def test_fields_and_bold_word_in_sentence(server):
@@ -71,4 +71,4 @@ def test_same_card_id_adds_one_note(server):
     a = add(server, fields=FIELDS, cardId="c-1")
     b = add(server, fields=FIELDS, cardId="c-1")
     assert a["noteId"] == b["noteId"]
-    assert len(server.collection().find_notes("deck:glean")) == 1
+    assert len(server.collection().find_notes("deck:wordfinch")) == 1

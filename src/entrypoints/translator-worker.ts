@@ -20,7 +20,7 @@ const ALIGN: Record<string, number> = { model: 256, lex: 64, vocab: 64, srcvocab
 export default defineUnlistedScript(() => {
   importScripts("/translator/bergamot-translator.js");
   const post = (m: WorkerMessage) => (self as unknown as Worker).postMessage(m);
-  const db = openDB("glean-mt", 1, { upgrade(d) { d.createObjectStore("files"); d.createObjectStore("selections"); } });
+  const db = openDB("wordfinch-mt", 1, { upgrade(d) { d.createObjectStore("files"); d.createObjectStore("selections"); } });
   let bergamot: Promise<Bergamot> | null = null;
   const engines = new Map<string, Promise<{ model: Bergamot; service: Bergamot }>>();
 

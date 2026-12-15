@@ -4,7 +4,7 @@ import { PNG } from "pngjs";
 import { colorBelow, eventually, highlightInside, rangesIn, sleep, wordRect } from "./page-helpers";
 
 const RED = "#f38ba8";
-const EMPTY = { format: "glean-statuses", version: 1, statuses: [] };
+const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 
 forEachBrowser((name) => {
   let ctx: Launched;
@@ -16,15 +16,15 @@ forEachBrowser((name) => {
   // Hidden tabs are painted when shown (Chromium runs no IntersectionObserver callbacks for them).
   const painted = async (page: Awaited<ReturnType<Launched["open"]>>, word: string) => {
     await page.bringToFront();
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes(word), 5000, `${word} underlined`);
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes(word), 5000, `${word} underlined`);
   };
 
   test("zh page painted", async () => {
     const page = await ctx.open(server.url("zh-simple.html"));
     await painted(page, "学习");
-    expect(await page.evaluate(() => document.documentElement.dataset.gleanLang)).toBe("zh");
+    expect(await page.evaluate(() => document.documentElement.dataset.wordfinchLang)).toBe("zh");
     expect(await colorBelow(page, "#s1", "学习", RED)).toBe(true);
-    expect(await rangesIn(page, "glean-unknown")).not.toContain("。");
+    expect(await rangesIn(page, "wordfinch-unknown")).not.toContain("。");
   });
 
   test("each word gets its own underline", async () => {
@@ -47,7 +47,7 @@ forEachBrowser((name) => {
     await painted(b, "学习");
     await ctx.bg({ type: "setStatus", lang: "zh", changes: { 学习: "known" } });
     for (const p of [a, b]) {
-      await eventually(async () => !(await rangesIn(p, "glean-unknown")).includes("学习"), 2000, "学习 repainted");
+      await eventually(async () => !(await rangesIn(p, "wordfinch-unknown")).includes("学习"), 2000, "学习 repainted");
     }
     expect(await colorBelow(a, "#s1", "学习", RED)).toBe(false);
   });
@@ -55,24 +55,24 @@ forEachBrowser((name) => {
   test("traditional text is keyed by simplified", async () => {
     await ctx.bg({ type: "setStatus", lang: "zh", changes: { 学习: "learning" } });
     const page = await ctx.open(server.url("zh-traditional.html"));
-    await eventually(async () => (await rangesIn(page, "glean-learning")).includes("學習"), 5000, "學習 learning");
-    expect(await rangesIn(page, "glean-unknown")).not.toContain("學習");
+    await eventually(async () => (await rangesIn(page, "wordfinch-learning")).includes("學習"), 5000, "學習 learning");
+    expect(await rangesIn(page, "wordfinch-unknown")).not.toContain("學習");
   });
 
   test("english page untouched", async () => {
     const before = (await ctx.bg<{ analyze: number }>({ type: "stats" })).analyze;
     const page = await ctx.open(server.url("english.html"));
     await sleep(3000);
-    expect(await page.evaluate(() => document.documentElement.dataset.gleanLang ?? null)).toBeNull();
-    expect(await page.evaluate(() => document.querySelectorAll("glean-word").length)).toBe(0);
-    expect(await page.evaluate(() => document.querySelectorAll("[data-glean-ui]").length)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.dataset.wordfinchLang ?? null)).toBeNull();
+    expect(await page.evaluate(() => document.querySelectorAll("wordfinch-word").length)).toBe(0);
+    expect(await page.evaluate(() => document.querySelectorAll("[data-wordfinch-ui]").length)).toBe(0);
     expect((await ctx.bg<{ analyze: number }>({ type: "stats" })).analyze).toBe(before);
   });
 
   test("long page stays responsive", async () => {
     const page = await ctx.open(server.url("long.html"));
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).length > 50, 2000, "visible text painted");
-    expect(await page.evaluate(() => document.querySelectorAll("glean-word").length)).toBeLessThan(20000);   // only near the screen
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).length > 50, 2000, "visible text painted");
+    expect(await page.evaluate(() => document.querySelectorAll("wordfinch-word").length)).toBeLessThan(20000);   // only near the screen
     await sleep(8000);
     const gap = await page.evaluate(() => (window as unknown as { __maxGap: number }).__maxGap);
     expect(gap).toBeLessThan(250);
@@ -85,7 +85,7 @@ forEachBrowser((name) => {
     await page.goto(server.url("dynamic.html"));
     await painted(page, "学习");
     await page.waitForFunction(() => (window as unknown as { __replaced: boolean }).__replaced);
-    await eventually(async () => page.evaluate(() => !!document.querySelector("#a glean-word")), 3000, "new text wrapped");
+    await eventually(async () => page.evaluate(() => !!document.querySelector("#a wordfinch-word")), 3000, "new text wrapped");
     expect(await page.evaluate(() => document.querySelector("#a")!.textContent)).toBe("我想你们在家里学习中文。");
     expect(errors).toEqual([]);
   });
@@ -96,11 +96,11 @@ forEachBrowser((name) => {
     await page.evaluate(() => {
       // like React updating a text node in place: the page still holds its original node
       const t = document.querySelector("#b")!.childNodes;
-      const original = Array.from(t).find((n) => n.nodeType === Node.TEXT_NODE && !(n as Text).parentElement!.closest("glean-word")) as Text;
+      const original = Array.from(t).find((n) => n.nodeType === Node.TEXT_NODE && !(n as Text).parentElement!.closest("wordfinch-word")) as Text;
       (window as unknown as { __t: Text }).__t = original;
       original.data = "今天天气很好";
     });
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("天气"), 3000, "new text wrapped");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("天气"), 3000, "new text wrapped");
     expect(await page.evaluate(() => document.querySelector("#b")!.textContent)).toBe("今天天气很好");
     await page.evaluate(() => (window as unknown as { __t: Text }).__t.remove());   // and removing it
     await eventually(async () => page.evaluate(() => document.querySelector("#b")!.textContent === ""), 3000, "removed with it");
@@ -110,14 +110,14 @@ forEachBrowser((name) => {
     const page = await ctx.open(server.url("editables.html"));
     await painted(page, "学习");
     for (const sel of ["#in", "#ta", "#ce", "#code"]) {
-      expect(await highlightInside(page, "glean-unknown", sel), sel).toBe(false);
+      expect(await highlightInside(page, "wordfinch-unknown", sel), sel).toBe(false);
     }
     await page.click("#ce");
     await page.evaluate(() => { const ce = document.querySelector("#ce")!; ce.textContent = ""; });
     await page.type("#ce", "你好");
     await sleep(1500);
     expect(await page.evaluate(() => document.querySelector("#ce")!.textContent)).toBe("你好");
-    expect(await highlightInside(page, "glean-unknown", "#ce")).toBe(false);
+    expect(await highlightInside(page, "wordfinch-unknown", "#ce")).toBe(false);
   });
 
   test.runIf(name === "chromium")("survives service worker stop", async () => {
@@ -129,6 +129,6 @@ forEachBrowser((name) => {
     expect((await ctx.bg<{ analyze: number }>({ type: "stats" })).analyze).toBe(0);   // a fresh worker answered
     await sleep(500);
     await ctx.bg({ type: "setStatus", lang: "zh", changes: { 学习: "known" } });
-    await eventually(async () => !(await rangesIn(page, "glean-unknown")).includes("学习"), 3000, "repainted after restart");
+    await eventually(async () => !(await rangesIn(page, "wordfinch-unknown")).includes("学习"), 3000, "repainted after restart");
   });
 });

@@ -1,7 +1,7 @@
-// Keeping glean in step with Anki through glean-helper: statuses from the user's reviews,
+// Keeping Wordfinch in step with Anki through wordfinch-helper: statuses from the user's reviews,
 // manual statuses mirrored into the collection, and cards added.
 //
-// Cards are only put into glean's copy of the collection right after a sync came back
+// Cards are only put into Wordfinch's copy of the collection right after a sync came back
 // "ready" (so the copy matches AnkiWeb: never into an empty or diverged copy, which would
 // turn the next sync into a full-sync conflict), and they leave the queue only once a later
 // sync has sent them. Adding is idempotent per card (its uid), so re-sending is safe.
@@ -15,7 +15,7 @@ export interface AnkiStatus {
   state: AnkiState;
   message: string;
   fullSync: "upload" | "both" | null;
-  /** Cards in glean's copy, shown next to a full-sync choice. */
+  /** Cards in Wordfinch's copy, shown next to a full-sync choice. */
   localCards?: number;
   lastSync: string | null;
   queued: number;
@@ -80,9 +80,9 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
 
   function failure(e: unknown): Partial<AnkiStatus> {
     const message = e instanceof Error ? e.message : String(e);
-    if (message === NO_HELPER) return { state: "noHelper", message: "glean-helper isn't installed" };
-    if (/in use by another glean helper/.test(message)) {
-      return { state: "error", message: "glean is using Anki in another browser; close it there or wait half a minute" };
+    if (message === NO_HELPER) return { state: "noHelper", message: "wordfinch-helper isn't installed" };
+    if (/in use by another wordfinch helper/.test(message)) {
+      return { state: "error", message: "Wordfinch is using Anki in another browser; close it there or wait half a minute" };
     }
     return { state: "error", message };
   }
@@ -128,7 +128,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
     }
   }
 
-  /** Add the queued cards to glean's copy (just synced, so it matches AnkiWeb), then sync them up. */
+  /** Add the queued cards to Wordfinch's copy (just synced, so it matches AnkiWeb), then sync them up. */
   async function sendQueued(store: StatusStore, settings: Settings): Promise<SyncResult | null> {
     const cards = await store.queuedCards();
     if (!cards.length) return null;
@@ -139,8 +139,8 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
         added.push(card);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (msg === NO_HELPER || /in use by another glean helper/.test(msg)) throw e;
-        console.warn("glean: the helper didn't take a card; it stays queued", e);
+        if (msg === NO_HELPER || /in use by another wordfinch helper/.test(msg)) throw e;
+        console.warn("wordfinch: the helper didn't take a card; it stays queued", e);
       }
     }
     if (!added.length) return null;
@@ -158,7 +158,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
       await configure(settings);
       await deps.link.request("putManual", { records: await store.manualRecords() });
       let r = await deps.link.request<SyncResult>("sync", {}, LONG);
-      await applyStatuses(store);   // also when offline: glean's copy still knows the reviews
+      await applyStatuses(store);   // also when offline: Wordfinch's copy still knows the reviews
       if (r.status === "ready") r = (await sendQueued(store, settings)) ?? r;
       update(fromResult(r));
     } catch (e) {

@@ -6,6 +6,6 @@ const content = resolve(import.meta.dirname, "../../.output/chrome-mv3/content-s
 
 test.skipIf(!existsSync(content))("release builds carry no test hooks and mark no pages", () => {
   const js = readFileSync(content, "utf8");
-  expect(js).not.toContain("gleanTest");
-  expect(js).not.toMatch(/glean\s*=\s*["'`]ready["'`]/);
+  expect(js).not.toContain("wordfinchTest");
+  expect(js).not.toMatch(/wordfinch\s*=\s*["'`]ready["'`]/);
 });

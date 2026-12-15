@@ -9,7 +9,7 @@ from .sync import Syncer
 
 
 def _log(msg: str) -> None:
-    print(f"glean-helper: {msg}", file=sys.stderr, flush=True)
+    print(f"wordfinch-helper: {msg}", file=sys.stderr, flush=True)
 
 
 class InUse(Exception):
@@ -22,7 +22,7 @@ class Server:
         self.syncer = Syncer()
         self.note_types: list[dict] = []
         self.known_interval = 21
-        self.open_wait = float(os.environ.get("GLEAN_OPEN_WAIT", "10")) if open_wait is None else open_wait
+        self.open_wait = float(os.environ.get("WORDFINCH_OPEN_WAIT", "10")) if open_wait is None else open_wait
 
     # ----- collection -----
 
@@ -39,7 +39,7 @@ class Server:
                 return self.col
             except DBError:
                 if time.monotonic() >= deadline:
-                    raise InUse("collection in use by another glean helper")
+                    raise InUse("collection in use by another wordfinch helper")
                 time.sleep(0.25)
 
     def close(self) -> None:
@@ -127,7 +127,7 @@ class Server:
     def cmd_putManual(self, records: dict):
         return words.put_manual(self.collection(), records)
 
-    def cmd_addNote(self, fields: dict, deck: str = "glean", media: list | None = None, cardId: str | None = None):
+    def cmd_addNote(self, fields: dict, deck: str = "wordfinch", media: list | None = None, cardId: str | None = None):
         return notes.add_note(self.collection(), fields, deck, media, cardId)
 
 

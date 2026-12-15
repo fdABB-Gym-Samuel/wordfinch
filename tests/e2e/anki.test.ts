@@ -9,7 +9,7 @@ import { BROWSERS, launch, startFixtureServer, type FixtureServer, type Launched
 import { eventually, popupText, rangesIn, sleep, wordCenter } from "./page-helpers";
 
 const FIXTURE = resolve(import.meta.dirname, "anki_fixture.py");
-const PY = process.env.GLEAN_PYTHON ?? "python3";
+const PY = process.env.WORDFINCH_PYTHON ?? "python3";
 const py = (...args: string[]) => execFileSync(PY, [FIXTURE, ...args], { encoding: "utf8" });
 const lines = (out: string) => out.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, string>);
 const scratch = (p: string) => mkdtempSync(join(tmpdir(), p));
@@ -18,7 +18,7 @@ const text = (p: Page, sel: string) => p.evaluate((s) => (document.querySelector
 /** A local Anki sync server standing in for AnkiWeb (user u, password p). */
 async function syncServer(): Promise<{ endpoint: string; stop(): void }> {
   const port = await new Promise<number>((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
-  const proc: ChildProcess = spawn(PY, [FIXTURE, "server", scratch("glean-srv-"), String(port)], { stdio: "ignore" });
+  const proc: ChildProcess = spawn(PY, [FIXTURE, "server", scratch("wordfinch-srv-"), String(port)], { stdio: "ignore" });
   for (let i = 0; i < 100; i++) {
     const up = await new Promise<boolean>((ok) => { const c = createConnection(port, "127.0.0.1", () => { c.end(); ok(true); }); c.on("error", () => ok(false)); });
     if (up) return { endpoint: `http://127.0.0.1:${port}/`, stop: () => proc.kill() };
@@ -50,12 +50,12 @@ describe.each(BROWSERS)("%s", (name) => {
     let data: string;
     let ankiweb: Awaited<ReturnType<typeof syncServer>>;
     const status = () => ctx.bg<{ state: string; queued: number; message: string }>({ type: "ankiStatus" });
-    const serverNotes = () => lines(py("server-notes", scratch("glean-dev-"), ankiweb.endpoint));
+    const serverNotes = () => lines(py("server-notes", scratch("wordfinch-dev-"), ankiweb.endpoint));
 
     beforeAll(async () => {
       ankiweb = await syncServer();
-      py("upload", scratch("glean-phone-"), ankiweb.endpoint);   // the user's collection, from another device
-      data = scratch("glean-data-");                               // glean's copy starts empty
+      py("upload", scratch("wordfinch-phone-"), ankiweb.endpoint);   // the user's collection, from another device
+      data = scratch("wordfinch-data-");                               // wordfinch's copy starts empty
       ctx = await launch(name, server, { helperData: data });
     });
     afterAll(async () => { await ctx?.close(); ankiweb?.stop(); });
@@ -81,7 +81,7 @@ describe.each(BROWSERS)("%s", (name) => {
 
     test("first login downloads the collection and then sends the waiting card", async () => {
       const s = await ctx.bg<{ state: string }>({ type: "ankiLogin", username: "u", password: "p", endpoint: ankiweb.endpoint });
-      expect(s.state).toBe("ready");                 // no conflict: glean's copy was empty
+      expect(s.state).toBe("ready");                 // no conflict: wordfinch's copy was empty
       expect((await status()).queued).toBe(0);
       const titles = serverNotes().map((n) => n.Word);
       expect(titles).toEqual(["公园"]);              // the card reached "AnkiWeb"…
@@ -92,19 +92,19 @@ describe.each(BROWSERS)("%s", (name) => {
 
     test("statuses from the downloaded reviews show on pages", async () => {
       const page = await ctx.open(server.url("zh-simple.html"));
-      await eventually(async () => (await rangesIn(page, "glean-known")).includes("学习"), 5000, "学习 known");
-      expect(await rangesIn(page, "glean-learning")).toContain("中文");
+      await eventually(async () => (await rangesIn(page, "wordfinch-known")).includes("学习"), 5000, "学习 known");
+      expect(await rangesIn(page, "wordfinch-learning")).toContain("中文");
     });
 
     test("save a card from the popup", async () => {
       const page = await ctx.open(server.url("zh-simple.html"));
-      await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("天气"), 5000, "painted");
+      await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("天气"), 5000, "painted");
       const c = await wordCenter(page, "#s2", "天气");
       await page.mouse.click(c.x, c.y);
       await eventually(async () => (await popupText(page))?.includes("天气") ?? false, 3000, "popup");
       await page.keyboard.press("s");
       await eventually(async () => /saved/i.test((await popupText(page)) ?? ""), 5000, "saved message");
-      await eventually(async () => (await rangesIn(page, "glean-learning")).includes("天气"), 3000, "天气 learning");
+      await eventually(async () => (await rangesIn(page, "wordfinch-learning")).includes("天气"), 3000, "天气 learning");
       await eventually(async () => (await status()).queued === 0, 20_000, "card sent");
       const n = serverNotes().find((x) => x.Word === "天气");
       expect(n).toBeTruthy();
@@ -127,8 +127,8 @@ describe.each(BROWSERS)("%s", (name) => {
       const page = await ctx.open(server.url("youtube.html?v=vid1"));
       await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
       await page.evaluate(() => { const v = document.querySelector("video")!; v.muted = true; v.currentTime = 4; });
-      await eventually(async () => page.evaluate(() => !!document.querySelector("[data-glean-line] glean-word")), 8000, "subtitle words");
-      const c = await wordCenter(page, "[data-glean-line]", "天气");
+      await eventually(async () => page.evaluate(() => !!document.querySelector("[data-wordfinch-line] wordfinch-word")), 8000, "subtitle words");
+      const c = await wordCenter(page, "[data-wordfinch-line]", "天气");
       await page.mouse.click(c.x, c.y);
       await eventually(async () => (await popupText(page))?.includes("tiānqì") ?? false, 3000, "popup");
       await page.keyboard.press("s");

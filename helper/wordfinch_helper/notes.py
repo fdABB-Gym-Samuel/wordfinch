@@ -1,4 +1,4 @@
-"""Adding cards: the "glean" note type, created on first use."""
+"""Adding cards: the "wordfinch" note type, created on first use."""
 
 import base64
 import html
@@ -6,7 +6,7 @@ import re
 
 from anki.collection import Collection
 
-NOTE_TYPE = "glean"
+NOTE_TYPE = "wordfinch"
 FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Screenshot", "Audio", "Source"]
 TEXT_FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Source"]
 
@@ -44,13 +44,13 @@ def note_type(col: Collection) -> dict:
 
 def _media_name(name: str) -> str:
     base = re.sub(r"[^\w.\-]", "_", name.replace("\\", "/").split("/")[-1]).lstrip(".")
-    return base or "glean-media"
+    return base or "wordfinch-media"
 
 
-ADDED_KEY = "glean.addedCards"
+ADDED_KEY = "wordfinch.addedCards"
 
 
-def add_note(col: Collection, fields: dict, deck: str = "glean", media: list | None = None,
+def add_note(col: Collection, fields: dict, deck: str = "wordfinch", media: list | None = None,
              card_id: str | None = None) -> dict:
     """Add a note. With card_id, adding the same card again returns the first note instead."""
     word = (fields.get("Word") or "").strip()
@@ -77,9 +77,9 @@ def add_note(col: Collection, fields: dict, deck: str = "glean", media: list | N
         field = item.get("field")
         if field not in ("Screenshot", "Audio"):
             raise ValueError(f"media field must be Screenshot or Audio, not {field!r}")
-        stored = col.media.write_data(_media_name(item.get("name") or "glean"), base64.b64decode(item["data"]))
+        stored = col.media.write_data(_media_name(item.get("name") or "wordfinch"), base64.b64decode(item["data"]))
         note[field] = f'<img src="{html.escape(stored)}">' if field == "Screenshot" else f"[sound:{stored}]"
-    col.add_note(note, col.decks.id(deck or "glean"))
+    col.add_note(note, col.decks.id(deck or "wordfinch"))
     if card_id:
         added[card_id] = note.id
         col.set_config(ADDED_KEY, added)

@@ -7,7 +7,7 @@ from anki.collection import Collection
 
 STATUSES = ("unknown", "learning", "known", "tracked", "ignored")
 GUESSED_FIELDS = ("Word", "Hanzi", "Simplified")
-CONFIG_KEY = "glean.statuses"
+CONFIG_KEY = "wordfinch.statuses"
 
 
 def clean(text: str) -> str:

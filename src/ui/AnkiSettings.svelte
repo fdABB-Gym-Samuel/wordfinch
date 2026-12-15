@@ -20,8 +20,8 @@
 
   const STATE_TEXT: Record<string, string> = {
     off: "Anki is off.",
-    noHelper: "glean-helper isn't installed (or the browser can't find it). See “Anki” in the README to install it.",
-    loggedOut: "Not logged in to AnkiWeb. Log in below to sync; words already in glean's collection still count.",
+    noHelper: "wordfinch-helper isn't installed (or the browser can't find it). See “Anki” in the README to install it.",
+    loggedOut: "Not logged in to AnkiWeb. Log in below to sync; words already in Wordfinch's collection still count.",
     syncing: "Syncing…",
     ready: "Synced.",
     offline: "Couldn't reach AnkiWeb; using the last synced reviews.",
@@ -91,7 +91,7 @@
   <label class="row"><input type="checkbox" data-setting="anki.enabled" checked={settings.anki.enabled} disabled={locked("anki.enabled")}
     onchange={(e) => save("anki.enabled", (e.currentTarget as HTMLInputElement).checked)} />
     Take word statuses from my Anki reviews, and save words as cards</label>
-  <p class="muted">glean keeps its own copy of your Anki collection (synced with AnkiWeb like any other device). A word is
+  <p class="muted">Wordfinch keeps its own copy of your Anki collection (synced with AnkiWeb like any other device). A word is
     known when one of its cards has an interval of {settings.anki.knownInterval} days or more, and learning once you've studied it.</p>
 
   {#if settings.anki.enabled}
@@ -102,12 +102,12 @@
         <p>{status.message}</p>
         {#if status.fullSync === "both"}
           <p><button data-anki-download disabled={busy} onclick={() => resolve("download")}>Keep AnkiWeb's collection</button>
-            Replaces glean's copy with AnkiWeb's. Usually the right choice: AnkiWeb has what your other devices synced.
-            Cards saved in glean that hadn't reached AnkiWeb yet are sent again afterwards.</p>
+            Replaces Wordfinch's copy with AnkiWeb's. Usually the right choice: AnkiWeb has what your other devices synced.
+            Cards saved in Wordfinch that hadn't reached AnkiWeb yet are sent again afterwards.</p>
         {/if}
-        <p><button data-anki-upload class="danger" disabled={busy} onclick={() => resolve("upload")}>Replace AnkiWeb with glean's copy</button>
-          {status.fullSync === "both" ? "Overwrites your collection on AnkiWeb, and on every device the next time it syncs." : "AnkiWeb is empty; this puts glean's copy there."}
-          {#if status.localCards !== undefined}glean's copy has {status.localCards} card{status.localCards === 1 ? "" : "s"}.{/if}</p>
+        <p><button data-anki-upload class="danger" disabled={busy} onclick={() => resolve("upload")}>Replace AnkiWeb with Wordfinch's copy</button>
+          {status.fullSync === "both" ? "Overwrites your collection on AnkiWeb, and on every device the next time it syncs." : "AnkiWeb is empty; this puts Wordfinch's copy there."}
+          {#if status.localCards !== undefined}Wordfinch's copy has {status.localCards} card{status.localCards === 1 ? "" : "s"}.{/if}</p>
       </div>
     {/if}
 
@@ -120,7 +120,7 @@
       <details class="small"><summary>Own sync server</summary>
         <input data-anki-endpoint type="url" placeholder="https://sync.example.com/ (leave empty for AnkiWeb)" bind:value={endpoint} style="width: 100%" />
       </details>
-      <p class="muted small">Only a sync key is stored (by glean-helper, readable by you only), never the password.</p>
+      <p class="muted small">Only a sync key is stored (by wordfinch-helper, readable by you only), never the password.</p>
     {:else if status && status.state !== "noHelper"}
       <div class="row">
         <button data-anki-sync disabled={busy || status.state === "syncing"} onclick={sync}>Sync now</button>
@@ -131,7 +131,7 @@
     <div class="grid">
       <label for="deck">Deck for new cards</label>
       <input id="deck" type="text" data-setting="anki.deck" value={settings.anki.deck} disabled={locked("anki.deck")}
-        onchange={(e) => save("anki.deck", (e.currentTarget as HTMLInputElement).value.trim() || "glean")} />
+        onchange={(e) => save("anki.deck", (e.currentTarget as HTMLInputElement).value.trim() || "wordfinch")} />
       <label for="known">Known from an interval of (days)</label>
       <input id="known" type="number" min="1" data-setting="anki.knownInterval" value={settings.anki.knownInterval} disabled={locked("anki.knownInterval")}
         onchange={(e) => save("anki.knownInterval", Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value))))} />
@@ -145,7 +145,7 @@
     </div>
 
     <h2>Note types</h2>
-    <p class="muted">glean finds the word in fields named Word, Hanzi or Simplified. For other note types, name the field here.</p>
+    <p class="muted">Wordfinch finds the word in fields named Word, Hanzi or Simplified. For other note types, name the field here.</p>
     {#each settings.anki.noteTypes as m, i}
       <div class="row">
         <input type="text" aria-label="Note type" value={m.noteType} disabled={locked("anki.noteTypes")} onchange={(e) => setNoteType(i, "noteType", (e.currentTarget as HTMLInputElement).value)} />
@@ -175,13 +175,13 @@
 </section>
 
 <style>
-  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--glean-surface0); border-radius: 10px; background: var(--glean-mantle); }
+  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--wordfinch-surface0); border-radius: 10px; background: var(--wordfinch-mantle); }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   .grid { display: grid; grid-template-columns: max-content 12em; gap: 6px 16px; align-items: center; margin: 10px 0; }
-  .warn { color: var(--glean-peach); }
-  .choice { padding: 8px 10px; border: 1px solid var(--glean-peach); border-radius: 8px; margin: 8px 0; }
+  .warn { color: var(--wordfinch-peach); }
+  .choice { padding: 8px 10px; border: 1px solid var(--wordfinch-peach); border-radius: 8px; margin: 8px 0; }
   .choice p { margin: 6px 0; }
-  .danger { border-color: var(--glean-red); color: var(--glean-red); }
+  .danger { border-color: var(--wordfinch-red); color: var(--wordfinch-red); }
   .small { font-size: 12px; }
   ul { list-style: none; padding: 0; margin: 0; }
   .word { font-size: 18px; min-width: 5em; }

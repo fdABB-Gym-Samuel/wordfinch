@@ -5,7 +5,7 @@ import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, relay, startFixtureServer, type FixtureServer, type Launched } from "./harness";
 import { eventually, popupText, rangesIn, sleep, wordCenter } from "./page-helpers";
 
-const EMPTY = { format: "glean-statuses", version: 1, statuses: [] };
+const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 
 forEachBrowser((name) => {
   let ctx: Launched;
@@ -19,7 +19,7 @@ forEachBrowser((name) => {
 
   const ready = async (file: string, word = "学习") => {
     const page = await ctx.open(server.url(file));
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes(word), 5000, "page painted");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes(word), 5000, "page painted");
     return page;
   };
   const statusOf = async (word: string) => {
@@ -31,7 +31,7 @@ forEachBrowser((name) => {
     const page = await ready("live.html");
     const errors: string[] = [];
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });   // Chromium shows content-script errors here
-    // #a keeps changing like a live counter (long, short, long, …), so glean's tokens for it are
+    // #a keeps changing like a live counter (long, short, long, …), so wordfinch's tokens for it are
     // often out of date; a status change must still reach #b.
     await page.evaluate(() => {
       const t = document.querySelector("#a")!.firstChild as Text;
@@ -40,7 +40,7 @@ forEachBrowser((name) => {
     });
     await sleep(200);
     const bShows = (status: string) => page.evaluate((st) =>
-      Array.from(document.querySelectorAll("#b glean-word")).some((w) => w.textContent === "中文" && (w as HTMLElement).dataset.gleanStatus === st), status);
+      Array.from(document.querySelectorAll("#b wordfinch-word")).some((w) => w.textContent === "中文" && (w as HTMLElement).dataset.wordfinchStatus === st), status);
     for (const status of ["known", "learning", "known", "learning", "known", "learning"]) {
       await ctx.bg({ type: "setStatus", lang: "zh", changes: { 中文: status } });
       await eventually(() => bShows(status), 2000, `中文 in #b shown as ${status}`);
@@ -86,13 +86,13 @@ forEachBrowser((name) => {
     const page = await ctx.open(server.url("zh-simple.html"));
     await eventually(async () => page.evaluate(() => Array.from(document.querySelectorAll("rt"), (r) => r.textContent).includes("xué")), 3000, "ruby");
     await page.evaluate(() => {
-      for (const w of document.querySelectorAll("glean-word")) if (w.textContent?.startsWith("家")) (w as HTMLElement & { __mark?: number }).__mark = 1;
+      for (const w of document.querySelectorAll("wordfinch-word")) if (w.textContent?.startsWith("家")) (w as HTMLElement & { __mark?: number }).__mark = 1;
     });
     await ctx.bg({ type: "setStatus", lang: "zh", changes: { 学习: "known" } });
     await eventually(async () => page.evaluate(() => !Array.from(document.querySelectorAll("rt"), (r) => r.textContent).includes("xué")), 3000, "xué gone");
-    expect(await page.evaluate(() => Array.from(document.querySelectorAll("glean-word"))
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll("wordfinch-word"))
       .some((w) => (w as HTMLElement & { __mark?: number }).__mark === 1 && w.querySelector("rt")?.textContent === "jiā"))).toBe(true);
-    expect(await rangesIn(page, "glean-known")).toContain("学习");
+    expect(await rangesIn(page, "wordfinch-known")).toContain("学习");
   });
 
   test("pages can't fake clicks or keys to change statuses", async () => {

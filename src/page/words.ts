@@ -1,16 +1,16 @@
-// Words on the page as elements: <glean-word data-glean-key data-glean-status>.
+// Words on the page as elements: <wordfinch-word data-wordfinch-key data-wordfinch-status>.
 //
 // Each word gets its own underline (like Migaku), and per-character readings
 // and tone colours can live inside it. The page's own text node is kept where
-// it was, just emptied, with glean's copy inserted before it. So a page that
+// it was, just emptied, with wordfinch's copy inserted before it. So a page that
 // later changes that node (frameworks update text in place) or removes it
-// still works: glean sees the change and rebuilds or removes its copy.
+// still works: wordfinch sees the change and rebuilds or removes its copy.
 import type { AnalyzedToken } from "../core/messages";
 import type { Settings } from "../core/settings";
 import { STATUSES, type Status } from "../core/types";
 
-export const WORD_TAG = "glean-word";
-const CHAR_TAG = "glean-c";
+export const WORD_TAG = "wordfinch-word";
+const CHAR_TAG = "wordfinch-c";
 
 interface Wrapped { original: Text; text: string; tokens: AnalyzedToken[]; inserted: Node[] }
 export interface WordInfo { original: Text; text: string; token: AnalyzedToken }
@@ -19,13 +19,13 @@ export class WordLayer {
   private wrapped = new Map<Text, Wrapped>();
   private byKey = new Map<string, Set<HTMLElement>>();
   private info = new WeakMap<HTMLElement, WordInfo>();
-  /** Text pieces glean inserted between words (the scanner leaves them alone). */
+  /** Text pieces wordfinch inserted between words (the scanner leaves them alone). */
   readonly ours = new WeakSet<Node>();
   private style: HTMLStyleElement;
 
   constructor(private settings: Settings) {
     this.style = document.createElement("style");
-    this.style.dataset.gleanUi = "";
+    this.style.dataset.wordfinchUi = "";
     this.restyle(settings);
     (document.head ?? document.documentElement).append(this.style);
   }
@@ -37,7 +37,7 @@ export class WordLayer {
     for (const s of STATUSES) {
       const c = settings.statusColors[s];
       // A 2px line inset by 1px at each end: neighbouring words get separate underlines, and nothing moves.
-      if (c) rules.push(`${WORD_TAG}[data-glean-status="${s}"] { background: linear-gradient(${c}, ${c}) no-repeat 1px 100% / calc(100% - 2px) 2px; }`);
+      if (c) rules.push(`${WORD_TAG}[data-wordfinch-status="${s}"] { background: linear-gradient(${c}, ${c}) no-repeat 1px 100% / calc(100% - 2px) 2px; }`);
     }
     const scope = settings.readings.colors === "hover" ? `${WORD_TAG}:hover ` : "";
     if (settings.readings.colors !== "off") {
@@ -67,8 +67,8 @@ export class WordLayer {
         continue;
       }
       const el = document.createElement(WORD_TAG);
-      el.dataset.gleanKey = t.key;
-      el.dataset.gleanStatus = t.status;
+      el.dataset.wordfinchKey = t.key;
+      el.dataset.wordfinchStatus = t.status;
       this.info.set(el, { original: node, text, token: t });
       this.fill(el, t);
       let set = this.byKey.get(t.key);
@@ -82,7 +82,7 @@ export class WordLayer {
     this.wrapped.set(node, { original: node, text, tokens, inserted });
   }
 
-  /** Take glean's copy out again. restoreText puts the text back in the page's node. */
+  /** Take wordfinch's copy out again. restoreText puts the text back in the page's node. */
   unwrap(node: Text, restoreText: boolean): void {
     const w = this.wrapped.get(node);
     if (!w) return;
@@ -101,7 +101,7 @@ export class WordLayer {
         const info = this.info.get(el);
         if (!info || info.token.status === status) continue;
         info.token.status = status;
-        el.dataset.gleanStatus = status;
+        el.dataset.wordfinchStatus = status;
         if (this.settings.readings.ruby === "unknown") this.fill(el, info.token);
       }
     }
@@ -114,7 +114,7 @@ export class WordLayer {
     return el && info ? { el, info } : null;
   }
 
-  /** Drop glean's copies of page nodes that are gone. */
+  /** Drop wordfinch's copies of page nodes that are gone. */
   prune(): void {
     for (const node of this.wrapped.keys()) if (!node.isConnected) this.unwrap(node, false);
   }

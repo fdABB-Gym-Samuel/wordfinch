@@ -32,7 +32,7 @@ def _errors(fn):
         except SyncError as e:
             if e.kind == SyncErrorKind.AUTH:
                 return _result("loggedOut", LOGIN_HINT)
-            print(f"glean-helper: sync failed: {e}", file=sys.stderr)
+            print(f"wordfinch-helper: sync failed: {e}", file=sys.stderr)
             return _result("offline", str(e))
         except NetworkError as e:
             return _result("offline", str(e) or "AnkiWeb is unreachable")
@@ -79,10 +79,10 @@ class Syncer:
         kind = FULL_KIND.get(out.required)
         self.pending = kind
         if kind == "upload":
-            r = _result("fullSyncRequired", "AnkiWeb is empty; upload glean's copy?", "upload")
+            r = _result("fullSyncRequired", "AnkiWeb is empty; upload wordfinch's copy?", "upload")
         elif kind == "both":
             r = _result("fullSyncRequired",
-                        "glean's copy and AnkiWeb changed in ways that can't be merged; choose which to keep.", "both")
+                        "wordfinch's copy and AnkiWeb changed in ways that can't be merged; choose which to keep.", "both")
         else:
             return _result("ready")
         r["localCards"] = col.card_count()

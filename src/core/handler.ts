@@ -14,7 +14,7 @@ export interface HandlerDeps {
   translate?(from: string, to: string, texts: string[], tabId?: number): Promise<string[]>;
 }
 
-/** Who sent a request: the tab (for content scripts), and whether it was one of glean's own pages. */
+/** Who sent a request: the tab (for content scripts), and whether it was one of wordfinch's own pages. */
 export interface Sender { tabId?: number; extensionPage?: boolean }
 
 const ADMIN = new Set(["ankiLogin", "ankiLogout", "ankiResolve", "exportStatuses", "importStatuses"]);
@@ -36,8 +36,8 @@ export function createHandler(deps: HandlerDeps) {
   }
 
   async function handle(req: Request, sender: Sender): Promise<unknown> {
-    // Account and whole-collection requests only from glean's own pages, never from a web page's tab.
-    if (ADMIN.has(req.type) && !sender.extensionPage) throw new Error(`${req.type} is only available from glean's settings page`);
+    // Account and whole-collection requests only from wordfinch's own pages, never from a web page's tab.
+    if (ADMIN.has(req.type) && !sender.extensionPage) throw new Error(`${req.type} is only available from wordfinch's settings page`);
     switch (req.type) {
       case "analyze": {
         stats.analyze++;

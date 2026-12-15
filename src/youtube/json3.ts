@@ -1,4 +1,4 @@
-// YouTube's subtitle formats: json3 (what glean asks for), and the XML ones YouTube may answer with.
+// YouTube's subtitle formats: json3 (what wordfinch asks for), and the XML ones YouTube may answer with.
 
 export interface Line { start: number; end: number; text: string }
 

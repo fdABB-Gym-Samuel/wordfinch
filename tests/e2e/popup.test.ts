@@ -3,7 +3,7 @@ import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
 import { eventually, popupStyle, popupText, rangesIn, sleep, wordCenter, wordRect } from "./page-helpers";
 
-const EMPTY = { format: "glean-statuses", version: 1, statuses: [] };
+const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 
 forEachBrowser((name) => {
   let ctx: Launched;
@@ -14,7 +14,7 @@ forEachBrowser((name) => {
 
   const ready = async (file: string) => {
     const page = await ctx.open(server.url(file));
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 5000, "page painted");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 5000, "page painted");
     return page;
   };
   const shown = (page: Page, text: string) =>
@@ -56,7 +56,7 @@ forEachBrowser((name) => {
     await page.mouse.click(c.x, c.y);
     await shown(page, "学习");
     await page.keyboard.press("3");
-    await eventually(async () => !(await rangesIn(page, "glean-unknown")).includes("学习"), 2000, "学习 known");
+    await eventually(async () => !(await rangesIn(page, "wordfinch-unknown")).includes("学习"), 2000, "学习 known");
     await eventually(async () => (await popupStyle(page, "[data-status='known']", "--current")) === "1", 2000, "known marked current");
   });
 
@@ -95,14 +95,14 @@ forEachBrowser((name) => {
     const page = await ctx.browser.newPage();
     await page.setViewport({ width: 420, height: 560 });
     await page.goto(server.url("popup-edge.html"));
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("的"), 5000, "painted");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("的"), 5000, "painted");
     for (const sel of ["#top", "#middle", "#bottom"]) {
       const c = await wordCenter(page, sel, "的");
       await page.mouse.click(c.x, c.y);
       await eventually(async () => /\bde\b/.test((await popupText(page)) ?? ""), 3000, `popup for ${sel}`);
       await sleep(300);
       const r = await page.evaluate(() => {
-        const el = document.querySelector("glean-ui")!.shadowRoot!.querySelector<HTMLElement>("[data-popup]")!;
+        const el = document.querySelector("wordfinch-ui")!.shadowRoot!.querySelector<HTMLElement>("[data-popup]")!;
         const b = el.getBoundingClientRect();
         return { top: b.top, bottom: b.bottom, h: innerHeight, scrolls: el.scrollHeight > el.clientHeight };
       });

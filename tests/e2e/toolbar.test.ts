@@ -3,7 +3,7 @@ import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, relay, startFixtureServer, type FixtureServer, type Launched } from "./harness";
 import { eventually, rangesIn, sleep } from "./page-helpers";
 
-const EMPTY = { format: "glean-statuses", version: 1, statuses: [] };
+const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 
 forEachBrowser((name) => {
   let ctx: Launched;
@@ -17,7 +17,7 @@ forEachBrowser((name) => {
 
   const ready = async () => {
     const page = await ctx.open(server.url("zh-simple.html"));
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 5000, "page painted");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 5000, "page painted");
     return page;
   };
   const toolbarFor = async (page: Page) => {
@@ -40,15 +40,15 @@ forEachBrowser((name) => {
 
   test("mark remaining unknown as known, then undo", async () => {
     const page = await ready();
-    const before = (await rangesIn(page, "glean-unknown")).sort();
+    const before = (await rangesIn(page, "wordfinch-unknown")).sort();
     const tb = await toolbarFor(page);
     await tb.click("[data-bulk-known]");
     await page.bringToFront();
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).length === 0, 3000, "all known");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).length === 0, 3000, "all known");
     await tb.waitForSelector("[data-undo]");
     await tb.evaluate(() => document.querySelector<HTMLButtonElement>("[data-undo]")!.click());   // Firefox can't focus extension tabs from the driver
     await page.bringToFront();
-    await eventually(async () => JSON.stringify((await rangesIn(page, "glean-unknown")).sort()) === JSON.stringify(before), 3000, "undone");
+    await eventually(async () => JSON.stringify((await rangesIn(page, "wordfinch-unknown")).sort()) === JSON.stringify(before), 3000, "undone");
   });
 
   test("switching a site off", async () => {
@@ -58,8 +58,8 @@ forEachBrowser((name) => {
     await sleep(300);
     await page.bringToFront();
     await page.reload();
-    await page.waitForFunction(() => document.documentElement.dataset.glean === "ready");
+    await page.waitForFunction(() => document.documentElement.dataset.wordfinch === "ready");
     await sleep(1500);
-    expect(await page.evaluate(() => document.documentElement.dataset.gleanLang ?? null)).toBeNull();
+    expect(await page.evaluate(() => document.documentElement.dataset.wordfinchLang ?? null)).toBeNull();
   });
 });

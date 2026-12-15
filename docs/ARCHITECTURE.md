@@ -1,7 +1,7 @@
-# glean architecture
+# Wordfinch architecture
 
 How the parts fit together, for whoever works on it next. The design and its
-reasons are in `docs/superpowers/specs/2026-12-14-glean-design.md`; this is the
+reasons are in `docs/superpowers/specs/2026-12-14-wordfinch-design.md`; this is the
 code as built (phase 1, the page reader).
 
 ## Parts
@@ -10,13 +10,13 @@ code as built (phase 1, the page reader).
 page ── content script (src/entrypoints/content.ts)
           detect language → PageController (src/page/controller.ts)
             Scanner      src/page/scan.ts        which text nodes, visible first, mutations
-            WordLayer    src/page/words.ts       <glean-word> elements: underlines, ruby, tone colours
+            WordLayer    src/page/words.ts       <wordfinch-word> elements: underlines, ruby, tone colours
           PopupController (src/page/popup.ts)  dictionary popup in a shadow root
                  │  runtime messages (src/core/messages.ts)
                  ▼
 background (src/entrypoints/background.ts) → createHandler (src/core/handler.ts)
             language packs   src/packs/registry.ts → src/packs/zh/*
-            StatusStore      src/core/statuses.ts (IndexedDB "glean")
+            StatusStore      src/core/statuses.ts (IndexedDB "wordfinch")
             badge            comprehension score per tab
                  ▲
 toolbar popup (src/ui/Toolbar.svelte), options page (src/ui/Options.svelte)
@@ -42,16 +42,16 @@ language-specific is in `src/packs/<id>/` behind `LanguagePack`
 4. Marking: only text near the viewport (±1 screen, an IntersectionObserver
    on parent elements) is turned into word elements; the rest stays analysed
    but untouched, so a whole novel chapter doesn't become 100 000 elements.
-   `WordLayer.wrap` inserts glean's copy (`<glean-word data-glean-key
-   data-glean-status>` per word, plain text between) before the page's text
+   `WordLayer.wrap` inserts Wordfinch's copy (`<wordfinch-word data-wordfinch-key
+   data-wordfinch-status>` per word, plain text between) before the page's text
    node and empties that node, which stays in place. If the page writes new
    text into it, the scanner reports it and the copy is rebuilt; if the page
    removes it, the copy is removed (`onRemoved`). The scanner ignores word
-   elements and glean's own text pieces.
-5. Underlines are CSS on `glean-word[data-glean-status]`: a background line
+   elements and Wordfinch's own text pieces.
+5. Underlines are CSS on `wordfinch-word[data-wordfinch-status]`: a background line
    inset 1px at each end, so neighbouring words have separate underlines and
    layout doesn't change. A status change just sets the attribute. Ruby (one
-   `<rt>` per character) and tone colours (`<glean-c data-c>` per character,
+   `<rt>` per character) and tone colours (`<wordfinch-c data-c>` per character,
    coloured by CSS, `:hover` for hover mode) are rebuilt inside the word.
 6. `score` requests (debounced) set the toolbar badge.
 
@@ -68,18 +68,18 @@ every failure into `{ error }`.
 ## Anki (phase 2)
 
 ```
-background ── AnkiLink (src/core/anki-link.ts) ── runtime.connectNative("glean")
+background ── AnkiLink (src/core/anki-link.ts) ── runtime.connectNative("wordfinch")
    createAnkiSync (src/core/anki-sync.ts)               │ native messaging (length + JSON)
                                                          ▼
-                                    glean-helper (helper/glean_helper, Python + nixpkgs anki)
-                                    $GLEAN_DATA (~/.local/share/glean): collection.anki2, auth.json
+                                    wordfinch-helper (helper/wordfinch_helper, Python + nixpkgs anki)
+                                    $WORDFINCH_DATA (~/.local/share/wordfinch): collection.anki2, auth.json
                                          ▲ AnkiWeb sync
 ```
 
 - Helper commands (`server.py`): `status`, `login`, `logout`, `configure`
   (note type fields, known interval), `sync`, `resolveFullSync`,
   `wordStatuses`, `getManual`/`putManual` (manual statuses in the collection
-  config `glean.statuses`, newest per word wins), `addNote`.
+  config `wordfinch.statuses`, newest per word wins), `addNote`.
 - A sync (`anki-sync.ts`): configure → send queued cards → `putManual` → `sync` →
   `getManual` (newer records applied locally) → `wordStatuses` → the pack learns
   the words (`addWords`) → `StatusStore.setAnki` → `statusesChanged` broadcast.
@@ -99,10 +99,10 @@ background ── AnkiLink (src/core/anki-link.ts) ── runtime.connectNative(
 YouTube page world: src/entrypoints/youtube-main.content.ts   (world: MAIN, document_start)
    hooks XHR/fetch for /api/timedtext, reads movie_player.getPlayerResponse(),
    setOption("captions","track",…), fetches token-carrying variants, records audio
-        ▲▼ window.postMessage ("glean-yt" / "glean-yt-main"), treated as untrusted
+        ▲▼ window.postMessage ("wordfinch-yt" / "wordfinch-yt-main"), treated as untrusted
 content script: src/youtube/bridge.ts → src/youtube/controller.ts
-   json3 → lines (src/youtube/json3.ts), overlay [data-glean-subs] inside #movie_player,
-   transcript [data-glean-transcript] in #secondary, keys, auto-pause, cards (capture.ts)
+   json3 → lines (src/youtube/json3.ts), overlay [data-wordfinch-subs] inside #movie_player,
+   transcript [data-wordfinch-transcript] in #secondary, keys, auto-pause, cards (capture.ts)
 ```
 
 - Since 2025 YouTube's subtitle URLs only work with a proof-of-origin token
@@ -112,7 +112,7 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   another track's `baseUrl` with the token parameters copied).
 - The subtitle line is ordinary page text inside the player, so the page
   reader (word elements, popup, ruby) handles it; the translation line is
-  marked `data-glean-ui` so it isn't read.
+  marked `data-wordfinch-ui` so it isn't read.
 - Auto-pause fires when playback crosses a line's end between two renders.
 - Cards: screenshot = canvas `toDataURL("image/webp")` in the content script;
   audio = `captureStream()`/`mozCaptureStream()` + MediaRecorder in the page
@@ -123,7 +123,7 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   `tlang` requests get Google's "Sorry" page), else in the browser:
   `src/entrypoints/translator-worker.ts` runs Mozilla's Bergamot engine (wasm +
   model chosen from Firefox's public Remote Settings records by `src/mt/models.ts`,
-  downloaded once, SHA-256 checked, kept in IndexedDB `glean-mt`). Firefox's
+  downloaded once, SHA-256 checked, kept in IndexedDB `wordfinch-mt`). Firefox's
   background page hosts the worker; in Chromium an offscreen document does
   (`src/entrypoints/offscreen`). Lines are translated in batches of 12.
 - Subtitle lines are analysed once up front (for the transcript and score); each
@@ -136,7 +136,7 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
 
 ## Storage
 
-- Statuses: IndexedDB `glean`, store `statuses`, key `[lang, key]`, value
+- Statuses: IndexedDB `wordfinch`, store `statuses`, key `[lang, key]`, value
   `{ lang, key, status, updated }`. Unknown = no record.
 - Settings: `storage.local.settings` (only what the user changed), merged over
   `DEFAULT_SETTINGS`, then `storage.managed` (policies) on top. `mergeSettings`

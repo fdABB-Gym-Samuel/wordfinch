@@ -1,4 +1,4 @@
-# glean phase 1 (page reader) Implementation Plan
+# wordfinch phase 1 (page reader) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,11 +8,11 @@
 
 **Tech Stack:** Node 22, pnpm, WXT 0.21, Svelte 5, TypeScript, `idb`, Vitest (+ `fake-indexeddb`), `puppeteer-core` (end-to-end in real Firefox and Chromium from nixpkgs), Nix flake.
 
-**Spec:** `docs/superpowers/specs/2026-12-14-glean-design.md` (sections: Architecture, Language packs, Words on pages, Settings, Settled after review, Testing). Phase 2 (Anki), 3 (YouTube), 4 are out of scope here.
+**Spec:** `docs/superpowers/specs/2026-12-14-wordfinch-design.md` (sections: Architecture, Language packs, Words on pages, Settings, Settled after review, Testing). Phase 2 (Anki), 3 (YouTube), 4 are out of scope here.
 
 ## Global Constraints
 
-- Manifest V3 for both browsers; Firefox add-on id `glean@fdabb-gym-samuel`.
+- Manifest V3 for both browsers; Firefox add-on id `wordfinch@fdabb-gym-samuel`.
 - Nothing under `src/core/`, `src/page/` or `src/ui/` may mention Chinese, pinyin, tones by number, or CJK ranges. Language-specific code lives in `src/packs/<id>/`. The core talks to packs only through `LanguagePack` (Task 3). Tone colours are "reading segment classes" `1..5` to the core.
 - Statuses: `unknown | learning | known | tracked | ignored`. Absent from the store = `unknown`.
 - Default status styling: unknown red underline, learning yellow, tracked mauve, known and ignored none. Default tone colours (anki-bar's): 1 red, 2 peach, 3 green, 4 blue, 5 subtext0. Catppuccin Mocha hex values.
@@ -80,19 +80,19 @@ tests/e2e/harness.ts, tests/e2e/*.test.ts, tests/fixtures/pages/*.html
 - Produces in `tests/e2e/harness.ts`:
   - `type BrowserName = "firefox" | "chromium"`
   - `startFixtureServer(): Promise<{ url(path: string): string; close(): Promise<void> }>` (serves `tests/fixtures/pages/`, random port, `http://127.0.0.1`)
-  - `launch(name: BrowserName): Promise<{ browser: Browser; open(url: string): Promise<Page>; background(): Promise<WebWorker | Page>; close(): Promise<void> }>` — puppeteer-core, headless, `executablePath` from `GLEAN_FIREFOX_BIN` / `GLEAN_CHROMIUM_BIN`, extension installed with `browser.installExtension(<.output dir>)`.
+  - `launch(name: BrowserName): Promise<{ browser: Browser; open(url: string): Promise<Page>; background(): Promise<WebWorker | Page>; close(): Promise<void> }>` — puppeteer-core, headless, `executablePath` from `WORDFINCH_FIREFOX_BIN` / `WORDFINCH_CHROMIUM_BIN`, extension installed with `browser.installExtension(<.output dir>)`.
   - `forEachBrowser(fn: (name: BrowserName) => void)` — `describe.each` over both.
-- Content script marks pages with `document.documentElement.dataset.glean = "ready"` (kept permanently; tests rely on it).
+- Content script marks pages with `document.documentElement.dataset.wordfinch = "ready"` (kept permanently; tests rely on it).
 
-- [ ] **Step 1:** `flake.nix` dev shell with `nodejs_22`, `pnpm`, `firefox`, `chromium`, `web-ext`, and `GLEAN_FIREFOX_BIN`/`GLEAN_CHROMIUM_BIN` set to the nix binaries. `nix develop -c pnpm --version` prints a version.
-- [ ] **Step 2:** WXT project with the Svelte module, `srcDir: "src"`, manifest: name `glean`, gecko id from Global Constraints, `host_permissions: ["<all_urls>"]`, permissions `storage`, `unlimitedStorage`. Content script on `<all_urls>`, `run_at: document_idle`, top frame only. `wxt.config.ts` builds both targets with `pnpm build` (`wxt build -b firefox --mv3 && wxt build -b chrome`).
+- [ ] **Step 1:** `flake.nix` dev shell with `nodejs_22`, `pnpm`, `firefox`, `chromium`, `web-ext`, and `WORDFINCH_FIREFOX_BIN`/`WORDFINCH_CHROMIUM_BIN` set to the nix binaries. `nix develop -c pnpm --version` prints a version.
+- [ ] **Step 2:** WXT project with the Svelte module, `srcDir: "src"`, manifest: name `wordfinch`, gecko id from Global Constraints, `host_permissions: ["<all_urls>"]`, permissions `storage`, `unlimitedStorage`. Content script on `<all_urls>`, `run_at: document_idle`, top frame only. `wxt.config.ts` builds both targets with `pnpm build` (`wxt build -b firefox --mv3 && wxt build -b chrome`).
 - [ ] **Step 3: Write the failing e2e test** `tests/e2e/smoke.test.ts`:
 
 ```ts
 forEachBrowser((name) => {
   test(`${name}: content script runs`, async () => {
     const page = await ctx.open(server.url("hello.html"));
-    await page.waitForFunction(() => document.documentElement.dataset.glean === "ready", { timeout: 10_000 });
+    await page.waitForFunction(() => document.documentElement.dataset.wordfinch === "ready", { timeout: 10_000 });
   });
 });
 ```
@@ -100,7 +100,7 @@ forEachBrowser((name) => {
 - [ ] **Step 4:** Run `nix develop -c pnpm e2e` → FAIL (marker never set).
 - [ ] **Step 5:** Content script sets the marker. If Firefox doesn't run it because the host permission isn't granted to a temporarily installed MV3 add-on, fix that in the manifest/harness (not by skipping Firefox) and note how in `tests/e2e/harness.ts`.
 - [ ] **Step 6:** `pnpm e2e` → PASS in both browsers. `pnpm test` runs (no unit tests yet is fine: `--passWithNoTests`).
-- [ ] **Step 7:** `data/SOURCES.md` (where each snapshot came from, date/commit, licence). Commit `chore: scaffold glean`.
+- [ ] **Step 7:** `data/SOURCES.md` (where each snapshot came from, date/commit, licence). Commit `chore: scaffold wordfinch`.
 
 ### Task 2: Chinese data — pinyin, CC-CEDICT parser, data build
 
@@ -231,9 +231,9 @@ export function saveSettings(patch: unknown): Promise<void>;
 
 ```ts
 export interface StatusRecord { lang: string; key: string; status: Exclude<Status, "unknown">; updated: number }
-export interface StatusExport { format: "glean-statuses"; version: 1; statuses: StatusRecord[] }
+export interface StatusExport { format: "wordfinch-statuses"; version: 1; statuses: StatusRecord[] }
 export class StatusStore {
-  static open(dbName?: string): Promise<StatusStore>;          // default "glean"
+  static open(dbName?: string): Promise<StatusStore>;          // default "wordfinch"
   get(lang: string, keys: string[]): Promise<Map<string, Status>>;          // missing → "unknown"
   set(lang: string, changes: Record<string, Status>): Promise<Record<string, Status>>;  // returns previous; "unknown" deletes
   exportAll(): Promise<StatusExport>;
@@ -254,7 +254,7 @@ await s.set("zh", { 学习: "known", 中文: "learning" });
 expect(await s.get("zh", ["学习", "龘"])).toEqual(new Map([["学习", "known"], ["龘", "unknown"]]));
 expect(await s.set("zh", { 学习: "unknown" })).toEqual({ 学习: "known" });
 const ex = await s.exportAll(); await fresh.importAll(ex, "replace"); expect(await fresh.exportAll()).toEqual(ex);
-await expect(s.importAll({ format: "nope" }, "merge")).rejects.toThrow(/not a glean status export/);
+await expect(s.importAll({ format: "nope" }, "merge")).rejects.toThrow(/not a wordfinch status export/);
 // word list
 expect(parseWordList("学习\n<b>中文</b>\n\n学习")).toEqual(["学习", "中文"]);
 expect(parseWordList("1\t学习\txuéxí\n2\t中文\tzhōngwén", 1)).toEqual(["学习", "中文"]);
@@ -323,16 +323,16 @@ expect(await h({ type: "analyze", lang: "nope", texts: ["x"] }, {})).toEqual({ e
 
 **Interfaces:**
 - Consumes: `send`, `TabMessage`, `detectLanguage`, `loadSettings`, `computeScore`.
-- Produces (`scan.ts`): `class Scanner { constructor(root: Node, opts: { skipCode: boolean; onNodes(nodes: Text[]): void }); start(): void; stop(): void }` — collects eligible text nodes, visible ones first (IntersectionObserver on their parent elements), the rest in idle chunks of ≤ 200 nodes; MutationObserver reports added/changed text nodes; skip rules from Global Constraints plus anything inside `[data-glean-ui]`.
-- Produces (`highlights.ts`): `class HighlightLayer { constructor(settings: Settings); paint(node: Text, tokens: AnalyzedToken[]): void; forget(node: Text): void; restyle(settings: Settings): void; clear(): void }` — one `Highlight` per status named `glean-<status>` registered in `CSS.highlights`, a `<style data-glean-ui>` in `document.head` with `::highlight(glean-<status>) { text-decoration: underline 2px <colour>; text-underline-offset: 3px }`; statuses with colour null get no highlight. Detached nodes are forgotten on each paint pass.
+- Produces (`scan.ts`): `class Scanner { constructor(root: Node, opts: { skipCode: boolean; onNodes(nodes: Text[]): void }); start(): void; stop(): void }` — collects eligible text nodes, visible ones first (IntersectionObserver on their parent elements), the rest in idle chunks of ≤ 200 nodes; MutationObserver reports added/changed text nodes; skip rules from Global Constraints plus anything inside `[data-wordfinch-ui]`.
+- Produces (`highlights.ts`): `class HighlightLayer { constructor(settings: Settings); paint(node: Text, tokens: AnalyzedToken[]): void; forget(node: Text): void; restyle(settings: Settings): void; clear(): void }` — one `Highlight` per status named `wordfinch-<status>` registered in `CSS.highlights`, a `<style data-wordfinch-ui>` in `document.head` with `::highlight(wordfinch-<status>) { text-decoration: underline 2px <colour>; text-underline-offset: 3px }`; statuses with colour null get no highlight. Detached nodes are forgotten on each paint pass.
 - Produces (`controller.ts`): `class PageController { constructor(lang: string, settings: Settings); start(): void; stop(): void; tokensOf(node: Text): AnalyzedToken[] | undefined; allKeys(status?: Status): string[]; applyChanges(changes: Record<string, Status>): void; score(): Score }` — batches up to 100 nodes / 20 000 chars per `analyze`, keeps tokens per node in a `WeakMap`, sends `score` (debounced 1 s) after changes.
-- Content entry: if the host is in `disabledSites`, do nothing. Otherwise sample `document.body.textContent` (first 20 000 chars) with `detectLanguage`; if null, watch mutations with a cheap check of added text and start once Chinese appears (stop checking after 60 s or 50 000 chars inspected). Handles `statusesChanged`, `collectUnknown`, `getScore`. Sets `data-glean-lang` on `<html>` when active.
+- Content entry: if the host is in `disabledSites`, do nothing. Otherwise sample `document.body.textContent` (first 20 000 chars) with `detectLanguage`; if null, watch mutations with a cheap check of added text and start once Chinese appears (stop checking after 60 s or 50 000 chars inspected). Handles `statusesChanged`, `collectUnknown`, `getScore`. Sets `data-wordfinch-lang` on `<html>` when active.
 
 - [ ] **Step 1: Failing e2e tests** (both browsers unless noted):
-  - `zh page painted`: on `zh-simple.html` (contains 我想你们在家里学习中文), `CSS.highlights.get("glean-unknown").size` > 0 and a screenshot clip under 学习 contains pixels within ΔE of the red default.
-  - `status change repaints`: `send setStatus {学习: "known"}` from the background → within 2 s the ranges for 学习 move out of `glean-unknown`; in a second tab of the same page too.
+  - `zh page painted`: on `zh-simple.html` (contains 我想你们在家里学习中文), `CSS.highlights.get("wordfinch-unknown").size` > 0 and a screenshot clip under 学习 contains pixels within ΔE of the red default.
+  - `status change repaints`: `send setStatus {学习: "known"}` from the background → within 2 s the ranges for 学习 move out of `wordfinch-unknown`; in a second tab of the same page too.
   - `traditional keyed by simplified`: marking 学习 known also clears the underline of 學習 on `zh-traditional.html`.
-  - `english page untouched`: on `english.html`, after 3 s, no `data-glean-lang`, `CSS.highlights.size === 0`, and the background received zero `analyze` requests (count exposed by a test-only `globalThis.__gleanStats` in the background, enabled by build mode `test`).
+  - `english page untouched`: on `english.html`, after 3 s, no `data-wordfinch-lang`, `CSS.highlights.size === 0`, and the background received zero `analyze` requests (count exposed by a test-only `globalThis.__wordfinchStats` in the background, enabled by build mode `test`).
   - `long page stays responsive`: `long.html` (200 000 Han chars in paragraphs): a 50 ms `setInterval` in the page sees no gap > 250 ms during the first 10 s; the visible paragraphs are painted within 2 s.
   - `replaced nodes repainted`: `dynamic.html` replaces all its text nodes after 1 s (React-like); new nodes are painted, no console errors.
   - `editables untouched`: `editables.html` with Chinese in `input`, `textarea`, `[contenteditable]`, `<pre><code>`: no highlight range inside them; typing 你好 into the contenteditable yields exactly `你好` in its `textContent`.
@@ -351,12 +351,12 @@ expect(await h({ type: "analyze", lang: "nope", texts: ["x"] }, {})).toEqual({ e
 **Interfaces:**
 - Consumes: `PageController.tokensOf`, `send lookup / setStatus`, `Settings.popup`, `Settings.theme`.
 - Produces (`hit.ts`): `hitTest(x: number, y: number, tokensOf: (n: Text) => AnalyzedToken[] | undefined): { node: Text; token: AnalyzedToken; rect: DOMRect } | null` — `caretPositionFromPoint` (fallback `caretRangeFromPoint`), then checks the token's client rects actually contain the point.
-- Produces (`theme.ts`): `themeCss(settings: Settings): string` — CSS custom properties `--glean-<colour>`, `--glean-font`, `--glean-status-<status>`, `--glean-class-<1..5>`.
-- Popup is mounted once in a shadow root (`createShadowRootUi`, host has `data-glean-ui`). Shows: headword (reading segments coloured by class when `readings.colors !== "off"`), reading, all entries' senses (scrolls past 60 % of the viewport height), a frequency band from `Entry.frequency` (≥ 1000 "common", ≥ 50 "uncommon", else "rare"), the sentence around the word, status buttons with the current one highlighted. Keys while open: `1` unknown, `2` learning, `3` known, `t` tracked, `i` ignored, `Escape` close; only while the popup is open, and never when focus is in an editable.
+- Produces (`theme.ts`): `themeCss(settings: Settings): string` — CSS custom properties `--wordfinch-<colour>`, `--wordfinch-font`, `--wordfinch-status-<status>`, `--wordfinch-class-<1..5>`.
+- Popup is mounted once in a shadow root (`createShadowRootUi`, host has `data-wordfinch-ui`). Shows: headword (reading segments coloured by class when `readings.colors !== "off"`), reading, all entries' senses (scrolls past 60 % of the viewport height), a frequency band from `Entry.frequency` (≥ 1000 "common", ≥ 50 "uncommon", else "rare"), the sentence around the word, status buttons with the current one highlighted. Keys while open: `1` unknown, `2` learning, `3` known, `t` tracked, `i` ignored, `Escape` close; only while the popup is open, and never when focus is in an editable.
 - Triggers: pointer over a word while `hoverModifier` is held (or always, for `"none"`; never for `"off"`); click on a word not inside `a, button, label, [role=button], summary` when `popup.click`. Selecting text (≥ 1 char, ≤ 20 chars, inside eligible text) looks up the selection instead.
 
 - [ ] **Step 1: Failing tests:**
-  - unit: `themeCss(DEFAULT_SETTINGS)` contains `--glean-status-unknown: #f38ba8` and `--glean-class-2: #fab387`.
+  - unit: `themeCss(DEFAULT_SETTINGS)` contains `--wordfinch-status-unknown: #f38ba8` and `--wordfinch-class-2: #fab387`.
   - e2e `shift-hover opens popup`: Shift held, move to 学习 → popup shows `学习`, `xuéxí`, a sense containing `learn`.
   - e2e `click opens, link click navigates`: clicking 学习 opens the popup; clicking Chinese text inside `<a href="#x">` changes `location.hash` to `#x` and opens no popup.
   - e2e `key sets status`: with popup open, press `3` → underline of 学习 cleared; button "known" marked current.
@@ -374,12 +374,12 @@ expect(await h({ type: "analyze", lang: "nope", texts: ["x"] }, {})).toEqual({ e
 
 **Interfaces:**
 - Consumes: `AnalyzedToken.segments`, `Settings.readings`.
-- Produces (`highlights.ts`): additional highlights `glean-class-1..5` (colour set via `::highlight(glean-class-N) { color: ... }`) used for `colors: "always"`, and `glean-hover-class-N` filled only for the hovered word for `"hover"`.
-- Produces (`ruby.ts`): `class RubyLayer { apply(node: Text, tokens: AnalyzedToken[], mode: "unknown" | "all"): void; restoreAll(): void }` — replaces the text node with a fragment of text and `<ruby data-glean-ui-ruby><rb>字</rb><rt>zì</rt></ruby>` per segment, records the original node, and on restore puts the original back (if its replacement fragment's nodes are no longer in the document, drop the record silently). Ruby-wrapped words still get underlines (the controller re-registers the new text nodes).
+- Produces (`highlights.ts`): additional highlights `wordfinch-class-1..5` (colour set via `::highlight(wordfinch-class-N) { color: ... }`) used for `colors: "always"`, and `wordfinch-hover-class-N` filled only for the hovered word for `"hover"`.
+- Produces (`ruby.ts`): `class RubyLayer { apply(node: Text, tokens: AnalyzedToken[], mode: "unknown" | "all"): void; restoreAll(): void }` — replaces the text node with a fragment of text and `<ruby data-wordfinch-ui-ruby><rb>字</rb><rt>zì</rt></ruby>` per segment, records the original node, and on restore puts the original back (if its replacement fragment's nodes are no longer in the document, drop the record silently). Ruby-wrapped words still get underlines (the controller re-registers the new text nodes).
 - Settings changes (`storage.onChanged`) apply live: switching ruby off restores the page.
 
 - [ ] **Step 1: Failing e2e tests:**
-  - `colours always`: 学 of 学习 has `glean-class-2` coverage; screenshot pixel near peach.
+  - `colours always`: 学 of 学习 has `wordfinch-class-2` coverage; screenshot pixel near peach.
   - `colours hover`: no class highlights until Shift-hover over 学习, removed after leaving.
   - `ruby unknown only`: 学习 unknown → `<rt>` with `xué`; after marking known, its ruby disappears; known words never get ruby.
   - `ruby off restores page`: `document.body.innerHTML` after on→off equals the original.
@@ -400,12 +400,12 @@ expect(await h({ type: "analyze", lang: "nope", texts: ["x"] }, {})).toEqual({ e
   - "Mark remaining unknown as known" → `collectUnknown` → `setStatus` all to known; stores `{ tabId, previous }` in `storage.session` under `lastBulk`; an "Undo" button appears while `lastBulk` is for this tab and restores `previous`.
   - Per-site switch "Enabled on <host>" editing `disabledSites` (reload notice when switched on/off).
   - Link to options.
-- Options page sections: Appearance (theme colours, font, status colours with "no underline" checkbox), Popup (modifier, click), Reading aids (ruby mode, colours mode, five class colours), Pages (skip code, disabled sites list), Words (export statuses as file `glean-statuses-YYYY-MM-DD.json`, import file with merge/replace, import word list: paste box or file, column number, target status), About (licences: CC-CEDICT CC BY-SA 4.0, jieba MIT). Fields controlled by managed storage are shown disabled with "set by your system configuration".
+- Options page sections: Appearance (theme colours, font, status colours with "no underline" checkbox), Popup (modifier, click), Reading aids (ruby mode, colours mode, five class colours), Pages (skip code, disabled sites list), Words (export statuses as file `wordfinch-statuses-YYYY-MM-DD.json`, import file with merge/replace, import word list: paste box or file, column number, target status), About (licences: CC-CEDICT CC BY-SA 4.0, jieba MIT). Fields controlled by managed storage are shown disabled with "set by your system configuration".
 
 - [ ] **Step 1: Failing e2e tests:**
   - `toolbar shows score`: on `zh-simple.html` after marking 我 known, popup shows a percent equal to the content script's `getScore().percent`.
-  - `bulk known and undo`: "Mark remaining unknown as known" → page has no `glean-unknown` ranges; "Undo" → same ranges as before.
-  - `disable site`: switch off → after reload, no `data-glean-lang`.
+  - `bulk known and undo`: "Mark remaining unknown as known" → page has no `wordfinch-unknown` ranges; "Undo" → same ranges as before.
+  - `disable site`: switch off → after reload, no `data-wordfinch-lang`.
   - `options change applies live`: set unknown colour to `#89b4fa` → open page's underline pixel near blue without reload.
   - `export import round trip`: export, clear via replace with empty export, import the file → statuses restored.
   - `word list import`: paste `学习\n中文`, status known → both words lose their underline on an open page.
@@ -419,11 +419,11 @@ expect(await h({ type: "analyze", lang: "nope", texts: ["x"] }, {})).toEqual({ e
 - Create: `README.md`, `docs/ARCHITECTURE.md`, `scripts/sign-firefox.sh`
 
 **Interfaces:**
-- Produces: `nix build .#firefox` → `result/glean-firefox.zip` (unsigned xpi contents), `nix build .#chromium` → unpacked dir + zip; `nix flake check` runs the unit tests and the data build. Dependencies fetched with nixpkgs' pnpm dependency fetcher (fixed hash).
+- Produces: `nix build .#firefox` → `result/wordfinch-firefox.zip` (unsigned xpi contents), `nix build .#chromium` → unpacked dir + zip; `nix flake check` runs the unit tests and the data build. Dependencies fetched with nixpkgs' pnpm dependency fetcher (fixed hash).
 - `scripts/sign-firefox.sh`: `web-ext sign --channel unlisted` using `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` from the environment; prints the signed `.xpi` path.
 
 - [ ] **Step 1:** Packages + check; `nix build .#firefox .#chromium && nix flake check` succeed.
-- [ ] **Step 2:** README: what it does, install for Firefox (signing once with an AMO key, publishing the signed `.xpi` as a GitHub release, `ExtensionSettings` policy snippet with `install_url` and `force_installed`, matching the user's existing `firefox.nix` style; dev via `web-ext run`), Chromium (load unpacked / policy), settings from Nix via `policies."3rdparty".Extensions."glean@fdabb-gym-samuel"` (example setting the font and ruby mode), without Nix (`pnpm install && pnpm build`), data licences, how to add a language pack (the `LanguagePack` interface, where detectors go). `docs/ARCHITECTURE.md`: components, message types, data flow.
+- [ ] **Step 2:** README: what it does, install for Firefox (signing once with an AMO key, publishing the signed `.xpi` as a GitHub release, `ExtensionSettings` policy snippet with `install_url` and `force_installed`, matching the user's existing `firefox.nix` style; dev via `web-ext run`), Chromium (load unpacked / policy), settings from Nix via `policies."3rdparty".Extensions."wordfinch@fdabb-gym-samuel"` (example setting the font and ruby mode), without Nix (`pnpm install && pnpm build`), data licences, how to add a language pack (the `LanguagePack` interface, where detectors go). `docs/ARCHITECTURE.md`: components, message types, data flow.
 - [ ] **Step 3:** Full run: `pnpm test && pnpm build && pnpm e2e` in both browsers, all green; manual check in a real Firefox window with `web-ext run` on a Chinese site (e.g. a Wikipedia zh article) with screenshots.
 - [ ] **Step 4:** Commit `docs: readme, architecture, packaging`; merge `phase1` into `main` locally.
 

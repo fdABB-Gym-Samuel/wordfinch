@@ -9,7 +9,7 @@ import { LANGUAGES } from "../packs/detect";
 import { getPack } from "../packs/registry";
 import { sources, WorkerHost } from "../mt/host";
 
-const ALARM = "glean-anki-sync";
+const ALARM = "wordfinch-anki-sync";
 
 export default defineBackground(() => {
   let storeP: Promise<StatusStore> | null = null;
@@ -33,7 +33,7 @@ export default defineBackground(() => {
   };
 
   const link = new AnkiLink(() => {
-    const port = browser.runtime.connectNative("glean") as unknown as NativePort;
+    const port = browser.runtime.connectNative("wordfinch") as unknown as NativePort;
     // Chromium reports why a native port closed only through runtime.lastError, during onDisconnect.
     port.onDisconnect.addListener(() => {
       if (!port.error && browser.runtime.lastError) port.error = browser.runtime.lastError;

@@ -53,7 +53,7 @@
     {#if first}
       <div class="head">
         <span data-headword class="headword">
-          {#each first.segments as s}<span style={popup.colors === "off" || !s.cls ? "" : `color: var(--glean-class-${s.cls})`}>{s.text}</span>{/each}
+          {#each first.segments as s}<span style={popup.colors === "off" || !s.cls ? "" : `color: var(--wordfinch-class-${s.cls})`}>{s.text}</span>{/each}
         </span>
         {#if first.variants.length}<span class="variants">{first.variants.join(" ")}</span>{/if}
         <span class="reading">{first.reading}</span>
@@ -87,7 +87,7 @@
         <button
           data-status={b.status}
           class:current={popup.status === b.status}
-          style="--current: {popup.status === b.status ? 1 : 0}; --c: var(--glean-status-{b.status})"
+          style="--current: {popup.status === b.status ? 1 : 0}; --c: var(--wordfinch-status-{b.status})"
           onclick={() => popup.onStatus(b.status)}
         >{b.label} <kbd>{b.key}</kbd></button>
       {/each}
@@ -104,42 +104,42 @@
     overscroll-behavior: contain;
     padding: 12px 14px;
     border-radius: 10px;
-    border: 1px solid var(--glean-surface1);
-    background: var(--glean-base);
-    color: var(--glean-text);
-    font-family: var(--glean-font);
+    border: 1px solid var(--wordfinch-surface1);
+    background: var(--wordfinch-base);
+    color: var(--wordfinch-text);
+    font-family: var(--wordfinch-font);
     font-size: 14px;
     line-height: 1.45;
     box-shadow: 0 8px 28px rgb(0 0 0 / 0.35);
     text-align: left;
   }
   .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-  .headword { font-size: 28px; color: var(--glean-text); }
-  .variants { color: var(--glean-subtext0); font-size: 16px; }
-  .reading { color: var(--glean-subtext1); font-size: 16px; }
+  .headword { font-size: 28px; color: var(--wordfinch-text); }
+  .variants { color: var(--wordfinch-subtext0); font-size: 16px; }
+  .reading { color: var(--wordfinch-subtext1); font-size: 16px; }
   .right { margin-left: auto; display: flex; align-items: baseline; gap: 8px; }
-  .band { color: var(--glean-overlay1); font-size: 12px; }
-  .close { border: none; background: none; padding: 0 2px; font-size: 14px; color: var(--glean-overlay1); }
-  .close:hover { color: var(--glean-text); background: none; }
+  .band { color: var(--wordfinch-overlay1); font-size: 12px; }
+  .close { border: none; background: none; padding: 0 2px; font-size: 14px; color: var(--wordfinch-overlay1); }
+  .close:hover { color: var(--wordfinch-text); background: none; }
   .alt { margin-top: 6px; }
   ol { margin: 4px 0 0; padding-left: 20px; }
   li { margin: 1px 0; }
-  .none { color: var(--glean-subtext0); margin: 6px 0; }
-  .sentence { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--glean-surface0); color: var(--glean-subtext1); }
-  mark { background: none; color: var(--glean-text); font-weight: 600; }
+  .none { color: var(--wordfinch-subtext0); margin: 6px 0; }
+  .sentence { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--wordfinch-surface0); color: var(--wordfinch-subtext1); }
+  mark { background: none; color: var(--wordfinch-text); font-weight: 600; }
   .statuses { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   button {
     font: inherit;
     font-size: 12px;
     padding: 3px 8px;
     border-radius: 6px;
-    border: 1px solid var(--glean-surface1);
-    background: var(--glean-surface0);
-    color: var(--glean-text);
+    border: 1px solid var(--wordfinch-surface1);
+    background: var(--wordfinch-surface0);
+    color: var(--wordfinch-text);
     cursor: pointer;
   }
   button.current { border-color: var(--c); box-shadow: inset 0 -2px 0 var(--c); }
-  kbd { font: inherit; color: var(--glean-overlay1); }
-  .save { margin-top: 10px; font-size: 12px; color: var(--glean-green); }
-  .save button { border-color: var(--glean-green); }
+  kbd { font: inherit; color: var(--wordfinch-overlay1); }
+  .save { margin-top: 10px; font-size: 12px; color: var(--wordfinch-green); }
+  .save button { border-color: var(--wordfinch-green); }
 </style>

@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from conftest import call
-from glean_helper.protocol import read_message, write_message
+from wordfinch_helper.protocol import read_message, write_message
 
 
 def test_status_when_logged_out(server, data_dir):
@@ -40,8 +40,8 @@ def test_bad_password_is_a_readable_error(server, sync_server):
 
 
 def _spawn(data_dir, wait):
-    env = dict(os.environ, GLEAN_DATA=str(data_dir), GLEAN_OPEN_WAIT=str(wait))
-    return subprocess.Popen([sys.executable, "-m", "glean_helper"], env=env, cwd=Path(__file__).parent.parent,
+    env = dict(os.environ, WORDFINCH_DATA=str(data_dir), WORDFINCH_OPEN_WAIT=str(wait))
+    return subprocess.Popen([sys.executable, "-m", "wordfinch_helper"], env=env, cwd=Path(__file__).parent.parent,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
 
@@ -59,7 +59,7 @@ def test_second_helper_waits_then_reports_in_use(data_dir):
         t = time.time()
         r = _ask(second, "openCollection")
         assert time.time() - t >= 0.9
-        assert r == {"id": 7, "ok": False, "error": "collection in use by another glean helper"}
+        assert r == {"id": 7, "ok": False, "error": "collection in use by another wordfinch helper"}
         second.stdin.close()
         second.wait(timeout=10)
     finally:
@@ -72,3 +72,16 @@ def test_helper_exits_at_end_of_input(data_dir):
     assert _ask(p, "status")["ok"]
     p.stdin.close()
     assert p.wait(timeout=10) == 0
+
+
+def test_data_from_before_the_rename_is_moved(tmp_path, monkeypatch):
+    monkeypatch.delenv("WORDFINCH_DATA", raising=False)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    old = tmp_path / "glean"
+    old.mkdir()
+    (old / "collection.anki2").write_text("x")
+    from wordfinch_helper import paths
+    d = paths.data_dir()
+    assert d == tmp_path / "wordfinch"
+    assert (d / "collection.anki2").read_text() == "x"
+    assert not old.exists()

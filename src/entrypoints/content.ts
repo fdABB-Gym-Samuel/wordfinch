@@ -15,7 +15,7 @@ export default defineContentScript({
   cssInjectionMode: "ui",
   async main(ctx) {
     if (import.meta.env.MODE === "test") {
-      document.documentElement.dataset.glean = "ready";   // tests wait for this; release builds leave pages alone
+      document.documentElement.dataset.wordfinch = "ready";   // tests wait for this; release builds leave pages alone
       testRelay();
     }
 
@@ -32,13 +32,13 @@ export default defineContentScript({
       popup.onOpen = (el) => youtube?.onPopupOpen(el);
       popup.onClose = () => youtube?.onPopupClose();
       popup.cardExtras = async (el) => (youtube ? youtube.cardFor(el) : null);
-      popup.start().catch((e) => console.warn("glean: popup failed to start", e));
+      popup.start().catch((e) => console.warn("wordfinch: popup failed to start", e));
     };
 
-    // YouTube: glean's own subtitles (they're page text, so the reader above handles their words)
+    // YouTube: wordfinch's own subtitles (they're page text, so the reader above handles their words)
     let youtube: YouTubeController | null = null;
     const isYouTube = /(^|\.)youtube\.com$/.test(location.hostname)
-      || (import.meta.env.MODE === "test" && !!document.querySelector("#movie_player[data-glean-fake]"));
+      || (import.meta.env.MODE === "test" && !!document.querySelector("#movie_player[data-wordfinch-fake]"));
     if (isYouTube) {
       youtube = new YouTubeController(settings, { startPage: start, preset: (node, tokens) => controller?.preset(node, tokens) });
       youtube.start();
@@ -96,9 +96,9 @@ function watchForLanguage(start: (lang: string) => void) {
 /** Test builds only: lets end-to-end tests talk to the background from page script. */
 function testRelay() {
   addEventListener("message", async (e) => {
-    if (e.source !== window || !e.data?.gleanTest) return;
+    if (e.source !== window || !e.data?.wordfinchTest) return;
     const res = await browser.runtime.sendMessage(e.data.req);
-    postMessage({ gleanTestReply: e.data.gleanTest, res }, "*");
+    postMessage({ wordfinchTestReply: e.data.wordfinchTest, res }, "*");
   });
 }
 

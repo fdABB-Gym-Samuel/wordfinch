@@ -19,7 +19,7 @@
   <h2>YouTube</h2>
   <label class="row"><input type="checkbox" data-setting="youtube.enabled" checked={settings.youtube.enabled}
     disabled={locked("youtube.enabled")} onchange={(e) => save("youtube.enabled", checked(e))} />
-    glean's subtitles on videos with Chinese subtitles {@render lock("youtube.enabled")}</label>
+    Wordfinch's subtitles on videos with Chinese subtitles {@render lock("youtube.enabled")}</label>
   <label class="row">Translation line
     <select data-setting="youtube.translation" value={settings.youtube.translation} disabled={locked("youtube.translation")}
       onchange={(e) => save("youtube.translation", value(e))}>
@@ -57,6 +57,6 @@
 </section>
 
 <style>
-  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--glean-surface0); border-radius: 10px; background: var(--glean-mantle); }
+  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--wordfinch-surface0); border-radius: 10px; background: var(--wordfinch-mantle); }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 </style>

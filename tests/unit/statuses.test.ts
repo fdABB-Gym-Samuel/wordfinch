@@ -31,7 +31,7 @@ test("export and import round-trip", async () => {
 
 test("merge keeps existing words, replace drops them", async () => {
   await s.set("zh", { 旧: "known" });
-  const other = { format: "glean-statuses", version: 1, statuses: [{ lang: "zh", key: "新", status: "learning", updated: 1 }] };
+  const other = { format: "wordfinch-statuses", version: 1, statuses: [{ lang: "zh", key: "新", status: "learning", updated: 1 }] };
   await s.importAll(other, "merge");
   expect((await s.get("zh", ["旧", "新"]))).toEqual(new Map([["旧", "known"], ["新", "learning"]]));
   await s.importAll(other, "replace");
@@ -40,8 +40,8 @@ test("merge keeps existing words, replace drops them", async () => {
 
 test("bad imports are rejected with a readable message and change nothing", async () => {
   await s.set("zh", { 学习: "known" });
-  await expect(s.importAll({ format: "nope" }, "replace")).rejects.toThrow(/not a glean status export/);
-  await expect(s.importAll({ format: "glean-statuses", version: 1, statuses: [{ lang: "zh", key: "x", status: "great" }] }, "replace"))
+  await expect(s.importAll({ format: "nope" }, "replace")).rejects.toThrow(/not a wordfinch status export/);
+  await expect(s.importAll({ format: "wordfinch-statuses", version: 1, statuses: [{ lang: "zh", key: "x", status: "great" }] }, "replace"))
     .rejects.toThrow(/status/);
   expect((await s.get("zh", ["学习"])).get("学习")).toBe("known");
 });

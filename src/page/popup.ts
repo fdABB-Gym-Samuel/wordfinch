@@ -45,12 +45,12 @@ export class PopupController {
 
   async start(): Promise<void> {
     this.ui = await createShadowRootUi(this.ctx, {
-      name: "glean-ui",
+      name: "wordfinch-ui",
       position: "overlay",
       anchor: "html",
       append: "last",
       onMount: (container, shadow, host) => {
-        host.dataset.gleanUi = "";
+        host.dataset.wordfinchUi = "";
         this.themeStyle = document.createElement("style");
         shadow.prepend(this.themeStyle);
         return mount(WordPopup, { target: container, props: { popup: this.state } });

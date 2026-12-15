@@ -80,7 +80,7 @@ def test_a_choice_still_works_after_the_helper_restarted(devices, sync_server):
     r = sync(b)
     assert r["fullSync"] == "upload" or r["fullSync"] == "both"
     assert r["localCards"] == 1                                  # shown next to the choice
-    from glean_helper.server import Server
+    from wordfinch_helper.server import Server
     b.close()
     fresh = Server()                                             # the helper was closed and started again
     try:
@@ -101,7 +101,7 @@ def test_media_is_not_synced(server, monkeypatch):
     monkeypatch.setattr(col, "sync_collection", spy)
     import json
     (server.collection().path and None)
-    from glean_helper import paths
+    from wordfinch_helper import paths
     paths.auth_path().write_text(json.dumps({"hkey": "x", "endpoint": "http://127.0.0.1:9/"}))
     sync(server)
     assert seen["media"] is False                     # off unless the extension says so

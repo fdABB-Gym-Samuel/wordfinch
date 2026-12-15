@@ -15,7 +15,7 @@ interface NodeState { text: string; tokens: AnalyzedToken[] }
 export class PageController {
   private scanner: Scanner;
   private words: WordLayer;
-  /** Analysed page text nodes (the page's own nodes; emptied once glean's word elements stand in for them). */
+  /** Analysed page text nodes (the page's own nodes; emptied once wordfinch's word elements stand in for them). */
   private state = new Map<Text, NodeState>();
   private queue: Text[] = [];
   private busy = false;
@@ -44,7 +44,7 @@ export class PageController {
   }
 
   start(): void {
-    document.documentElement.dataset.gleanLang = this.lang;
+    document.documentElement.dataset.wordfinchLang = this.lang;
     this.scanner.start();
   }
 
@@ -54,7 +54,7 @@ export class PageController {
     this.io.disconnect();
     this.words.destroy();
     this.state.clear();
-    delete document.documentElement.dataset.gleanLang;
+    delete document.documentElement.dataset.wordfinchLang;
   }
 
   updateSettings(settings: Settings): void {
@@ -62,7 +62,7 @@ export class PageController {
     this.words.restyle(settings);
   }
 
-  /** The word under an event target, if glean marked it. */
+  /** The word under an event target, if wordfinch marked it. */
   wordAt(target: EventTarget | null): { el: HTMLElement; info: WordInfo } | null {
     return this.words.wordAt(target);
   }
@@ -78,7 +78,7 @@ export class PageController {
     this.words.wrap(node, this.state.get(node)!.tokens);   // now: it's on screen (a subtitle line), no need to wait to see
   }
 
-  /** Whether a text node is part of text glean has read (for selections). */
+  /** Whether a text node is part of text wordfinch has read (for selections). */
   owns(node: Node): boolean {
     return (node instanceof Text && (this.state.has(node) || this.words.ours.has(node))) || !!node.parentElement?.closest(WORD_TAG);
   }
@@ -131,7 +131,7 @@ export class PageController {
 
   private onNodes(nodes: Text[]) {
     for (const n of nodes) {
-      // the page put new text into a node glean had stood in for: drop glean's copy, read it again
+      // the page put new text into a node wordfinch had stood in for: drop wordfinch's copy, read it again
       if (this.words.isWrapped(n)) this.words.unwrap(n, false);
       this.state.delete(n);
     }
@@ -161,7 +161,7 @@ export class PageController {
         } catch (e) {
           // e.g. the background was restarting: try the same text again, a bit later each time
           this.failures++;
-          console.warn(`glean: analyse failed (attempt ${this.failures})`, e);
+          console.warn(`wordfinch: analyse failed (attempt ${this.failures})`, e);
           if (this.failures > MAX_RETRIES) { this.failures = 0; continue; }
           this.queue.unshift(...batch);
           await new Promise((r) => setTimeout(r, 250 * 2 ** (this.failures - 1)));

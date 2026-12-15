@@ -4,10 +4,10 @@
   // Responsiveness probe: the longest gap between 50 ms ticks.
   window.__maxGap = 0;
   let last = performance.now();
-  // Counted only once glean is active (the page's own parsing and layout come before that).
+  // Counted only once wordfinch is active (the page's own parsing and layout come before that).
   setInterval(() => {
     const now = performance.now();
-    if (document.documentElement.dataset.gleanLang) window.__maxGap = Math.max(window.__maxGap, now - last);
+    if (document.documentElement.dataset.wordfinchLang) window.__maxGap = Math.max(window.__maxGap, now - last);
     last = now;
   }, 50);
 </script></head>

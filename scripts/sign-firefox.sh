@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 : "${AMO_JWT_ISSUER:?set AMO_JWT_ISSUER (AMO API key)}"
 : "${AMO_JWT_SECRET:?set AMO_JWT_SECRET (AMO API secret)}"
 
-out=$(nix build .#glean --no-link --print-out-paths)
+out=$(nix build .#wordfinch --no-link --print-out-paths)
 mkdir -p dist
 # The build bundles and minifies, so Mozilla's reviewers get the source too.
 git archive --format=zip -o dist/source.zip HEAD

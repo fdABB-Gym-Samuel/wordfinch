@@ -81,7 +81,7 @@
     <span class="muted">understood</span>
   </div>
   {#if video?.state === "none"}
-    <p class="muted" data-video-note>This video has no Chinese subtitles, so glean leaves it alone.</p>
+    <p class="muted" data-video-note>This video has no Chinese subtitles, so Wordfinch leaves it alone.</p>
   {/if}
   <p data-unknown class="muted">
     {#if score && score.total}{score.unknownUnique} unknown words on this page{:else}No text in a supported language here.{/if}

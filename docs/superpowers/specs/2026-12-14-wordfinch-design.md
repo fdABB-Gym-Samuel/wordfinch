@@ -1,12 +1,12 @@
-# glean — design
+# wordfinch — design
 
 A browser extension for Firefox and Chromium that turns the web into study
 material: every word on a page or in a video's subtitles is clickable,
 coloured by how well you know it, and can become an Anki card in one click.
 It does what Migaku does, without an account, a server or a subscription.
 
-"glean" is a working name (gleaning words from what you read and watch);
-renaming is cheap until it is published.
+"Wordfinch" is the name (like a finch, it picks up words from what you read and watch).
+It was built as "glean" (a working name; Mozilla's telemetry library is also called Glean).
 
 ## Why
 
@@ -104,7 +104,7 @@ default word splitter; CC-CEDICT + jieba frequencies for the Chinese pack.
                   segmentation, saved cards — IndexedDB)
                         │ native messaging (phase 2)
                         ▼
-                 glean-helper (Python, anki library)
+                 wordfinch-helper (Python, anki library)
                  own collection ◄──── AnkiWeb sync ────► other devices
 ```
 
@@ -168,13 +168,13 @@ interface. Fields (names indicative):
   of the page (IntersectionObserver); text far off-screen is done lazily.
 - **Underlines, like Migaku (user's decision, after phase 1 first used the
   CSS Custom Highlight API):** each word near the viewport is wrapped in a
-  `<glean-word data-glean-key data-glean-status>` element with its own
+  `<wordfinch-word data-wordfinch-key data-wordfinch-status>` element with its own
   underline (a 2px background line inset 1px at each end, so neighbouring
   words' lines don't join and nothing moves). The Highlight API couldn't
   separate adjacent words. The page's own text node stays in place, emptied,
-  with glean's copy inserted before it: when the page changes that node
-  (frameworks update text in place) glean rebuilds its copy, and when the
-  page removes it glean removes its copy too.
+  with wordfinch's copy inserted before it: when the page changes that node
+  (frameworks update text in place) wordfinch rebuilds its copy, and when the
+  page removes it wordfinch removes its copy too.
 - **Ruby (pinyin above words):** one reading per character (user's decision),
   inside the word element, so a word's characters still belong to one word.
   Modes: off / unknown words only / all. "On hover" shows the reading in the
@@ -209,10 +209,10 @@ and later Anki settings.
 
 ## Phase 2: Anki
 
-- **glean-helper:** Python, nixpkgs' `anki` library (as anki-bar does). A
+- **wordfinch-helper:** Python, nixpkgs' `anki` library (as anki-bar does). A
   native messaging host (stdin/stdout, length-prefixed JSON), started by the
   browser when the extension connects and exiting when it disconnects.
-  Own data directory `$XDG_DATA_HOME/glean` (collection, AnkiWeb key, 0700).
+  Own data directory `$XDG_DATA_HOME/wordfinch` (collection, AnkiWeb key, 0700).
 - **Commands:** login (AnkiWeb user/password → stored key), status, sync
   (normal sync; full download automatic when the local collection is empty;
   other full-sync cases reported to the extension for the user to choose,
@@ -220,14 +220,14 @@ and later Anki settings.
 - **Sync timing:** when the browser starts, after cards are added, every N
   minutes while the browser runs (default 30), and on a button.
 - **Statuses from Anki:** configured note types and their word field (as
-  anki-bar's mappings; inferred for glean's own note type). For each word:
+  anki-bar's mappings; inferred for wordfinch's own note type). For each word:
   any card with interval ≥ 21 days (configurable) → known; any other card
   (new, learning, young) → learning; suspended-only → as set by the user.
   Anki-derived statuses win over manual ones for learning/known; tracked
   and ignored stay manual. The extension caches the result.
-- **Adding cards:** a "glean" note type created on first use (fields: Word,
+- **Adding cards:** a "wordfinch" note type created on first use (fields: Word,
   Reading, Meaning, Sentence, SentenceTranslation, Screenshot, Audio,
-  Source), in a configured deck (default "glean"). Cards saved while
+  Source), in a configured deck (default "wordfinch"). Cards saved while
   logged out, offline or with the helper missing are queued in IndexedDB and
   sent on the next successful sync.
 - **Shared code with anki-bar:** the sync and full-sync handling is copied
@@ -323,14 +323,14 @@ and later Anki settings.
 - **Bulk marking:** phase 1 has "mark all remaining unknown words on this
   page as known" (with undo) and "import a word list" (text, one word per
   line, or a column of a CSV/TSV). Generic, works for any pack.
-- **Mapping Anki notes to words:** glean keeps its own mappings (same idea
+- **Mapping Anki notes to words:** wordfinch keeps its own mappings (same idea
   and format as anki-bar's, copied, not read from anki-bar): per note type,
   the field holding the plain word. Defaults ship for HSKStory (`Hanzi`)
-  and glean's own note type; other note types are configured. Field values
+  and wordfinch's own note type; other note types are configured. Field values
   are stripped of HTML and normalised by the pack (Chinese: to simplified).
   Words from Anki that the segmenter doesn't know (set phrases) are added to
   a user dictionary the segmenter uses, so they line up with page tokens.
-- **glean note type:** one recognition card per note (front: sentence with
+- **wordfinch note type:** one recognition card per note (front: sentence with
   the word highlighted, plus screenshot; back: word, reading, meaning,
   sentence translation, audio). Displays in anki-bar through its normal
   rendering of unmapped note types; a mapping for it can be added to
@@ -338,7 +338,7 @@ and later Anki settings.
 
 ## Calls I made (not discussed with the user)
 
-- The working name "glean".
+- The working name "wordfinch".
 - WXT + TypeScript + Svelte 5; pnpm.
 - Popup trigger: Shift + hover, or click on non-link text.
 - Statuses keyed by simplified form for Chinese.

@@ -1,4 +1,4 @@
-// glean's subtitles on YouTube: loads the target-language track through the player, draws the
+// Wordfinch's subtitles on YouTube: loads the target-language track through the player, draws the
 // line inside the player as ordinary page text (so the word layer underlines it and the popup
 // works on it), and keeps it in step with the video.
 import { send, type AnalyzedToken } from "../core/messages";
@@ -14,7 +14,7 @@ import { mozillaLang } from "../mt/models";
 /** Pack bcp47 → does a YouTube language code belong to it? ("zh" matches zh, zh-Hans, zh-TW, …) */
 const belongs = (code: string, bcp47: string) => code === bcp47 || code.startsWith(bcp47 + "-");
 
-/** The best track for one of glean's languages: manual before auto-generated. */
+/** The best track for one of Wordfinch's languages: manual before auto-generated. */
 export function pickTrack(tracks: Track[]): { track: Track; lang: string } | null {
   for (const l of LANGUAGES) {
     const mine = tracks.filter((t) => belongs(t.languageCode, l.id));
@@ -26,51 +26,51 @@ export function pickTrack(tracks: Track[]): { track: Track; lang: string } | nul
 
 const STYLE = `
 .ytp-caption-window-container, .caption-window { display: none !important; }
-[data-glean-subs] { position: absolute; left: 0; right: 0; bottom: 11%; z-index: 60; text-align: center; pointer-events: none; }
-[data-glean-subs][data-placed] { right: auto; bottom: auto; width: max-content; max-width: 92%; transform: translateX(-50%); }
-[data-glean-subs][data-placed] [data-glean-line], [data-glean-subs][data-placed] [data-glean-translation] { max-width: 100%; }
-[data-glean-subs][hidden] { display: none; }
-[data-glean-grip] { pointer-events: auto; position: absolute; left: -26px; top: 50%; transform: translateY(-50%); width: 20px; height: 34px;
+[data-wordfinch-subs] { position: absolute; left: 0; right: 0; bottom: 11%; z-index: 60; text-align: center; pointer-events: none; }
+[data-wordfinch-subs][data-placed] { right: auto; bottom: auto; width: max-content; max-width: 92%; transform: translateX(-50%); }
+[data-wordfinch-subs][data-placed] [data-wordfinch-line], [data-wordfinch-subs][data-placed] [data-wordfinch-translation] { max-width: 100%; }
+[data-wordfinch-subs][hidden] { display: none; }
+[data-wordfinch-grip] { pointer-events: auto; position: absolute; left: -26px; top: 50%; transform: translateY(-50%); width: 20px; height: 34px;
   display: grid; place-items: center; border-radius: 6px; background: rgba(8, 8, 8, .78); color: #ddd; font: 16px sans-serif;
   cursor: grab; opacity: 0; transition: opacity .15s; touch-action: none; user-select: none; }
-[data-glean-subs]:hover [data-glean-grip], [data-glean-grip][data-dragging] { opacity: 1; }
-[data-glean-grip][data-dragging] { cursor: grabbing; }
-[data-glean-wrap] { position: relative; display: inline-block; max-width: 100%; }
-[data-glean-line], [data-glean-translation] { pointer-events: auto; display: inline-block; max-width: 92%; border-radius: 6px;
-  background: rgba(8, 8, 8, .78); color: #fff; padding: 2px 12px; font-family: var(--glean-font, sans-serif); }
-[data-glean-line] { font-size: var(--glean-sub-size, 26px); line-height: 1.7; }
-[data-glean-line]:empty, [data-glean-translation]:empty { display: none; }
-[data-glean-translation] { display: block; width: fit-content; margin: 6px auto 0; font-size: calc(var(--glean-sub-size, 26px) * .62); color: #e6e6e6; }
-[data-glean-subs][data-mode="blurred"] [data-glean-translation]:not(:hover) { filter: blur(6px); }
-[data-glean-subs][data-mode="hidden"] [data-glean-translation] { display: none; }
+[data-wordfinch-subs]:hover [data-wordfinch-grip], [data-wordfinch-grip][data-dragging] { opacity: 1; }
+[data-wordfinch-grip][data-dragging] { cursor: grabbing; }
+[data-wordfinch-wrap] { position: relative; display: inline-block; max-width: 100%; }
+[data-wordfinch-line], [data-wordfinch-translation] { pointer-events: auto; display: inline-block; max-width: 92%; border-radius: 6px;
+  background: rgba(8, 8, 8, .78); color: #fff; padding: 2px 12px; font-family: var(--wordfinch-font, sans-serif); }
+[data-wordfinch-line] { font-size: var(--wordfinch-sub-size, 26px); line-height: 1.7; }
+[data-wordfinch-line]:empty, [data-wordfinch-translation]:empty { display: none; }
+[data-wordfinch-translation] { display: block; width: fit-content; margin: 6px auto 0; font-size: calc(var(--wordfinch-sub-size, 26px) * .62); color: #e6e6e6; }
+[data-wordfinch-subs][data-mode="blurred"] [data-wordfinch-translation]:not(:hover) { filter: blur(6px); }
+[data-wordfinch-subs][data-mode="hidden"] [data-wordfinch-translation] { display: none; }
 /* "only lines with unknown words": hidden until its words are known to include an unknown one */
-[data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])),
-[data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])) + [data-glean-translation] { visibility: hidden; }
-[data-glean-transcript] { margin: 0 0 16px; border: 1px solid rgba(128, 128, 128, .35); border-radius: 12px; overflow: hidden;
-  font-family: var(--glean-font, sans-serif); color: #0f0f0f; }
+[data-wordfinch-subs][data-show="unknown"] [data-wordfinch-line]:not(:has(wordfinch-word[data-wordfinch-status="unknown"])),
+[data-wordfinch-subs][data-show="unknown"] [data-wordfinch-line]:not(:has(wordfinch-word[data-wordfinch-status="unknown"])) + [data-wordfinch-translation] { visibility: hidden; }
+[data-wordfinch-transcript] { margin: 0 0 16px; border: 1px solid rgba(128, 128, 128, .35); border-radius: 12px; overflow: hidden;
+  font-family: var(--wordfinch-font, sans-serif); color: #0f0f0f; }
 /* YouTube's dark theme (set from the page's own look: YouTube doesn't expose usable colour variables) */
-[data-glean-transcript][data-theme="dark"] { color: #f1f1f1; }
-[data-glean-transcript] header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px;
+[data-wordfinch-transcript][data-theme="dark"] { color: #f1f1f1; }
+[data-wordfinch-transcript] header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px;
   border-bottom: 1px solid rgba(128, 128, 128, .25); }
-[data-glean-transcript] header [data-glean-score] { flex: 1; }
-[data-glean-transcript] button { font: inherit; font-size: 12px; cursor: pointer; background: none; border: 1px solid rgba(128, 128, 128, .5);
+[data-wordfinch-transcript] header [data-wordfinch-score] { flex: 1; }
+[data-wordfinch-transcript] button { font: inherit; font-size: 12px; cursor: pointer; background: none; border: 1px solid rgba(128, 128, 128, .5);
   border-radius: 6px; padding: 2px 8px; color: inherit; }
-[data-glean-transcript] ol { list-style: none; margin: 0; padding: 4px 0; max-height: 45vh; overflow-y: auto; }
-[data-glean-transcript][data-collapsed] ol { display: none; }
-[data-glean-transcript] li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 4px 12px; font-size: 18px; line-height: 1.7; }
-[data-glean-transcript] li[data-current] { background: rgba(128, 128, 128, .18); }
-[data-glean-transcript] [data-glean-time] { border: none; padding: 0; opacity: .7; align-self: start; margin-top: .45em; }
-[data-glean-transcript] .glean-tr { grid-column: 2; font-size: 13px; opacity: .75; line-height: 1.4; }
-[data-glean-transcript] .glean-tr:empty { display: none; }
-[data-glean-transcript] [data-glean-status] { padding: 4px 12px; font-size: 12px; opacity: .8; }
-[data-glean-toast] { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 61; pointer-events: none;
+[data-wordfinch-transcript] ol { list-style: none; margin: 0; padding: 4px 0; max-height: 45vh; overflow-y: auto; }
+[data-wordfinch-transcript][data-collapsed] ol { display: none; }
+[data-wordfinch-transcript] li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 4px 12px; font-size: 18px; line-height: 1.7; }
+[data-wordfinch-transcript] li[data-current] { background: rgba(128, 128, 128, .18); }
+[data-wordfinch-transcript] [data-wordfinch-time] { border: none; padding: 0; opacity: .7; align-self: start; margin-top: .45em; }
+[data-wordfinch-transcript] .wordfinch-tr { grid-column: 2; font-size: 13px; opacity: .75; line-height: 1.4; }
+[data-wordfinch-transcript] .wordfinch-tr:empty { display: none; }
+[data-wordfinch-transcript] [data-wordfinch-status] { padding: 4px 12px; font-size: 12px; opacity: .8; }
+[data-wordfinch-toast] { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 61; pointer-events: none;
   background: rgba(8, 8, 8, .8); color: #fff; padding: 4px 12px; border-radius: 6px; font: 14px sans-serif; }
 `;
 
 const MODES = ["shown", "blurred", "hidden"] as const;
 
-/** What glean did on this video, for the browser console (filter on "glean"). */
-const log = (msg: string) => console.info(`glean (YouTube): ${msg}`);
+/** What Wordfinch did on this video, for the browser console (filter on "wordfinch"). */
+const log = (msg: string) => console.info(`wordfinch (YouTube): ${msg}`);
 
 /** Whether a key event goes to an editor (also inside shadow DOM). */
 function typingIn(e: Event): boolean {
@@ -79,7 +79,7 @@ function typingIn(e: Event): boolean {
 }
 
 export interface YouTubeHooks {
-  /** Start glean's page reader for this language (subtitles are page text). */
+  /** Start Wordfinch's page reader for this language (subtitles are page text). */
   startPage(lang: string): void;
   /** Give the page reader a subtitle line's analysis ahead of time (so words and pinyin show at once). */
   preset?(node: Text, tokens: AnalyzedToken[]): void;
@@ -112,10 +112,10 @@ export class YouTubeController {
   private abort = new AbortController();
   lang: string | null = null;
   videoId: string | null = null;
-  /** For the toolbar: null off a watch page, "loading", "none" (no subtitles glean can use), "shown". */
+  /** For the toolbar: null off a watch page, "loading", "none" (no subtitles Wordfinch can use), "shown". */
   state: "loading" | "none" | "shown" | null = null;
   private recording = false;
-  /** glean's subtitles hidden for this video (h, or the transcript's button); back on the next video. */
+  /** Wordfinch's subtitles hidden for this video (h, or the transcript's button); back on the next video. */
   private hidden = false;
   private themeObserver: MutationObserver | null = null;
   private watched: string | null = null;
@@ -194,7 +194,7 @@ export class YouTubeController {
       }
       case "h":
         this.setHidden(!this.hidden);
-        this.toast(this.hidden ? "glean's subtitles hidden for this video (h to show)" : "glean's subtitles shown");
+        this.toast(this.hidden ? "wordfinch's subtitles hidden for this video (h to show)" : "wordfinch's subtitles shown");
         break;
       case "e": {
         const next = MODES[(MODES.indexOf(this.settings.youtube.translationMode) + 1) % MODES.length];
@@ -213,7 +213,7 @@ export class YouTubeController {
   private setHidden(hidden: boolean) {
     this.hidden = hidden;
     if (this.box) this.box.hidden = hidden;
-    const b = this.panel?.querySelector<HTMLButtonElement>("[data-glean-hide-subs]");
+    const b = this.panel?.querySelector<HTMLButtonElement>("[data-wordfinch-hide-subs]");
     if (b) b.textContent = hidden ? "Show subtitles" : "Hide subtitles";
   }
 
@@ -281,11 +281,11 @@ export class YouTubeController {
   private toast(text: string) {
     const player = this.box?.parentElement;
     if (!player) return;
-    let el = player.querySelector<HTMLElement>("[data-glean-toast]");
+    let el = player.querySelector<HTMLElement>("[data-wordfinch-toast]");
     if (!el) {
       el = document.createElement("div");
-      el.dataset.gleanToast = "";
-      el.dataset.gleanUi = "";
+      el.dataset.wordfinchToast = "";
+      el.dataset.wordfinchUi = "";
       player.append(el);
     }
     el.textContent = text;
@@ -317,16 +317,16 @@ export class YouTubeController {
     url.searchParams.set("t", `${Math.floor(line.start)}s`);
     const translation = this.settings.youtube.translationMode === "hidden" ? "" : tr?.text ?? "";   // only a shown translation
     const media: { field: string; name: string; data: string }[] = [];
-    const stem = `glean-${this.videoId ?? "video"}-${Math.round(line.start * 1000)}`;
-    try { media.push({ field: "Screenshot", name: `${stem}.webp`, data: await screenshot(this.video) }); } catch (e) { console.warn(`glean: no screenshot: ${e}`); }
+    const stem = `wordfinch-${this.videoId ?? "video"}-${Math.round(line.start * 1000)}`;
+    try { media.push({ field: "Screenshot", name: `${stem}.webp`, data: await screenshot(this.video) }); } catch (e) { console.warn(`wordfinch: no screenshot: ${e}`); }
     // the recording plays the line (no auto-pause, no keys meanwhile); afterwards the video is as it was
     this.recording = true;
-    try { media.push({ field: "Audio", name: `${stem}.webm`, data: await this.bridge.record(line.start, line.end) }); } catch (e) { console.warn(`glean: no audio: ${e}`); }
+    try { media.push({ field: "Audio", name: `${stem}.webm`, data: await this.bridge.record(line.start, line.end) }); } catch (e) { console.warn(`wordfinch: no audio: ${e}`); }
     finally { this.recording = false; this.lastT = -1; }
     return { sentence: line.text, translation, url: url.href, title: this.title, media };
   }
 
-  /** Whether an element is part of glean's subtitles. */
+  /** Whether an element is part of Wordfinch's subtitles. */
   contains(el: Element | null): boolean {
     return !!el && !!this.box?.contains(el);
   }
@@ -345,11 +345,11 @@ export class YouTubeController {
   }
 
   private onWatchPage(): boolean {
-    if (import.meta.env.MODE === "test" && document.querySelector("#movie_player[data-glean-fake]")) return true;
+    if (import.meta.env.MODE === "test" && document.querySelector("#movie_player[data-wordfinch-fake]")) return true;
     return location.pathname === "/watch";
   }
 
-  /** Load glean's subtitles for the video in the URL. A second call for the same video does nothing
+  /** Load Wordfinch's subtitles for the video in the URL. A second call for the same video does nothing
    *  (YouTube announces the first video as a navigation too) unless forced (settings changed). */
   private async load(force = false): Promise<void> {
     const wanted = new URLSearchParams(location.search).get("v");
@@ -376,7 +376,7 @@ export class YouTubeController {
     if (stale()) return;
     const pick = info ? pickTrack(info.tracks) : null;
     log(info ? `tracks: ${info.tracks.map((t) => t.languageCode + (t.kind === "asr" ? " (auto)" : "")).join(", ") || "none"}` : "the player didn't answer");
-    if (!info || !pick) { this.state = "none"; return; }   // no subtitles in a language glean knows: leave YouTube's alone
+    if (!info || !pick) { this.state = "none"; return; }   // no subtitles in a language Wordfinch knows: leave YouTube's alone
     log(`using ${pick.track.languageCode}${pick.track.kind === "asr" ? " (auto-generated)" : ""}`);
 
     let lines: Line[] = [];
@@ -436,31 +436,31 @@ export class YouTubeController {
     const video = player?.querySelector("video");
     if (!player || !video) return;
     this.style = document.createElement("style");
-    this.style.dataset.gleanUi = "";
+    this.style.dataset.wordfinchUi = "";
     this.style.textContent = STYLE;
     document.head.append(this.style);
 
     this.box = document.createElement("div");
-    this.box.dataset.gleanSubs = "";
+    this.box.dataset.wordfinchSubs = "";
     this.box.dataset.mode = this.settings.youtube.translationMode;
     this.box.dataset.show = this.settings.youtube.showSubs;
     this.lineEl = document.createElement("div");
-    this.lineEl.dataset.gleanLine = "";
+    this.lineEl.dataset.wordfinchLine = "";
     this.lineEl.lang = this.lang ?? "";
     this.trEl = document.createElement("div");
-    this.trEl.dataset.gleanTranslation = "";
-    this.trEl.dataset.gleanUi = "";   // not for the page reader: it's the other language
+    this.trEl.dataset.wordfinchTranslation = "";
+    this.trEl.dataset.wordfinchUi = "";   // not for the page reader: it's the other language
     const grip = document.createElement("div");
-    grip.dataset.gleanGrip = "";
-    grip.dataset.gleanUi = "";
+    grip.dataset.wordfinchGrip = "";
+    grip.dataset.wordfinchUi = "";
     grip.title = "Drag to move the subtitles";
     grip.textContent = "⠿";
     const wrap = document.createElement("div");
-    wrap.dataset.gleanWrap = "";
+    wrap.dataset.wordfinchWrap = "";
     wrap.append(grip, this.lineEl);
     this.box.append(wrap, this.trEl);
     this.box.hidden = this.hidden;
-    // clicks on the subtitles are for glean, not for the player (which would pause or go fullscreen)
+    // clicks on the subtitles are for wordfinch, not for the player (which would pause or go fullscreen)
     for (const type of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup"]) {
       this.box.addEventListener(type, (e) => e.stopPropagation());
     }
@@ -468,7 +468,7 @@ export class YouTubeController {
     this.place();
     this.makeDraggable(grip, player);
     this.ro = new ResizeObserver(() => {
-      player.style.setProperty("--glean-sub-size", `${Math.max(16, Math.round(player.clientHeight * 0.058))}px`);
+      player.style.setProperty("--wordfinch-sub-size", `${Math.max(16, Math.round(player.clientHeight * 0.058))}px`);
     });
     this.ro.observe(player);
 
@@ -515,12 +515,12 @@ export class YouTubeController {
   }
 
   private setStatus(text: string) {
-    const el = this.panel?.querySelector<HTMLElement>("[data-glean-status]");
+    const el = this.panel?.querySelector<HTMLElement>("[data-wordfinch-status]");
     if (el) { el.textContent = text; el.hidden = !text; }
   }
 
   private setTranscriptTranslation(i: number, text: string) {
-    const span = this.items[i]?.querySelector(".glean-tr");
+    const span = this.items[i]?.querySelector(".wordfinch-tr");
     if (span) span.textContent = text;
   }
 
@@ -539,53 +539,53 @@ export class YouTubeController {
   /** The transcript in YouTube's right column: every line, its time (click to go there), and the video's score. */
   private buildTranscript(column: HTMLElement) {
     const panel = document.createElement("section");
-    panel.dataset.gleanTranscript = "";
+    panel.dataset.wordfinchTranscript = "";
     const header = document.createElement("header");
     const score = document.createElement("span");
-    score.dataset.gleanScore = "";
-    score.dataset.gleanUi = "";
-    score.textContent = "glean";
+    score.dataset.wordfinchScore = "";
+    score.dataset.wordfinchUi = "";
+    score.textContent = "wordfinch";
     const toggle = document.createElement("button");
-    toggle.dataset.gleanUi = "";
+    toggle.dataset.wordfinchUi = "";
     toggle.textContent = "Hide transcript";
     toggle.addEventListener("click", () => {
       const collapsed = panel.toggleAttribute("data-collapsed");
       toggle.textContent = collapsed ? "Show transcript" : "Hide transcript";
     });
     const hide = document.createElement("button");
-    hide.dataset.gleanUi = "";
-    hide.dataset.gleanHideSubs = "";
+    hide.dataset.wordfinchUi = "";
+    hide.dataset.wordfinchHideSubs = "";
     hide.textContent = this.hidden ? "Show subtitles" : "Hide subtitles";
-    hide.title = "glean's subtitles on this video (h)";
+    hide.title = "wordfinch's subtitles on this video (h)";
     hide.addEventListener("click", () => this.setHidden(!this.hidden));
     header.append(score, hide, toggle);
     const list = document.createElement("ol");
     this.items = this.lines.map((line) => {
       const li = document.createElement("li");
       const time = document.createElement("button");
-      time.dataset.gleanTime = "";
-      time.dataset.gleanUi = "";
+      time.dataset.wordfinchTime = "";
+      time.dataset.wordfinchUi = "";
       const s = Math.floor(line.start);
       time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
       time.addEventListener("click", () => this.seekTo(line.start));
       const text = document.createElement("span");
-      text.dataset.gleanText = "";
+      text.dataset.wordfinchText = "";
       text.lang = this.lang ?? "";
       text.textContent = line.text;
       li.append(time, text);
       const mid = (line.start + line.end) / 2;
       const tr = this.translation.find((t) => t.start <= mid && mid < t.end);
       const t = document.createElement("span");   // also filled in later (in-browser translation)
-      t.className = "glean-tr";
-      t.dataset.gleanUi = "";
+      t.className = "wordfinch-tr";
+      t.dataset.wordfinchUi = "";
       t.textContent = tr?.text ?? "";
       li.append(t);
       list.append(li);
       return li;
     });
     const status = document.createElement("div");
-    status.dataset.gleanStatus = "";
-    status.dataset.gleanUi = "";
+    status.dataset.wordfinchStatus = "";
+    status.dataset.wordfinchUi = "";
     status.hidden = true;
     panel.append(header, status, list);
     column.prepend(panel);
@@ -604,10 +604,10 @@ export class YouTubeController {
   }
 
   private showScore() {
-    const el = this.panel?.querySelector("[data-glean-score]");
+    const el = this.panel?.querySelector("[data-wordfinch-score]");
     const s = this.score();
     if (!el || !s) return;
-    el.textContent = s.percent === null ? "glean" : `${s.percent}% understood · ${s.unknownUnique} unknown word${s.unknownUnique === 1 ? "" : "s"}`;
+    el.textContent = s.percent === null ? "wordfinch" : `${s.percent}% understood · ${s.unknownUnique} unknown word${s.unknownUnique === 1 ? "" : "s"}`;
     void send({ type: "score", score: s }).catch(() => {});   // the toolbar badge shows the video's score
   }
 

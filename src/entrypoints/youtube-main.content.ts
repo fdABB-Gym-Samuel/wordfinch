@@ -1,13 +1,13 @@
 // Runs in YouTube's own page world (not the extension's), because only YouTube's player can
 // download subtitles now: the subtitle URLs need a proof-of-origin token the player makes.
 // This script asks the player for a track, passes on what the player downloads, and lists the
-// tracks. It talks to glean's content script with window.postMessage (tagged "glean-yt").
+// tracks. It talks to wordfinch's content script with window.postMessage (tagged "wordfinch-yt").
 //
 // Kept tiny on purpose: everything it hands over is treated as untrusted data on the other side.
 import { recordAudio } from "../youtube/capture";
 
-const IN = "glean-yt";
-const OUT = "glean-yt-main";
+const IN = "wordfinch-yt";
+const OUT = "wordfinch-yt-main";
 
 export default defineContentScript({
   matches: import.meta.env.MODE === "test"
@@ -46,7 +46,7 @@ export default defineContentScript({
       setOption?(m: string, o: string, v: unknown): void; getOption?(m: string, o: string): unknown;
     }) | null;
 
-    // YouTube's own caption choice before glean asked for a track (put back once glean has the file)
+    // YouTube's own caption choice before wordfinch asked for a track (put back once wordfinch has the file)
     let before: { languageCode?: string } | null | undefined;
 
     window.addEventListener("message", async (e) => {
@@ -73,7 +73,7 @@ export default defineContentScript({
         if (prior) post({ type: "timedtext", url: prior.url, body: prior.body });
         else {
           const p = player();
-          if (before === undefined) {   // only the user's own choice, not one glean made a moment ago
+          if (before === undefined) {   // only the user's own choice, not one wordfinch made a moment ago
             const track = p?.getOption?.("captions", "track") as { languageCode?: string } | undefined;
             before = track && track.languageCode ? { languageCode: track.languageCode } : null;
           }
@@ -84,7 +84,7 @@ export default defineContentScript({
         }
         post({ type: "enabled", id });
       } else if (type === "restore") {
-        // glean has the subtitle file: YouTube's captions go back to how the user had them
+        // wordfinch has the subtitle file: YouTube's captions go back to how the user had them
         const p = player();
         if (before === null) p?.unloadModule?.("captions");
         else if (before) p?.setOption?.("captions", "track", before);

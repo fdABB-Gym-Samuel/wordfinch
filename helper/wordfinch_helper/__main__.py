@@ -1,4 +1,4 @@
-"""`glean-helper`: serve native messages on stdin/stdout until the browser disconnects."""
+"""`wordfinch-helper`: serve native messages on stdin/stdout until the browser disconnects."""
 
 import signal
 import sys

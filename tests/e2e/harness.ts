@@ -2,7 +2,7 @@
 // the test build of the extension installed, plus a local server for fixture pages.
 //
 // Test builds (`--mode test`) add a relay to the content script: a page can
-// window.postMessage({ gleanTest: id, req }) and gets { gleanTestReply: id, res }
+// window.postMessage({ wordfinchTest: id, req }) and gets { wordfinchTestReply: id, res }
 // back, where res is the background's answer to req. The background also answers
 // { type: "__openPage", path } by opening that extension page in a new tab.
 import { createServer } from "node:http";
@@ -42,9 +42,9 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(body);
       return;
     }
-    // Mozilla's translation records and files, from a local copy (GLEAN_MT_DIR: bergamot.wasm, model.bin, lex.bin, vocab.spm)
-    if (u.pathname.startsWith("/mt/") && process.env.GLEAN_MT_DIR) {
-      const dir = process.env.GLEAN_MT_DIR;
+    // Mozilla's translation records and files, from a local copy (WORDFINCH_MT_DIR: bergamot.wasm, model.bin, lex.bin, vocab.spm)
+    if (u.pathname.startsWith("/mt/") && process.env.WORDFINCH_MT_DIR) {
+      const dir = process.env.WORDFINCH_MT_DIR;
       if (u.pathname === "/mt/records/translations-models/records") {
         res.writeHead(200, { "content-type": "application/json" }).end(await readFile(resolve(ROOT, "tests/fixtures/mt/models-records.json")));
         return;
@@ -94,10 +94,10 @@ export function relay<T = unknown>(page: Page, req: unknown): Promise<T> {
   return page.evaluate((r) => new Promise((ok) => {
     const id = Math.random().toString(36).slice(2);
     const onMsg = (e: MessageEvent) => {
-      if (e.source === window && e.data?.gleanTestReply === id) { removeEventListener("message", onMsg); ok(e.data.res); }
+      if (e.source === window && e.data?.wordfinchTestReply === id) { removeEventListener("message", onMsg); ok(e.data.res); }
     };
     addEventListener("message", onMsg);
-    postMessage({ gleanTest: id, req: r }, "*");
+    postMessage({ wordfinchTest: id, req: r }, "*");
   }), req as never) as Promise<T>;
 }
 
@@ -113,30 +113,30 @@ export interface Launched {
 }
 
 export interface HostOptions {
-  /** Install glean-helper as the native messaging host "glean", using this data dir. */
+  /** Install wordfinch-helper as the native messaging host "wordfinch", using this data dir. */
   helperData?: string;
 }
 
-/** A temp HOME / profile in which the browser finds glean-helper (the dev shell's Python and this checkout). */
+/** A temp HOME / profile in which the browser finds wordfinch-helper (the dev shell's Python and this checkout). */
 async function nativeHost(name: BrowserName, dir: string, helperData: string): Promise<void> {
   const { mkdir, writeFile, chmod } = await import("node:fs/promises");
-  const exe = resolve(dir, "glean-helper");
-  await writeFile(exe, `#!/bin/sh\nexport GLEAN_DATA='${helperData}'\nexport PYTHONPATH='${process.env.PYTHONPATH ?? ""}'\nexec '${process.env.GLEAN_PYTHON ?? "python3"}' -m glean_helper "$@"\n`);
+  const exe = resolve(dir, "wordfinch-helper");
+  await writeFile(exe, `#!/bin/sh\nexport WORDFINCH_DATA='${helperData}'\nexport PYTHONPATH='${process.env.PYTHONPATH ?? ""}'\nexec '${process.env.WORDFINCH_PYTHON ?? "python3"}' -m wordfinch_helper "$@"\n`);
   await chmod(exe, 0o755);
-  const manifest = (allowed: Record<string, string[]>) => JSON.stringify({ name: "glean", description: "glean helper (tests)", path: exe, type: "stdio", ...allowed });
+  const manifest = (allowed: Record<string, string[]>) => JSON.stringify({ name: "wordfinch", description: "wordfinch helper (tests)", path: exe, type: "stdio", ...allowed });
   const where = name === "firefox"
     ? resolve(dir, "home/.mozilla/native-messaging-hosts")
     : resolve(dir, "profile/NativeMessagingHosts");
   await mkdir(where, { recursive: true });
-  await writeFile(resolve(where, "glean.json"), name === "firefox"
-    ? manifest({ allowed_extensions: ["glean@fdabb-gym-samuel"] })
+  await writeFile(resolve(where, "wordfinch.json"), name === "firefox"
+    ? manifest({ allowed_extensions: ["wordfinch@fdabb-gym-samuel"] })
     : manifest({ allowed_origins: ["chrome-extension://aajfjahoceomhabkoicfdbecgfeclnmo/"] }));
 }
 
 export async function launch(name: BrowserName, server: FixtureServer, host: HostOptions = {}): Promise<Launched> {
   const { mkdtemp, mkdir } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
-  const dir = await mkdtemp(resolve(tmpdir(), `glean-e2e-${name}-`));
+  const dir = await mkdtemp(resolve(tmpdir(), `wordfinch-e2e-${name}-`));
   await mkdir(resolve(dir, "home/.config"), { recursive: true });
   // Firefox gets a temporary HOME (for ~/.mozilla/native-messaging-hosts); keep the user's fonts.
   const { existsSync } = await import("node:fs");
@@ -145,8 +145,8 @@ export async function launch(name: BrowserName, server: FixtureServer, host: Hos
   if (existsSync(realFonts)) await symlink(realFonts, resolve(dir, "home/.config/fontconfig"));
   await mkdir(resolve(dir, "profile"), { recursive: true });
   if (host.helperData) await nativeHost(name, dir, host.helperData);
-  const executablePath = name === "firefox" ? process.env.GLEAN_FIREFOX_BIN : process.env.GLEAN_CHROMIUM_BIN;
-  if (!executablePath) throw new Error(`set GLEAN_${name.toUpperCase()}_BIN (run inside \`nix develop\`)`);
+  const executablePath = name === "firefox" ? process.env.WORDFINCH_FIREFOX_BIN : process.env.WORDFINCH_CHROMIUM_BIN;
+  if (!executablePath) throw new Error(`set WORDFINCH_${name.toUpperCase()}_BIN (run inside \`nix develop\`)`);
   const browser = await puppeteer.launch({
     browser: name === "firefox" ? "firefox" : "chrome",
     executablePath,
@@ -167,10 +167,10 @@ export async function launch(name: BrowserName, server: FixtureServer, host: Hos
   const open = async (url: string) => {
     const page = await browser.newPage();
     await page.goto(url);
-    await page.waitForFunction(() => document.documentElement.dataset.glean === "ready", { timeout: 10_000 });
+    await page.waitForFunction(() => document.documentElement.dataset.wordfinch === "ready", { timeout: 10_000 });
     return page;
   };
-  // Requests go from one of glean's own pages (like the settings page would), so account and
+  // Requests go from one of wordfinch's own pages (like the settings page would), so account and
   // data requests that web pages may not send work too. That page is opened via a web page's relay.
   let extPage: Page | null = null;
   const viaRelay = async <T,>(req: unknown): Promise<T> => {
@@ -206,7 +206,7 @@ export async function launch(name: BrowserName, server: FixtureServer, host: Hos
   };
 }
 
-export const BROWSERS: BrowserName[] = (process.env.GLEAN_BROWSERS?.split(",") as BrowserName[] | undefined) ?? ["firefox", "chromium"];
+export const BROWSERS: BrowserName[] = (process.env.WORDFINCH_BROWSERS?.split(",") as BrowserName[] | undefined) ?? ["firefox", "chromium"];
 
 /** Run a describe block once per browser. */
 export function forEachBrowser(fn: (name: BrowserName) => void): void {

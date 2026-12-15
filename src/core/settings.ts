@@ -22,7 +22,7 @@ export interface Settings {
     classColors: [string, string, string, string, string];
   };
   skipCode: boolean;
-  /** Hostnames where glean does nothing. */
+  /** Hostnames where wordfinch does nothing. */
   disabledSites: string[];
   anki: {
     enabled: boolean;
@@ -30,9 +30,9 @@ export interface Settings {
     syncMinutes: number;
     /** A card's interval (days) from which its word counts as known. */
     knownInterval: number;
-    /** Deck for cards glean adds. */
+    /** Deck for cards wordfinch adds. */
     deck: string;
-    /** Which field holds the word, for note types glean can't guess. */
+    /** Which field holds the word, for note types wordfinch can't guess. */
     noteTypes: { noteType: string; field: string; lang: string }[];
     /** Sync the collection's media (needed for screenshots and audio in cards; downloads the decks' media). */
     syncMedia: boolean;
@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   skipCode: true,
   disabledSites: [],
-  anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "glean", noteTypes: [], syncMedia: true },
+  anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true },
   youtube: { enabled: true, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
 };
 
@@ -150,7 +150,7 @@ async function managed(): Promise<Record<string, unknown>> {
 export async function loadSettings(): Promise<Settings> {
   const { settings: local } = await browser.storage.local.get("settings");
   const r = mergeSettings(DEFAULT_SETTINGS, local ?? {}, await managed());
-  for (const e of r.errors) console.warn(`glean: setting ignored: ${e}`);
+  for (const e of r.errors) console.warn(`wordfinch: setting ignored: ${e}`);
   return r.settings;
 }
 

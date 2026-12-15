@@ -27,7 +27,7 @@ export async function screenshot(video: HTMLVideoElement, maxWidth = 640): Promi
 
 // Chromium: captureStream(); Firefox: mozCaptureStream() (both leave what you hear alone; muting and
 // volume only apply to the speakers). Last resort: Web Audio, once per element (the element then plays
-// through glean's audio graph, which also feeds recordings).
+// through wordfinch's audio graph, which also feeds recordings).
 const graphs = new WeakMap<HTMLMediaElement, { ctx: AudioContext; source: MediaElementAudioSourceNode }>();
 
 function audioStream(video: HTMLVideoElement): { stream: MediaStream; done(): void } {

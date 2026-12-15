@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 @pytest.fixture
 def data_dir(tmp_path, monkeypatch):
     d = tmp_path / "data"
-    monkeypatch.setenv("GLEAN_DATA", str(d))
-    from glean_helper import paths
+    monkeypatch.setenv("WORDFINCH_DATA", str(d))
+    from wordfinch_helper import paths
     return paths.data_dir()
 
 
@@ -49,7 +49,7 @@ def sync_server(tmp_path):
 
 @pytest.fixture
 def server(data_dir):
-    from glean_helper.server import Server
+    from wordfinch_helper.server import Server
     s = Server()
     yield s
     s.close()
@@ -73,11 +73,11 @@ def manual(server):
 @pytest.fixture
 def devices(tmp_path, monkeypatch):
     """Named 'devices', each a Server with its own data dir. devices(name) switches to it."""
-    from glean_helper.server import Server
+    from wordfinch_helper.server import Server
     servers = {}
 
     def use(name):
-        monkeypatch.setenv("GLEAN_DATA", str(tmp_path / f"dev-{name}"))
+        monkeypatch.setenv("WORDFINCH_DATA", str(tmp_path / f"dev-{name}"))
         if name not in servers:
             servers[name] = Server()
         return servers[name]

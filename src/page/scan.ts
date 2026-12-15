@@ -1,7 +1,7 @@
-// Finds the text nodes glean may read: visible ones first, the rest when the
+// Finds the text nodes wordfinch may read: visible ones first, the rest when the
 // page is idle, and new or changed ones as the page updates.
 
-const SKIP = "input, textarea, select, script, style, noscript, template, svg, rt, rp, glean-word, [contenteditable]:not([contenteditable='false']), [data-glean-ui]";
+const SKIP = "input, textarea, select, script, style, noscript, template, svg, rt, rp, wordfinch-word, [contenteditable]:not([contenteditable='false']), [data-wordfinch-ui]";
 const SKIP_CODE = ", code, pre, kbd, samp";
 const CHUNK = 200;
 
@@ -11,7 +11,7 @@ export interface ScannerOptions {
   onNodes(nodes: Text[]): void;
   /** Text nodes taken out of the page. */
   onRemoved(nodes: Text[]): void;
-  /** Nodes to leave alone (glean's own). */
+  /** Nodes to leave alone (wordfinch's own). */
   ignore(node: Node): boolean;
 }
 
@@ -53,7 +53,7 @@ export class Scanner {
     });
   }
 
-  /** Whether glean may read this text node. */
+  /** Whether wordfinch may read this text node. */
   eligible(node: Text): boolean {
     const parent = node.parentElement;
     if (!parent || !node.isConnected || !/\S/.test(node.data) || this.opts.ignore(node)) return false;

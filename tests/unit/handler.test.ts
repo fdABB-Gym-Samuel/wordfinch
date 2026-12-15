@@ -16,7 +16,7 @@ const fakePack = (): LanguagePack => ({
   readingOf: (k) => (k === "foo" ? [{ text: "foo", reading: "fu", cls: 1 }] : null),
 });
 
-const PAGE = { extensionPage: true };   // requests from glean's own pages
+const PAGE = { extensionPage: true };   // requests from wordfinch's own pages
 let dbn = 0;
 let db: string;
 let broadcasts: TabMessage[];
@@ -61,7 +61,7 @@ test("word list import normalises through the pack and broadcasts", async () => 
 
 test("status import broadcasts a reload of everything", async () => {
   const h = make();
-  const data = { format: "glean-statuses", version: 1, statuses: [{ lang: "xx", key: "foo", status: "known", updated: 1 }] };
+  const data = { format: "wordfinch-statuses", version: 1, statuses: [{ lang: "xx", key: "foo", status: "known", updated: 1 }] };
   expect(await h({ type: "importStatuses", data, mode: "merge" }, PAGE)).toBe(1);
   expect(broadcasts).toContainEqual({ type: "statusesChanged", lang: "xx", changes: { foo: "known" } });
 });
@@ -89,7 +89,7 @@ test("replace import tells pages which words became unknown", async () => {
   const h = make();
   await h({ type: "setStatus", lang: "xx", changes: { old: "known" } }, {});
   broadcasts = [];
-  const data = { format: "glean-statuses", version: 1, statuses: [{ lang: "xx", key: "new", status: "known", updated: 1 }] };
+  const data = { format: "wordfinch-statuses", version: 1, statuses: [{ lang: "xx", key: "new", status: "known", updated: 1 }] };
   await h({ type: "importStatuses", data, mode: "replace" }, PAGE);
   expect(broadcasts).toEqual([{ type: "statusesChanged", lang: "xx", changes: { old: "unknown", new: "known" } }]);
 });
@@ -137,6 +137,6 @@ test("account and data requests aren't accepted from web pages", async () => {
     expect(await h(req as never, { tabId: 3 })).toEqual({ error: expect.stringMatching(/settings page/) });   // a web page
     expect(await h(req as never, {})).toEqual({ error: expect.stringMatching(/settings page/) });              // unknown sender
   }
-  // glean's own pages (in a tab or not)
+  // wordfinch's own pages (in a tab or not)
   expect(await h({ type: "ankiLogin", username: "u", password: "p" }, { tabId: 3, extensionPage: true })).toEqual({ state: "ready" });
 });

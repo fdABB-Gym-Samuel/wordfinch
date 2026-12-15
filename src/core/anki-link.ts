@@ -1,4 +1,4 @@
-// The connection to glean-helper (native messaging host "glean").
+// The connection to wordfinch-helper (native messaging host "wordfinch").
 
 /** The parts of runtime.Port the link uses. `error` is set when the port disconnected with one. */
 export interface NativePort {

@@ -3,7 +3,7 @@ import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
 import { colorIn, eventually, rangesIn, sleep, wordCenter } from "./page-helpers";
 
-const EMPTY = { format: "glean-statuses", version: 1, statuses: [] };
+const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 const PEACH = "#fab387";
 const OFF = { readings: { ruby: "off", colors: "off" }, disabledSites: [], statusColors: { unknown: "#f38ba8", learning: "#f9e2af", tracked: "#cba6f7" } };
 
@@ -20,7 +20,7 @@ forEachBrowser((name) => {
   const settings = (patch: unknown) => ctx.bg({ type: "__saveSettings", patch });
   const ready = async (file: string) => {
     const page = await ctx.open(server.url(file));
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 5000, "page painted");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 5000, "page painted");
     return page;
   };
   const rts = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll("rt"), (r) => r.textContent));
@@ -50,13 +50,13 @@ forEachBrowser((name) => {
     const page = await ready("zh-simple.html");
     await settings({ readings: { ruby: "unknown" } });
     await eventually(async () => (await rts(page)).includes("xué"), 3000, "ruby shown");
-    expect(await page.evaluate(() => Array.from(document.querySelectorAll('glean-word[data-glean-key="我"]')).some((w) => w.querySelector("rt")))).toBe(false);   // known: no reading
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll('wordfinch-word[data-wordfinch-key="我"]')).some((w) => w.querySelector("rt")))).toBe(false);   // known: no reading
     await ctx.bg({ type: "setStatus", lang: "zh", changes: { 学习: "known" } });
     await eventually(async () => !(await rts(page)).includes("xué"), 3000, "ruby of known word removed");
     await eventually(async () => (await rts(page)).some((r) => /^zhōng$/i.test(r ?? "")), 3000, "other unknown words keep ruby");
     expect(await rts(page)).not.toContain("xué");
     // ruby text is still underlined by status
-    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("中文"), 3000, "underline inside ruby");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("中文"), 3000, "underline inside ruby");
   });
 
   test("ruby already on when the page loads", async () => {

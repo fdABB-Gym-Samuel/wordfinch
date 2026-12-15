@@ -3,8 +3,8 @@
   seed <data dir>                        collection with 学习 (reviewed, interval 30) and 中文 (interval 3)
   server <base dir> <port>               run a local Anki sync server (user u / password p) in the foreground
   upload <data dir> <endpoint>           seed a collection and make it the server's (an existing AnkiWeb user)
-  notes <data dir>                       print the glean notes in a collection, as JSON lines
-  server-notes <scratch dir> <endpoint>  download the server's collection and print its glean notes
+  notes <data dir>                       print the wordfinch notes in a collection, as JSON lines
+  server-notes <scratch dir> <endpoint>  download the server's collection and print its wordfinch notes
 """
 import json
 import os
@@ -56,7 +56,7 @@ def upload(path, endpoint):
 
 
 def _print_notes(col):
-    m = col.models.by_name("glean")
+    m = col.models.by_name("wordfinch")
     if m:
         for nid in col.models.nids(m["id"]):
             n = col.get_note(nid)
