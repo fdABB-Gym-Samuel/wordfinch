@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.9.0",
   "scripts": {
     "data": "node scripts/build-zh-data.ts",
     "build": "wxt build -b firefox --mv3 && wxt build -b chrome",
@@ -11,7 +12,8 @@
     "test": "vitest run --project unit",
     "e2e": "pnpm build:test && vitest run --project e2e",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "zip": "wxt zip -b firefox --mv3 && wxt zip -b chrome"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

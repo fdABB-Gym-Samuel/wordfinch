@@ -1,0 +1,82 @@
+# On a version tag (v0.2.0, …): build wordfinch-helper for every platform and the extension's
+# store zips, and attach them to a draft GitHub release. Publish the draft by hand.
+#
+# Asset names never contain the version, so the extension can always link to
+#   https://github.com/<owner>/<repo>/releases/latest/download/<name>
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:     # a trial run: builds everything, keeps it as workflow artifacts only
+
+permissions:
+  contents: write
+
+jobs:
+  helper:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04,     asset: wordfinch-helper-linux-x64 }      # glibc 2.35, like Anki's wheels
+          - { os: ubuntu-22.04-arm, asset: wordfinch-helper-linux-arm64 }
+          - { os: macos-15,         asset: wordfinch-helper-macos-arm64.zip }
+          - { os: macos-15-intel,   asset: wordfinch-helper-macos-x64.zip }
+          - { os: windows-2022,     asset: wordfinch-helper-windows-x64.exe }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: helper, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Version matches the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "v$(python -c 'import wordfinch_helper as h; print(h.__version__)')" = "${GITHUB_REF_NAME}"
+      - run: python -m pip install ".[build,test]"
+      - run: python -m pytest -q tests
+      - run: pyinstaller --noconfirm wordfinch-helper.spec
+      - name: Smoke test (as a browser starts it; install; uninstall)
+        run: python scripts/smoke.py dist/wordfinch-helper*
+      - name: Package
+        run: |
+          mkdir -p out
+          case "${{ matrix.asset }}" in
+            *.zip)  # macOS: a .command file opens in Terminal on a double-click; zip keeps it executable
+                    cp dist/wordfinch-helper "out/wordfinch-helper.command"
+                    (cd out && zip -q "${{ matrix.asset }}" wordfinch-helper.command && rm wordfinch-helper.command) ;;
+            *.exe)  cp dist/wordfinch-helper.exe "out/${{ matrix.asset }}" ;;
+            *)      cp dist/wordfinch-helper "out/${{ matrix.asset }}" ;;
+          esac
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.asset }}", path: "helper/out/${{ matrix.asset }}" }
+
+  extension:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Version matches the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "v$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME}"
+      - run: pnpm zip      # .output/wordfinch-<v>-{chrome,firefox}.zip and the Firefox sources zip
+      - uses: actions/upload-artifact@v4
+        with: { name: extension, path: .output/*.zip }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [helper, extension]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: assets, merge-multiple: true }
+      - name: Checksums
+        run: cd assets && sha256sum * > SHA256SUMS
+      - name: Draft release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Wordfinch ${GITHUB_REF_NAME#v}" --notes "See the README for installing wordfinch-helper."

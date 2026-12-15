@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -111,7 +112,8 @@ def test_frozen_program_is_copied_to_its_place(tmp_path):
     install.place_program(install.plan("linux", home, {}, program=exe), frozen=True, python="unused")
     target = home / ".local/bin/wordfinch-helper"
     assert target.read_bytes() == b"\x7fELF binary"
-    assert target.stat().st_mode & 0o111
+    if sys.platform != "win32":   # no executable bit there
+        assert target.stat().st_mode & 0o111
 
 
 def test_python_install_writes_a_launcher(tmp_path):
@@ -136,3 +138,9 @@ def test_python_install_writes_a_launcher(tmp_path):
 ])
 def test_mode(argv, tty, expected):
     assert mode(argv, tty) == expected
+
+
+def test_helper_version_matches_the_extension():
+    from wordfinch_helper import __version__
+    package = json.loads((Path(__file__).parent.parent.parent / "package.json").read_text())
+    assert __version__ == package["version"]

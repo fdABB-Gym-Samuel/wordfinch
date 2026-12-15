@@ -1,0 +1,28 @@
+[project]
+name = "wordfinch-helper"
+dynamic = ["version"]
+description = "Anki for the Wordfinch browser extension (native messaging host with its own AnkiWeb-synced collection)"
+requires-python = ">=3.10"
+license = "MIT"
+# The same Anki as nixpkgs, which the tests run against.
+dependencies = ["anki==26.09.4"]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.11"]
+test = ["pytest"]
+
+[project.scripts]
+wordfinch-helper = "wordfinch_helper.__main__:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["wordfinch_helper"]
+
+[tool.setuptools.package-data]
+wordfinch_helper = ["ids.json"]
+
+[tool.setuptools.dynamic]
+version = { attr = "wordfinch_helper.__version__" }

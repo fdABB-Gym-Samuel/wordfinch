@@ -1,0 +1,2 @@
+[console_scripts]
+wordfinch-helper = wordfinch_helper.__main__:main

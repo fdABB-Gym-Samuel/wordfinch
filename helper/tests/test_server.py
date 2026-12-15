@@ -1,4 +1,6 @@
 import json
+
+import pytest
 import os
 import subprocess
 import sys
@@ -25,7 +27,8 @@ def test_login_stores_key_not_password(server, data_dir, sync_server):
     r = call(server, "login", username="u", password="p", endpoint=sync_server)
     assert r["ok"], r
     auth = data_dir / "auth.json"
-    assert oct(auth.stat().st_mode & 0o777) == "0o600"
+    if sys.platform != "win32":   # Windows: the folder is the user's own (ACLs), no mode bits
+        assert oct(auth.stat().st_mode & 0o777) == "0o600"
     data = json.loads(auth.read_text())
     assert data["hkey"] and "p" not in data.values()
     assert call(server, "status")["result"]["loggedIn"] is True
@@ -74,6 +77,7 @@ def test_helper_exits_at_end_of_input(data_dir):
     assert p.wait(timeout=10) == 0
 
 
+@pytest.mark.skipif(sys.platform in ("win32", "darwin"), reason="XDG folders: Linux only")
 def test_data_from_before_the_rename_is_moved(tmp_path, monkeypatch):
     monkeypatch.delenv("WORDFINCH_DATA", raising=False)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
