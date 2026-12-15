@@ -78,9 +78,11 @@
     {#if parts}
       <p class="sentence">{parts[0]}<mark>{parts[1]}</mark>{parts[2]}</p>
     {/if}
+    {#if popup.explanation}<p class="explanation" data-explanation>{popup.explanation}</p>{/if}
     <div class="save">
       {#if popup.saved}<span data-saved>{popup.saved}</span>
       {:else}<button data-save onclick={() => popup.onSave()}>Save card <kbd>s</kbd></button>{/if}
+      {#if popup.ai && !popup.explanation}<button data-explain class="explain" onclick={() => popup.onExplain()}>Explain <kbd>x</kbd></button>{/if}
     </div>
     <div class="statuses">
       {#each BUTTONS as b}
@@ -142,4 +144,6 @@
   kbd { font: inherit; color: var(--wordfinch-overlay1); }
   .save { margin-top: 10px; font-size: 12px; color: var(--wordfinch-green); }
   .save button { border-color: var(--wordfinch-green); }
+  .save .explain { margin-left: 6px; border-color: var(--wordfinch-blue); color: var(--wordfinch-blue); }
+  .explanation { margin: 8px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--wordfinch-surface0); font-size: 13px; line-height: 1.45; white-space: pre-line; }
 </style>

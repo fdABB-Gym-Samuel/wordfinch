@@ -26,6 +26,7 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 export interface FixtureServer { url(path: string): string; close(): Promise<void> }
 
 export async function startFixtureServer(): Promise<FixtureServer> {
+  const aiRequests: { headers: Record<string, unknown>; body: Record<string, unknown> }[] = [];
   const server = createServer(async (req, res) => {
     const u = new URL(req.url ?? "/", "http://x");
     if (u.pathname === "/api/timedtext") {
@@ -43,6 +44,26 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       return;
     }
     // Mozilla's translation records and files, from a local copy (WORDFINCH_MT_DIR: bergamot.wasm, model.bin, lex.bin, vocab.spm)
+    // A stand-in for Claude's Messages API: answers with the word it was asked about; /__ai/last tells what it got
+    if (u.pathname === "/v1/messages") {
+      const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS" };
+      if (req.method === "OPTIONS") { res.writeHead(204, cors).end(); return; }
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      const body = JSON.parse(raw);
+      const word = /Word: (.*)/.exec(JSON.stringify(body.messages))?.[1]?.split("\\n")[0] ?? "?";
+      aiRequests.push({ headers: req.headers, body });
+      res.writeHead(200, { ...cors, "content-type": "application/json" }).end(JSON.stringify({
+        id: "msg_test", type: "message", role: "assistant", model: body.model, stop_reason: "end_turn", stop_sequence: null,
+        content: [{ type: "text", text: `In this sentence ${word} is about the weather.` }], usage: { input_tokens: 1, output_tokens: 1 } }));
+      return;
+    }
+    if (u.pathname === "/__ai/last") {
+      const last = aiRequests.at(-1);
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(last ? {
+        key: last.headers["x-api-key"] ?? last.headers["authorization"], model: last.body.model, count: aiRequests.length } : null));
+      return;
+    }
     // Bilibili's player API: the subtitle tracks of a part (cid); 11/12 are parts 1/2 of BV1test, 13 has none
     if (u.pathname === "/x/player/wbi/v2" || u.pathname === "/x/player/v2") {
       const cid = u.searchParams.get("cid") ?? "";

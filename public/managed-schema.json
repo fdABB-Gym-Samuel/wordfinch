@@ -175,6 +175,22 @@
     "youtube": {
       "type": "object",
       "description": "Old name of \"video\" (still read)."
+    },
+    "ai": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "claude-opus-5-5",
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5"
+          ]
+        }
+      }
     }
   }
 }

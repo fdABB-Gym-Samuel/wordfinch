@@ -37,6 +37,11 @@ export interface Settings {
     /** Sync the collection's media (needed for screenshots and audio in cards; downloads the decks' media). */
     syncMedia: boolean;
   };
+  /** Explanations of a word in its sentence by Claude, with the user's own API key (kept apart from settings). */
+  ai: {
+    enabled: boolean;
+    model: "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5";
+  };
   /** Wordfinch's subtitles on video sites (was "youtube" before other sites; old settings are read as these). */
   video: {
     enabled: boolean;
@@ -68,6 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   skipCode: true,
   disabledSites: [],
   anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true },
+  ai: { enabled: false, model: "claude-opus-5-5" },
   video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true }, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
 };
 
@@ -76,6 +82,7 @@ const ENUMS: Record<string, readonly string[]> = {
   "readings.ruby": ["off", "unknown", "all"],
   "readings.colors": ["off", "hover", "always"],
   "video.translationMode": ["shown", "blurred", "hidden"],
+  "ai.model": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
   "video.showSubs": ["always", "unknown"],
 };
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;

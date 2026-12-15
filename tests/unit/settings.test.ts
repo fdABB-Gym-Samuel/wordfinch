@@ -66,3 +66,10 @@ test("settings saved or set by policy as \"youtube\" (before other sites) still 
   // a layer with both: the new name wins
   expect(mergeSettings(DEFAULT_SETTINGS, { youtube: { translation: "de" }, video: { translation: "fr" } }).settings.video.translation).toBe("fr");
 });
+
+test("AI explanations: off until turned on, Claude Opus 5.5 unless another model is chosen", () => {
+  expect(DEFAULT_SETTINGS.ai).toEqual({ enabled: false, model: "claude-opus-5-5" });
+  expect(mergeSettings(DEFAULT_SETTINGS, { ai: { enabled: true, model: "claude-haiku-5-5" } }).settings.ai).toEqual({ enabled: true, model: "claude-haiku-5-5" });
+  expect(mergeSettings(DEFAULT_SETTINGS, { ai: { model: "gpt-9" } }).errors).toHaveLength(1);
+  expect(mergeSettings(DEFAULT_SETTINGS, { ai: { apiKey: "sk-x" } }).errors).toEqual(["ai.apiKey: unknown setting"]);   // the key isn't a setting
+});

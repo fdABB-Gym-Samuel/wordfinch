@@ -17,6 +17,9 @@ export type Request =
   | { type: "stats" }
   | { type: "listStatus"; lang: string; status: Status }
   | { type: "translate"; from: string; to: string; texts: string[] }
+  | { type: "explain"; lang: string; word: string; sentence: string; reading?: string; meanings?: string[] }
+  | { type: "setAiKey"; key: string }
+  | { type: "aiKeyStatus" }
   | { type: "ankiStatus" }
   | { type: "ankiSync" }
   | { type: "ankiLogin"; username: string; password: string; endpoint?: string }
@@ -37,6 +40,9 @@ export type ResponseOf<R extends Request> =
   : R extends { type: "saveCard" } ? { queued: boolean }
   : R extends { type: "listStatus" } ? string[]
   : R extends { type: "translate" } ? string[]
+  : R extends { type: "explain" } ? string
+  : R extends { type: "setAiKey" } ? null
+  : R extends { type: "aiKeyStatus" } ? { set: boolean; hint: string }
   : never;
 
 /** Messages to content scripts. */

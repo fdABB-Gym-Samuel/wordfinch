@@ -40,6 +40,7 @@ export class PopupController {
   constructor(private ctx: ContentScriptContext, private page: PageController, private settings: Settings) {
     this.state.onStatus = (s) => this.setStatus(s);
     this.state.onSave = () => this.saveCard();
+    this.state.onExplain = () => this.explain();
     this.state.onClose = () => this.close();
   }
 
@@ -83,6 +84,7 @@ export class PopupController {
   updateSettings(settings: Settings): void {
     this.settings = settings;
     this.state.colors = settings.readings.colors;
+    this.state.ai = settings.ai.enabled;
     if (this.themeStyle) this.themeStyle.textContent = themeCss(settings);
   }
 
@@ -130,6 +132,7 @@ export class PopupController {
     if (!this.state.open || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape") this.close();
     else if (e.key.toLowerCase() === "s") this.saveCard();
+    else if (e.key.toLowerCase() === "x" && this.state.ai) this.explain();
     else if (KEYS[e.key.toLowerCase()]) this.setStatus(KEYS[e.key.toLowerCase()]);
     else return;
     e.preventDefault();
@@ -192,7 +195,7 @@ export class PopupController {
 
   private show(surface: string, key: string, status: Status, entries: Entry[], sentence: string, rect: DOMRect) {
     Object.assign(this.state, {
-      surface, key, status, entries, sentence, saved: "",
+      surface, key, status, entries, sentence, saved: "", explanation: "",
       anchor: { left: rect.left, top: rect.top, bottom: rect.bottom },
       open: true,
     });
@@ -213,6 +216,23 @@ export class PopupController {
       this.state.status = "learning";
     } catch (e) {
       this.state.saved = `Couldn't save: ${e instanceof Error ? e.message : e}`;
+    }
+  }
+
+  /** Ask Claude what the word means in this sentence (the background has the key). */
+  private async explain() {
+    if (!this.state.open || this.state.explanation) return;
+    const key = this.state.key;
+    const first = this.state.entries[0];
+    this.state.explanation = "Asking Claude…";
+    try {
+      const text = await send({
+        type: "explain", lang: this.page.lang, word: this.state.surface, sentence: this.state.sentence,
+        reading: first?.reading || undefined, meanings: first?.senses.slice(0, 8),
+      });
+      if (this.state.key === key) this.state.explanation = text;
+    } catch (e) {
+      if (this.state.key === key) this.state.explanation = e instanceof Error ? e.message : String(e);
     }
   }
 

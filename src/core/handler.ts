@@ -1,3 +1,4 @@
+import type { ExplainInput } from "./ai";
 import type { AnkiSync } from "./anki-sync";
 import type { AnalyzedToken, Request, TabMessage } from "./messages";
 import type { StatusStore } from "./statuses";
@@ -12,12 +13,16 @@ export interface HandlerDeps {
   anki?: AnkiSync;
   /** Translate texts in the browser (Mozilla's engine); progress goes to the asking tab. */
   translate?(from: string, to: string, texts: string[], tabId?: number): Promise<string[]>;
+  /** AI explanation of a word in its sentence (the user's own Claude API key; off unless they turned it on). */
+  explain?(input: ExplainInput): Promise<string>;
+  /** Where the user's Claude API key is kept (never handed to pages). */
+  aiKey?: { get(): Promise<string>; set(key: string): Promise<void> };
 }
 
 /** Who sent a request: the tab (for content scripts), and whether it was one of wordfinch's own pages. */
 export interface Sender { tabId?: number; extensionPage?: boolean }
 
-const ADMIN = new Set(["ankiLogin", "ankiLogout", "ankiResolve", "exportStatuses", "importStatuses"]);
+const ADMIN = new Set(["ankiLogin", "ankiLogout", "ankiResolve", "exportStatuses", "importStatuses", "setAiKey", "aiKeyStatus"]);
 
 /** The background's request handler. Never rejects: errors become { error } replies. */
 export function createHandler(deps: HandlerDeps) {
@@ -51,6 +56,19 @@ export function createHandler(deps: HandlerDeps) {
           const segments = readings.get(t.key);
           return segments ? { ...t, status: statuses.get(t.key)!, segments } : { ...t, status: statuses.get(t.key)! };
         }));
+      }
+      case "explain": {
+        if (!deps.explain) throw new Error("AI explanations aren't available here");
+        const { type: _, ...input } = req;
+        return deps.explain(input);
+      }
+      case "setAiKey":
+        if (!deps.aiKey) throw new Error("AI explanations aren't available here");
+        await deps.aiKey.set(req.key.trim());
+        return null;
+      case "aiKeyStatus": {
+        const key = (await deps.aiKey?.get()) ?? "";
+        return { set: !!key, hint: key ? `…${key.slice(-3)}` : "" };
       }
       case "lookup":
         return (await deps.getPack(req.lang)).lookup(req.text);

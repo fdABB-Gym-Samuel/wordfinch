@@ -5,6 +5,7 @@
   import { STATUSES, type Status } from "../core/types";
   import { LANGUAGES } from "../packs/detect";
   import AnkiSettings from "./AnkiSettings.svelte";
+  import AiSettings from "./AiSettings.svelte";
   import VideoSettings from "./VideoSettings.svelte";
 
   let settings = $state<Settings | null>(null);
@@ -178,6 +179,7 @@
   <VideoSettings {settings} {locked} {save} />
 
   <AnkiSettings {settings} {locked} {save} />
+  <AiSettings {settings} {locked} {save} />
 
   <section>
     <h2>Your words</h2>

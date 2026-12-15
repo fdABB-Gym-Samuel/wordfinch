@@ -29,7 +29,7 @@
         pnpmDeps = pkgs.fetchPnpmDeps {
           inherit (finalAttrs) pname version src;
           fetcherVersion = 5;
-          hash = "sha256-XiBpJ1k9iux/Yf5JupW9467OQn2pe1j9dxs2T0O3WNI=";
+          hash = "sha256-8JtsTa4a6KXW2moEP0q6zEJXmHkWW7w4gFEPCKdxu5w=";
         };
         preBuild = "export HOME=$TMPDIR";
       } // attrs);

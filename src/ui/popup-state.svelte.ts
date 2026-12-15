@@ -14,6 +14,11 @@ export class PopupState {
   colors = $state<"off" | "hover" | "always">("off");
   /** After "Save card": what happened (shown in the popup). */
   saved = $state("");
+  /** AI explanations are on (the Explain button shows). */
+  ai = $state(false);
+  /** The AI's explanation of the word here, "Asking Claude…" meanwhile, or why it failed. */
+  explanation = $state("");
+  onExplain: () => void = () => {};
   onStatus: (status: Status) => void = () => {};
   onSave: () => void = () => {};
   onClose: () => void = () => {};

@@ -140,3 +140,29 @@ test("account and data requests aren't accepted from web pages", async () => {
   // wordfinch's own pages (in a tab or not)
   expect(await h({ type: "ankiLogin", username: "u", password: "p" }, { tabId: 3, extensionPage: true })).toEqual({ state: "ready" });
 });
+
+test("explanations go to the AI; its key is set and read only from Wordfinch's own pages", async () => {
+  const asked: unknown[] = [];
+  let key = "";
+  const h = createHandler({
+    getPack: async () => fakePack(), store: () => StatusStore.open(db), setBadge: () => {}, broadcast: () => {},
+    explain: async (input) => { asked.push(input); return "it means this"; },
+    aiKey: { get: async () => key, set: async (k) => { key = k; } },
+  });
+  const input = { lang: "zh", word: "打", sentence: "打车", reading: "dǎ", meanings: ["to hit"] };
+  expect(await h({ type: "explain", ...input }, { tabId: 3 })).toBe("it means this");
+  expect(asked).toEqual([input]);
+  // from a web page's tab: refused
+  expect(await h({ type: "setAiKey", key: "stolen" }, { tabId: 3 })).toEqual({ error: expect.stringMatching(/only available/) });
+  expect(await h({ type: "aiKeyStatus" }, { tabId: 3 })).toEqual({ error: expect.stringMatching(/only available/) });
+  // from the settings page: the key is kept (trimmed), and only whether there is one is told back
+  expect(await h({ type: "setAiKey", key: "  sk-ant-123  " }, PAGE)).toBeNull();
+  expect(key).toBe("sk-ant-123");
+  expect(await h({ type: "aiKeyStatus" }, PAGE)).toEqual({ set: true, hint: "…123" });
+  await h({ type: "setAiKey", key: "" }, PAGE);
+  expect(await h({ type: "aiKeyStatus" }, PAGE)).toEqual({ set: false, hint: "" });
+});
+
+test("without AI explanations wired up: an error", async () => {
+  expect(await make()({ type: "explain", lang: "zh", word: "a", sentence: "a" }, {})).toEqual({ error: expect.stringMatching(/explanations/i) });
+});

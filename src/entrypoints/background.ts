@@ -8,6 +8,7 @@ import type { LanguagePack } from "../core/types";
 import { LANGUAGES } from "../packs/detect";
 import { getPack } from "../packs/registry";
 import { sources, WorkerHost } from "../mt/host";
+import { explain as explainWithClaude, type ExplainInput } from "../core/ai";
 
 const ALARM = "wordfinch-anki-sync";
 
@@ -84,6 +85,17 @@ export default defineBackground(() => {
     }
   }
 
+  // AI explanations: here, so the user's API key never reaches a page
+  async function explain(input: ExplainInput): Promise<string> {
+    const settings = await loadSettings();
+    if (!settings.ai.enabled) throw new Error("AI explanations are off: turn them on in Wordfinch's settings.");
+    const { aiKey, __aiBase } = await browser.storage.local.get(["aiKey", "__aiBase"]);
+    return explainWithClaude(input, {
+      apiKey: String(aiKey ?? ""), model: settings.ai.model,
+      baseURL: import.meta.env.MODE === "test" && typeof __aiBase === "string" ? __aiBase : undefined,
+    });
+  }
+
   const handler = createHandler({
     getPack: pack,
     store,
@@ -95,6 +107,11 @@ export default defineBackground(() => {
     broadcast,
     anki,
     translate,
+    explain,
+    aiKey: {
+      get: async () => String((await browser.storage.local.get("aiKey")).aiKey ?? ""),
+      set: (key) => (key ? browser.storage.local.set({ aiKey: key }) : browser.storage.local.remove("aiKey")),
+    },
   });
 
   // Sync when the browser starts, every few minutes, and when Anki gets switched on.
@@ -159,6 +176,8 @@ function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number
       return Promise.resolve(null);
     case "__collectUnknown":
       return tabId === undefined ? Promise.resolve(null) : browser.tabs.sendMessage(tabId, { type: "collectUnknown" });
+    case "__aiBase":   // a stand-in for Claude's API
+      return (req.value === null ? browser.storage.local.remove("__aiBase") : browser.storage.local.set({ __aiBase: req.value })).then(() => null);
     case "__mtBase":
       return (req.value === null ? browser.storage.local.remove("__mtBase") : browser.storage.local.set({ __mtBase: req.value })).then(() => null);
     case "__ankiClose":
