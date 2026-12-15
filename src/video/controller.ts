@@ -1,31 +1,19 @@
-// Wordfinch's subtitles on YouTube: loads the target-language track through the player, draws the
-// line inside the player as ordinary page text (so the word layer underlines it and the popup
-// works on it), and keeps it in step with the video.
+// Wordfinch's subtitles on a video: loads the target-language track (through the site's adapter),
+// draws the line inside the player as ordinary page text (so the word layer underlines it and the
+// popup works on it), and keeps it in step with the video. Sites: src/sites/.
 import { send, type AnalyzedToken } from "../core/messages";
 import { computeScore, type Score } from "../core/score";
 import { saveSettings, type Settings } from "../core/settings";
 import type { Status } from "../core/types";
-import { LANGUAGES } from "../packs/detect";
-import { YouTubeBridge, subtitleUrl, type Track } from "./bridge";
 import { screenshot } from "./capture";
-import { lineAt, parseJson3, type Line } from "./json3";
+import { lineAt, type Line } from "./lines";
+import type { VideoSite } from "./site";
 import { mozillaLang } from "../mt/models";
 
-/** Pack bcp47 → does a YouTube language code belong to it? ("zh" matches zh, zh-Hans, zh-TW, …) */
+/** Pack bcp47 → does a language code belong to it? ("zh" matches zh, zh-Hans, zh-TW, …) */
 const belongs = (code: string, bcp47: string) => code === bcp47 || code.startsWith(bcp47 + "-");
 
-/** The best track for one of Wordfinch's languages: manual before auto-generated. */
-export function pickTrack(tracks: Track[]): { track: Track; lang: string } | null {
-  for (const l of LANGUAGES) {
-    const mine = tracks.filter((t) => belongs(t.languageCode, l.id));
-    const best = mine.find((t) => t.kind !== "asr") ?? mine[0];
-    if (best) return { track: best, lang: l.id };
-  }
-  return null;
-}
-
 const STYLE = `
-.ytp-caption-window-container, .caption-window { display: none !important; }
 [data-wordfinch-subs] { position: absolute; left: 0; right: 0; bottom: 11%; z-index: 60; text-align: center; pointer-events: none; }
 [data-wordfinch-subs][data-placed] { right: auto; bottom: auto; width: max-content; max-width: 92%; transform: translateX(-50%); }
 [data-wordfinch-subs][data-placed] [data-wordfinch-line], [data-wordfinch-subs][data-placed] [data-wordfinch-translation] { max-width: 100%; }
@@ -48,7 +36,7 @@ const STYLE = `
 [data-wordfinch-subs][data-show="unknown"] [data-wordfinch-line]:not(:has(wordfinch-word[data-wordfinch-status="unknown"])) + [data-wordfinch-translation] { visibility: hidden; }
 [data-wordfinch-transcript] { margin: 0 0 16px; border: 1px solid rgba(128, 128, 128, .35); border-radius: 12px; overflow: hidden;
   font-family: var(--wordfinch-font, sans-serif); color: #0f0f0f; }
-/* YouTube's dark theme (set from the page's own look: YouTube doesn't expose usable colour variables) */
+/* the site's dark theme (from its own look: sites rarely expose usable colour variables) */
 [data-wordfinch-transcript][data-theme="dark"] { color: #f1f1f1; }
 [data-wordfinch-transcript] header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px;
   border-bottom: 1px solid rgba(128, 128, 128, .25); }
@@ -70,7 +58,6 @@ const STYLE = `
 const MODES = ["shown", "blurred", "hidden"] as const;
 
 /** What Wordfinch did on this video, for the browser console (filter on "wordfinch"). */
-const log = (msg: string) => console.info(`wordfinch (YouTube): ${msg}`);
 
 /** Whether a key event goes to an editor (also inside shadow DOM). */
 function typingIn(e: Event): boolean {
@@ -78,15 +65,14 @@ function typingIn(e: Event): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 }
 
-export interface YouTubeHooks {
+export interface VideoHooks {
   /** Start Wordfinch's page reader for this language (subtitles are page text). */
   startPage(lang: string): void;
   /** Give the page reader a subtitle line's analysis ahead of time (so words and pinyin show at once). */
   preset?(node: Text, tokens: AnalyzedToken[]): void;
 }
 
-export class YouTubeController {
-  private bridge = new YouTubeBridge();
+export class VideoController {
   private generation = 0;
   private lines: Line[] = [];
   private translation: Line[] = [];
@@ -110,6 +96,8 @@ export class YouTubeController {
   /** Every line's words with their statuses, for the video's score. */
   private tokens: AnalyzedToken[][] = [];
   private abort = new AbortController();
+  /** Video settings changed here and not yet seen back from storage. */
+  private mine: Partial<Settings["video"]> = {};
   lang: string | null = null;
   videoId: string | null = null;
   /** For the toolbar: null off a watch page, "loading", "none" (no subtitles Wordfinch can use), "shown". */
@@ -121,19 +109,17 @@ export class YouTubeController {
   private watched: string | null = null;
   title = "";
 
-  constructor(private settings: Settings, private hooks: YouTubeHooks) {}
+  constructor(private settings: Settings, private site: VideoSite, private hooks: VideoHooks) {}
+
+  /** What Wordfinch did on this video, for the browser console (filter on "wordfinch"). */
+  private log(msg: string) { console.info(`wordfinch (${this.site.name}): ${msg}`); }
 
   start(): void {
     addEventListener("keydown", (e) => this.onKey(e), { capture: true, signal: this.abort.signal });
-    const reload = () => { void this.load(); };
-    document.addEventListener("yt-navigate-start", () => { this.generation++; this.teardown(); }, { signal: this.abort.signal });
-    document.addEventListener("yt-navigate-finish", reload, { signal: this.abort.signal });
-    addEventListener("popstate", reload, { signal: this.abort.signal });
-    // mobile YouTube changes videos without those events: watch the URL too
-    const poll = setInterval(() => {
-      if (new URLSearchParams(location.search).get("v") !== this.watched) reload();
-    }, 500);
-    this.abort.signal.addEventListener("abort", () => clearInterval(poll));
+    this.site.watch({
+      changed: () => { void this.load(); },
+      leaving: () => { this.generation++; this.teardown(); },
+    }, this.abort.signal);
     void this.load();
   }
 
@@ -141,13 +127,19 @@ export class YouTubeController {
     this.generation++;
     this.abort.abort();
     this.teardown();
-    this.bridge.destroy();
+    this.site.destroy?.();
   }
 
   updateSettings(settings: Settings): void {
     const old = this.settings;
+    // changes made here (keys, dragging) stay until the stored settings have them: the stored ones can
+    // lag behind (two quick presses of e) and would undo them for a moment
+    for (const [k, v] of Object.entries(this.mine)) {
+      if (JSON.stringify(settings.video[k as keyof Settings["video"]]) === JSON.stringify(v)) delete this.mine[k as keyof Settings["video"]];
+    }
+    settings = { ...settings, video: { ...settings.video, ...this.mine } };
     this.settings = settings;
-    if (old.video.enabled !== settings.video.enabled || old.video.translation !== settings.video.translation) {
+    if (this.on(old) !== this.on(settings) || old.video.translation !== settings.video.translation) {
       void this.load(true);
       return;
     }
@@ -158,13 +150,25 @@ export class YouTubeController {
     }
   }
 
-  /** Study keys: a previous line, d next line, r replay, q auto-pause, e translation mode. */
+  /** Change a video setting here (now) and save it. */
+  private change(patch: Partial<Settings["video"]>, save = true) {
+    Object.assign(this.mine, patch);
+    this.settings = { ...this.settings, video: { ...this.settings.video, ...patch } };
+    if (save) void saveSettings({ video: patch });
+  }
+
+  /** Wordfinch's subtitles are on for this site. */
+  private on(s: Settings): boolean {
+    return s.video.enabled && (this.site.id === "local" || s.video.sites[this.site.id]);
+  }
+
   /** An ad is playing in the player (same video element). */
   private adShowing(): boolean {
     const p = this.box?.parentElement;
-    return !!p && (p.classList.contains("ad-showing") || p.classList.contains("ad-interrupting"));
+    return !!p && !!this.site.adShowing?.(p);
   }
 
+  /** Study keys: a previous line, d next line, r replay, q auto-pause, e translation mode. */
   private onKey(e: KeyboardEvent) {
     if (!e.isTrusted || !this.video || !this.lines.length || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
     if (this.recording || this.adShowing()) return;
@@ -187,8 +191,7 @@ export class YouTubeController {
         break;
       case "q": {
         const on = !this.settings.video.autoPause;
-        this.settings = { ...this.settings, video: { ...this.settings.video, autoPause: on } };   // now, not after the reload
-        void saveSettings({ video: { autoPause: on } });
+        this.change({ autoPause: on });
         this.toast(on ? "Pause after each line: on" : "Pause after each line: off");
         break;
       }
@@ -198,8 +201,7 @@ export class YouTubeController {
         break;
       case "e": {
         const next = MODES[(MODES.indexOf(this.settings.video.translationMode) + 1) % MODES.length];
-        this.settings = { ...this.settings, video: { ...this.settings.video, translationMode: next } };
-        void saveSettings({ video: { translationMode: next } });
+        this.change({ translationMode: next });
         if (this.box) this.box.dataset.mode = next;
         this.toast(`Translation: ${next}`);
         break;
@@ -217,9 +219,9 @@ export class YouTubeController {
     if (b) b.textContent = hidden ? "Show subtitles" : "Hide subtitles";
   }
 
-  /** Whether YouTube shows its dark theme (its "dark" attribute, else the page's actual background). */
+  /** Whether the page is dark (the site says so, else the page's actual background). */
   private isDark(from: Element): boolean {
-    if (document.documentElement.hasAttribute("dark")) return true;
+    if (this.site.dark?.()) return true;
     for (let el: Element | null = from; el; el = el.parentElement) {
       const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
       if (!m) continue;
@@ -255,7 +257,7 @@ export class YouTubeController {
         y: Math.min(Math.max(0, (pr.height - br.height) / pr.height), Math.max(0, (ev.clientY - offY - pr.top) / pr.height)),
       });
       const move = (ev: PointerEvent) => {
-        this.settings = { ...this.settings, video: { ...this.settings.video, position: at(ev) } };
+        this.change({ position: at(ev) }, false);
         this.place();
       };
       const up = (ev: PointerEvent) => {
@@ -274,7 +276,8 @@ export class YouTubeController {
     if (!this.video) return;
     this.autoPaused = -1;
     this.lastT = -1;
-    this.video.currentTime = Math.max(0, t + 0.01);
+    if (this.site.seek) this.site.seek(Math.max(0, t + 0.01));
+    else this.video.currentTime = Math.max(0, t + 0.01);
     this.render();
   }
 
@@ -313,17 +316,19 @@ export class YouTubeController {
     const line = this.lines[this.current];
     const mid = (line.start + line.end) / 2;
     const tr = this.translation.find((t) => t.start <= mid && mid < t.end);
-    const url = new URL(location.href);
-    url.searchParams.set("t", `${Math.floor(line.start)}s`);
     const translation = this.settings.video.translationMode === "hidden" ? "" : tr?.text ?? "";   // only a shown translation
     const media: { field: string; name: string; data: string }[] = [];
     const stem = `wordfinch-${this.videoId ?? "video"}-${Math.round(line.start * 1000)}`;
-    try { media.push({ field: "Screenshot", name: `${stem}.webp`, data: await screenshot(this.video) }); } catch (e) { console.warn(`wordfinch: no screenshot: ${e}`); }
-    // the recording plays the line (no auto-pause, no keys meanwhile); afterwards the video is as it was
-    this.recording = true;
-    try { media.push({ field: "Audio", name: `${stem}.webm`, data: await this.bridge.record(line.start, line.end) }); } catch (e) { console.warn(`wordfinch: no audio: ${e}`); }
-    finally { this.recording = false; this.lastT = -1; }
-    return { sentence: line.text, translation, url: url.href, title: this.title, media };
+    if (this.site.screenshot) {
+      try { media.push({ field: "Screenshot", name: `${stem}.webp`, data: await screenshot(this.video) }); } catch (e) { console.warn(`wordfinch: no screenshot: ${e}`); }
+    }
+    if (this.site.record) {
+      // the recording plays the line (no auto-pause, no keys meanwhile); afterwards the video is as it was
+      this.recording = true;
+      try { media.push({ field: "Audio", name: `${stem}.webm`, data: await this.site.record(line.start, line.end) }); } catch (e) { console.warn(`wordfinch: no audio: ${e}`); }
+      finally { this.recording = false; this.lastT = -1; }
+    }
+    return { sentence: line.text, translation, url: this.site.link(line.start), title: this.title, media };
   }
 
   /** Whether an element is part of Wordfinch's subtitles. */
@@ -344,100 +349,45 @@ export class YouTubeController {
     this.pausedByPopup = false;
   }
 
-  private onWatchPage(): boolean {
-    if (import.meta.env.MODE === "test" && document.querySelector("#movie_player[data-wordfinch-fake]")) return true;
-    return location.pathname === "/watch";
-  }
-
   /** Load Wordfinch's subtitles for the video in the URL. A second call for the same video does nothing
-   *  (YouTube announces the first video as a navigation too) unless forced (settings changed). */
+   *  (sites announce the first video as a navigation too) unless forced (settings changed). */
   private async load(force = false): Promise<void> {
-    const wanted = new URLSearchParams(location.search).get("v");
+    const wanted = this.site.current();
     if (!force && wanted === this.watched && this.state !== null) return;
     const gen = ++this.generation;
     const stale = () => gen !== this.generation;
     this.teardown();
     if (wanted !== this.watched) this.hidden = false;   // hiding is for one video
     this.watched = wanted;
-    if (!this.settings.video.enabled || !this.onWatchPage()) return;
+    if (!this.on(this.settings) || wanted === null) return;
     this.state = "loading";
-
-    // the player and its response for this video (right after navigation it can still be the last one's)
-    let info = null;
-    for (let i = 0; i < 50 && !stale(); i++) {
-      if (document.querySelector("#movie_player video")) {
-        try {
-          const v = await this.bridge.video();
-          if (v.videoId && (!wanted || v.videoId === wanted)) { info = v; break; }
-        } catch { /* the page script isn't ready yet */ }
-      }
-      await new Promise((r) => setTimeout(r, 200));
-    }
-    if (stale()) return;
-    const pick = info ? pickTrack(info.tracks) : null;
-    log(info ? `tracks: ${info.tracks.map((t) => t.languageCode + (t.kind === "asr" ? " (auto)" : "")).join(", ") || "none"}` : "the player didn't answer");
-    if (!info || !pick) { this.state = "none"; return; }   // no subtitles in a language Wordfinch knows: leave YouTube's alone
-    log(`using ${pick.track.languageCode}${pick.track.kind === "asr" ? " (auto-generated)" : ""}`);
-
-    let lines: Line[] = [];
-    let translation: Line[] = [];
-    try {
-      let played: { url: string; body: string };
-      try {
-        played = await this.bridge.enable(pick.track.languageCode, info.videoId);
-      } catch (e) {
-        log(`couldn't load the subtitles: ${e}`);
-        if (!stale()) this.state = "none";
-        return;
-      }
-      if (stale()) return;
-      // json3 if we can get it (one format to read); else whatever the player downloaded
-      lines = parseJson3(await this.bridge.fetch(subtitleUrl(played.url, null)).catch(() => ""));
-      if (!lines.length) lines = parseJson3(played.body);
-      if (stale()) return;
-      if (!lines.length) { this.state = "none"; log("the subtitle file was empty"); return; }
-      log(`${lines.length} lines`);
-
-      const tl = this.settings.video.translation;
-      if (tl && !belongs(pick.track.languageCode, tl)) {
-        // also through the player: YouTube answers translation requests from anything else with a "Sorry" page
-        const own = info.tracks.find((t) => belongs(t.languageCode, tl) && t.kind !== "asr");
-        log(`asking the player for the translation (${tl}, ${own ? "the video's own track" : "YouTube's translation"})`);
-        let why = "";
-        const got = await (own ? this.bridge.enable(own.languageCode, info.videoId, undefined, 6000)
-          : this.bridge.enable(pick.track.languageCode, info.videoId, tl, 6000)).catch((e) => { why = String(e); return null; });
-        if (stale()) { log("translation: dropped (another video or reload took over)"); return; }
-        translation = got ? parseJson3(got.body) : [];
-        log(`translation (${tl}, ${own ? "the video's own track" : "YouTube's translation"}): ${translation.length
-          ? `${translation.length} lines`
-          : `none (${why || (got?.body ? `unreadable: ${JSON.stringify(got.body.slice(0, 160))}` : "empty")})`}`);
-      }
-    } finally {
-      // YouTube's own captions back as the user had them; not by a load that was taken over (it would
-      // switch captions off under the newer load and cancel its downloads)
-      if (!stale()) await this.bridge.restore();
-    }
-
     const tl = this.settings.video.translation;
-    const viaEngine = !translation.length && !!tl && this.settings.video.engine && !belongs(pick.track.languageCode, tl);
-    this.lines = lines;
-    this.translation = translation;
-    this.lang = pick.lang;
-    this.videoId = info.videoId;
-    this.title = info.title;
-    this.hooks.startPage(pick.lang);
+    const got = await this.site.load({ wanted, stale, translation: tl, log: (m) => this.log(m) }).catch((e) => {
+      this.log(`couldn't load the subtitles: ${e}`);
+      return null;
+    });
+    if (stale()) return;
+    if (!got || !got.lines.length) { this.state = "none"; return; }   // nothing usable: the site's own subtitles stay
+
+    const viaEngine = !got.translation.length && !!tl && this.settings.video.engine && !belongs(got.trackLang, tl);
+    this.lines = got.lines;
+    this.translation = got.translation;
+    this.lang = got.lang;
+    this.videoId = got.videoId;
+    this.title = got.title;
+    this.hooks.startPage(got.lang);
     this.mount();
     this.state = "shown";
-    if (viaEngine) void this.translateHere(gen, pick.track.languageCode, tl);
+    if (viaEngine) void this.translateHere(gen, got.trackLang, tl);
   }
 
   private mount() {
-    const player = document.querySelector<HTMLElement>("#movie_player");
-    const video = player?.querySelector("video");
+    const player = this.site.player();
+    const video = this.site.video();
     if (!player || !video) return;
     this.style = document.createElement("style");
     this.style.dataset.wordfinchUi = "";
-    this.style.textContent = STYLE;
+    this.style.textContent = STYLE + this.site.css;
     document.head.append(this.style);
 
     this.box = document.createElement("div");
@@ -483,12 +433,12 @@ export class YouTubeController {
     void this.placeTranscript();
   }
 
-  /** No translation from YouTube: translate the lines in the browser, a batch at a time (first ones first). */
+  /** No translation from the site: translate the lines in the browser, a batch at a time (first ones first). */
   private async translateHere(gen: number, from: string, to: string) {
     const lines = this.lines;
     const out: Line[] = lines.map((l) => ({ start: l.start, end: l.end, text: "" }));
     this.translation = out;
-    log(`translating in the browser (Mozilla's engine, ${mozillaLang(from)} → ${to})`);
+    this.log(`translating in the browser (Mozilla's engine, ${mozillaLang(from)} → ${to})`);
     const BATCH = 12;
     for (let i = 0; i < lines.length; i += BATCH) {
       if (gen !== this.generation) return;
@@ -497,7 +447,7 @@ export class YouTubeController {
       try {
         got = await send({ type: "translate", from: mozillaLang(from), to: mozillaLang(to), texts: lines.slice(i, i + BATCH).map((l) => l.text) });
       } catch (e) {
-        log(`in-browser translation failed: ${e instanceof Error ? e.message : e}`);
+        this.log(`in-browser translation failed: ${e instanceof Error ? e.message : e}`);
         this.setStatus("");
         return;
       }
@@ -506,7 +456,7 @@ export class YouTubeController {
       if (this.current >= i && this.current < i + BATCH) { const c = this.current; this.current = -2; this.show(c); }
     }
     this.setStatus("");
-    log(`translated ${lines.length} lines in the browser`);
+    this.log(`translated ${lines.length} lines in the browser`);
   }
 
   /** Download progress of Mozilla's translation files (first use). */
@@ -524,19 +474,19 @@ export class YouTubeController {
     if (span) span.textContent = text;
   }
 
-  /** YouTube builds its right column with scripts, sometimes after the player: wait for it (up to 20 s). */
+  /** Sites build their pages with scripts, sometimes after the player: wait for the transcript's place (up to 20 s). */
   private async placeTranscript() {
     const gen = this.generation;
+    if (!this.site.transcriptHost) return;
     for (let i = 0; i < 100 && gen === this.generation; i++) {
-      const column = document.querySelector<HTMLElement>("ytd-watch-flexy #secondary-inner")
-        ?? document.querySelector<HTMLElement>("#secondary-inner") ?? document.querySelector<HTMLElement>("#secondary");
+      const column = this.site.transcriptHost();
       if (column && column.isConnected) { this.buildTranscript(column); return; }
       await new Promise((r) => setTimeout(r, 200));
     }
-    if (gen === this.generation) log("no place for the transcript (YouTube's right column didn't appear)");
+    if (gen === this.generation) this.log("no place for the transcript (the page's column didn't appear)");
   }
 
-  /** The transcript in YouTube's right column: every line, its time (click to go there), and the video's score. */
+  /** The transcript in the page's column: every line, its time (click to go there), and the video's score. */
   private buildTranscript(column: HTMLElement) {
     const panel = document.createElement("section");
     panel.dataset.wordfinchTranscript = "";

@@ -4,7 +4,7 @@
 // tracks. It talks to wordfinch's content script with window.postMessage (tagged "wordfinch-yt").
 //
 // Kept tiny on purpose: everything it hands over is treated as untrusted data on the other side.
-import { recordAudio } from "../youtube/capture";
+import { recordAudio } from "../video/capture";
 
 const IN = "wordfinch-yt";
 const OUT = "wordfinch-yt-main";

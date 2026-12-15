@@ -318,7 +318,7 @@ forEachBrowser((name) => {
   });
 
   test("the transcript waits for YouTube's right column", async () => {
-    const page = await ctx.open(server.url("video.html?v=vid1&late=1"));
+    const page = await ctx.open(server.url("youtube.html?v=vid1&late=1"));
     opened.push(page);
     await eventually(async () => (await transcript(page))?.lines.length === 4, 10_000, "transcript after the column appears");
   });
@@ -343,7 +343,7 @@ forEachBrowser((name) => {
   });
 
   test("the transcript uses YouTube's theme colours (dark theme)", async () => {
-    const page = await ctx.open(server.url("video.html?v=vid1&dark=1"));
+    const page = await ctx.open(server.url("youtube.html?v=vid1&dark=1"));
     opened.push(page);
     await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
     const color = await page.evaluate(() => getComputedStyle(document.querySelector("[data-wordfinch-transcript] li [data-wordfinch-text]")!).color);
@@ -402,7 +402,7 @@ forEachBrowser((name) => {
 
   test.runIf(!!process.env.WORDFINCH_MT_DIR)("when YouTube won't translate, the lines are translated in the browser", async () => {
     await ctx.bg({ type: "__mtBase", value: { records: server.url("mt/records"), attachments: server.url("mt/att/") } });
-    const page = await ctx.open(server.url("video.html?v=vid2&notl=1"));
+    const page = await ctx.open(server.url("youtube.html?v=vid2&notl=1"));
     opened.push(page);
     await seek(page, 1);
     await eventually(async () => (await subs(page))?.line === "发展中国家的经济正在快速增长。", 8000, "line");

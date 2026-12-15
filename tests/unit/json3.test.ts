@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { lineAt, parseJson3 } from "../../src/youtube/json3";
+import { parseJson3 } from "../../src/sites/youtube/json3";
+import { lineAt } from "../../src/video/lines";
 
 test("manual tracks: one line per event", () => {
   expect(parseJson3({ events: [

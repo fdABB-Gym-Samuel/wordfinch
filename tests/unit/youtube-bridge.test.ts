@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { subtitleUrl } from "../../src/youtube/bridge";
+import { subtitleUrl } from "../../src/sites/youtube/bridge";
 
 test("variants of the player's subtitle URL keep its token and ask for json3", () => {
   const played = "https://www.youtube.com/api/timedtext?v=abc&lang=zh-Hans&fmt=srv3&pot=TOKEN&c=WEB&cver=2.1";

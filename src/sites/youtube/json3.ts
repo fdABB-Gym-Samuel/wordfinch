@@ -1,6 +1,8 @@
 // YouTube's subtitle formats: json3 (what wordfinch asks for), and the XML ones YouTube may answer with.
 
-export interface Line { start: number; end: number; text: string }
+import type { Line } from "../../video/lines";
+
+export type { Line };
 
 interface Event { tStartMs?: number; dDurationMs?: number; segs?: { utf8?: string }[] }
 
@@ -55,14 +57,4 @@ function finish(lines: Line[]): Line[] {
     if (lines[i + 1].start > lines[i].start) lines[i].end = Math.min(lines[i].end, lines[i + 1].start);
   }
   return lines;
-}
-
-/** Index of the line showing at time t (seconds), or -1. */
-export function lineAt(lines: Line[], t: number): number {
-  let lo = 0, hi = lines.length - 1, found = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (lines[mid].start <= t) { found = mid; lo = mid + 1; } else hi = mid - 1;
-  }
-  return found >= 0 && t < lines[found].end ? found : -1;
 }

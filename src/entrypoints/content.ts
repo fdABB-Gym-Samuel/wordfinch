@@ -2,7 +2,9 @@ import type { TabMessage } from "../core/messages";
 import { loadSettings, type Settings } from "../core/settings";
 import { PageController } from "../page/controller";
 import { PopupController } from "../page/popup";
-import { YouTubeController } from "../youtube/controller";
+import { VideoController } from "../video/controller";
+import type { VideoSite } from "../video/site";
+import { YouTubeSite } from "../sites/youtube/site";
 import { detectLanguage } from "../packs/detect";
 
 const SAMPLE = 20_000;
@@ -29,19 +31,18 @@ export default defineContentScript({
       controller = new PageController(lang, settings);
       controller.start();
       popup = new PopupController(ctx, controller, settings);
-      popup.onOpen = (el) => youtube?.onPopupOpen(el);
-      popup.onClose = () => youtube?.onPopupClose();
-      popup.cardExtras = async (el) => (youtube ? youtube.cardFor(el) : null);
+      popup.onOpen = (el) => video?.onPopupOpen(el);
+      popup.onClose = () => video?.onPopupClose();
+      popup.cardExtras = async (el) => (video ? video.cardFor(el) : null);
       popup.start().catch((e) => console.warn("wordfinch: popup failed to start", e));
     };
 
-    // YouTube: wordfinch's own subtitles (they're page text, so the reader above handles their words)
-    let youtube: YouTubeController | null = null;
-    const isYouTube = /(^|\.)youtube\.com$/.test(location.hostname)
-      || (import.meta.env.MODE === "test" && !!document.querySelector("#movie_player[data-wordfinch-fake]"));
-    if (isYouTube) {
-      youtube = new YouTubeController(settings, { startPage: start, preset: (node, tokens) => controller?.preset(node, tokens) });
-      youtube.start();
+    // video sites: Wordfinch's own subtitles (they're page text, so the reader above handles their words)
+    let video: VideoController | null = null;
+    const site: VideoSite | null = YouTubeSite.here() ? new YouTubeSite() : null;
+    if (site) {
+      video = new VideoController(settings, site, { startPage: start, preset: (node, tokens) => controller?.preset(node, tokens) });
+      video.start();
     }
 
     browser.runtime.onMessage.addListener((msg: unknown) => {
@@ -49,17 +50,17 @@ export default defineContentScript({
       switch (m?.type) {
         case "statusesChanged":
           if (controller?.lang === m.lang) { controller.applyChanges(m.changes); popup?.onChanges(m.changes); }
-          youtube?.applyChanges(m.lang, m.changes);
+          video?.applyChanges(m.lang, m.changes);
           return undefined;
         case "collectUnknown":
           return Promise.resolve(controller ? { lang: controller.lang, keys: controller.allKeys("unknown") } : null);
         case "mtProgress":
-          youtube?.onTranslateProgress(m.loaded, m.total);
+          video?.onTranslateProgress(m.loaded, m.total);
           return undefined;
         case "getVideo":
-          return Promise.resolve(youtube ? { state: youtube.state } : null);
+          return Promise.resolve(video ? { state: video.state } : null);
         case "getScore":
-          return Promise.resolve(youtube?.score() ?? (controller ? controller.score() : null));   // on a video: the video's
+          return Promise.resolve(video?.score() ?? (controller ? controller.score() : null));   // on a video: the video's
       }
       return undefined;
     });
@@ -69,7 +70,7 @@ export default defineContentScript({
       settings = await loadSettings();
       controller?.updateSettings(settings);
       popup?.updateSettings(settings);
-      youtube?.updateSettings(settings);
+      video?.updateSettings(settings);
     });
 
     const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE));

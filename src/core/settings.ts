@@ -171,10 +171,16 @@ export function loadManagedSettings(): Promise<Record<string, unknown>> {
 }
 
 /** Merge a patch into the locally stored settings. */
-export async function saveSettings(patch: unknown): Promise<void> {
-  const { settings: local } = await browser.storage.local.get("settings");
-  const merged = deepMerge(isObj(local) ? local : {}, patch);
-  await browser.storage.local.set({ settings: merged });
+let saving: Promise<void> = Promise.resolve();
+
+/** Save a change (one at a time: each reads what the last one wrote, so none is lost). */
+export function saveSettings(patch: unknown): Promise<void> {
+  saving = saving.catch(() => {}).then(async () => {
+    const { settings: local } = await browser.storage.local.get("settings");
+    const merged = deepMerge(isObj(local) ? local : {}, patch);
+    await browser.storage.local.set({ settings: merged });
+  });
+  return saving;
 }
 
 function deepMerge(a: Record<string, unknown>, b: unknown): Record<string, unknown> {
