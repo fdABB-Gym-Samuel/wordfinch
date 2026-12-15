@@ -41,7 +41,61 @@ describe.each(BROWSERS)("%s", (name) => {
       const opts = await ctx.extensionPage("options.html");
       await opts.waitForSelector("[data-anki-state]");
       await eventually(async () => /isn't installed/.test(await text(opts, "[data-anki-state]")), 3000, "no helper message");
-      expect(await text(opts, "[data-anki-state]")).toMatch(/README/);
+      // the download for this computer (the tests run on Linux x86-64), with how to open it
+      await opts.waitForSelector('[data-helper-download="wordfinch-helper-linux-x64"]');
+      const href = await opts.$eval("[data-helper-link]", (a) => (a as HTMLAnchorElement).href);
+      expect(href).toBe("https://github.com/fdABB-Gym-Samuel/wordfinch/releases/latest/download/wordfinch-helper-linux-x64");
+      expect(await text(opts, "[data-helper-download]")).toMatch(/chmod \+x/);
+    } finally { await ctx.close(); }
+  });
+
+  test("desktop Anki through AnkiConnect: permission, statuses, cards; Anki closed means waiting", async () => {
+    await fetch(server.url("__ankiconnect/setup"), { method: "POST", body: JSON.stringify({
+      models: { Vocab: ["Word", "Back"] },
+      cards: [{ model: "Vocab", fields: { Word: "学习", Back: "study" }, type: 2, queue: 2, interval: 60 }],
+    }) });
+    const ctx = await launch(name, server);
+    try {
+      await ctx.bg({ type: "__saveSettings", patch: { anki: { enabled: true, via: "ankiconnect", ankiConnectUrl: server.url("__ankiconnect") } } });
+      await eventually(async () => (await ctx.bg({ type: "ankiStatus" }) as { state: string }).state === "ready", 10000, "connected");
+      const state = await (await fetch(server.url("__ankiconnect/state"))).json();
+      expect(state.permissionRequests).toBeGreaterThan(0);
+      // a word from a "Word" field with no language: counted for Chinese, whose dictionary has it
+      const [[token]] = await ctx.bg({ type: "analyze", lang: "zh", texts: ["学习"] }) as { status?: string }[][];
+      expect(token.status).toBe("known");
+
+      const opts = await ctx.extensionPage("options.html");
+      await eventually(async () => /Connected to Anki/.test(await text(opts, "[data-anki-state]")), 5000, "connected text");
+      expect(await opts.$("[data-anki-user]")).toBeNull();   // no AnkiWeb login with AnkiConnect
+
+      await ctx.bg({ type: "saveCard", lang: "zh", word: "中文", sentence: "我学习中文。", url: "https://example.com/" });
+      await eventually(async () => (await (await fetch(server.url("__ankiconnect/state"))).json()).notes.length === 1, 10000, "card in Anki");
+      const note = (await (await fetch(server.url("__ankiconnect/state"))).json()).notes[0];
+      expect(note).toMatchObject({ model: "wordfinch", deck: "wordfinch", tags: ["wordfinch"] });
+      expect(note.fields.Sentence).toBe("我学习<b>中文</b>。");
+
+      // Anki closed (nothing listening): offline, the card waits
+      await ctx.bg({ type: "__saveSettings", patch: { anki: { ankiConnectUrl: "http://127.0.0.1:9/" } } });
+      await ctx.bg({ type: "saveCard", lang: "zh", word: "学习", sentence: "", url: "" });
+      await eventually(async () => {
+        const s = await ctx.bg({ type: "ankiSync" }) as { state: string; message: string; queued: number };
+        return s.state === "offline" && /Anki isn't open/.test(s.message) && s.queued === 1;
+      }, 10000, "offline with a waiting card");
+    } finally { await ctx.close(); }
+  });
+
+  test("setup guide: choosing desktop Anki connects; choosing the helper without it shows the download", async () => {
+    await fetch(server.url("__ankiconnect/setup"), { method: "POST", body: "{}" });
+    const ctx = await launch(name, server);
+    try {
+      await ctx.bg({ type: "__saveSettings", patch: { anki: { ankiConnectUrl: server.url("__ankiconnect") } } });
+      const setup = await ctx.extensionPage("setup.html");
+      if (name === "chromium") await setup.bringToFront();   // background tabs there neither paint nor take clicks
+      await setup.waitForSelector("[data-use-ankiconnect]");
+      await setup.click("[data-use-ankiconnect]");
+      await eventually(async () => /Connected/.test(await text(setup, "[data-setup-anki-state]")), 10000, "connected");
+      await setup.click("[data-use-helper]");
+      await setup.waitForSelector('[data-helper-download="wordfinch-helper-linux-x64"]', { timeout: 10000 });
     } finally { await ctx.close(); }
   });
 

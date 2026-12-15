@@ -5,6 +5,7 @@
 // window.postMessage({ wordfinchTest: id, req }) and gets { wordfinchTestReply: id, res }
 // back, where res is the background's answer to req. The background also answers
 // { type: "__openPage", path } by opening that extension page in a new tab.
+import { fakeAnkiConnect } from "../fake-ankiconnect";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, extname } from "node:path";
@@ -27,6 +28,8 @@ export interface FixtureServer { url(path: string): string; close(): Promise<voi
 
 export async function startFixtureServer(): Promise<FixtureServer> {
   const aiRequests: { headers: Record<string, unknown>; body: Record<string, unknown> }[] = [];
+  let ankiConnect = fakeAnkiConnect();
+  const ankiOrigins = new Set<string>();
   const server = createServer(async (req, res) => {
     const u = new URL(req.url ?? "/", "http://x");
     if (u.pathname === "/api/timedtext") {
@@ -62,6 +65,29 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       const last = aiRequests.at(-1);
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(last ? {
         key: last.headers["x-api-key"] ?? last.headers["authorization"], model: last.body.model, count: aiRequests.length } : null));
+      return;
+    }
+    // A stand-in for desktop Anki's AnkiConnect: POST /__ankiconnect/setup {models, cards} resets it;
+    // like the add-on, other origins get 403 until requestPermission allowed them; GET /__ankiconnect/state.
+    if (u.pathname.startsWith("/__ankiconnect")) {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      if (u.pathname === "/__ankiconnect/setup") {
+        ankiConnect = fakeAnkiConnect(raw ? JSON.parse(raw) : {});
+        ankiOrigins.clear();
+        res.writeHead(200).end("{}");
+        return;
+      }
+      if (u.pathname === "/__ankiconnect/state") {
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
+          notes: ankiConnect.notes, permissionRequests: ankiConnect.state.permissionRequests, origins: [...ankiOrigins] }));
+        return;
+      }
+      const body = JSON.parse(raw || "{}");
+      const origin = req.headers.origin;
+      if (body.action === "requestPermission" && origin && ankiConnect.state.allow) ankiOrigins.add(origin);
+      else if (origin && !ankiOrigins.has(origin)) { res.writeHead(403).end(); return; }
+      res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }).end(JSON.stringify(ankiConnect.handle(body)));
       return;
     }
     if (u.pathname === "/slow.js") {   // a script that takes a while (holds up a page's loading)

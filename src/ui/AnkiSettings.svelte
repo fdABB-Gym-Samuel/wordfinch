@@ -4,6 +4,7 @@
   import { send } from "../core/messages";
   import type { Settings } from "../core/settings";
   import { LANGUAGES } from "../packs/detect";
+  import HelperDownload from "./HelperDownload.svelte";
 
   let { settings, locked, save }: {
     settings: Settings;
@@ -20,7 +21,8 @@
 
   const STATE_TEXT: Record<string, string> = {
     off: "Anki is off.",
-    noHelper: "wordfinch-helper isn't installed (or the browser can't find it). See “Anki” in the README to install it.",
+    noHelper: "wordfinch-helper isn't installed (or the browser can't find it).",
+    oldHelper: "",
     loggedOut: "Not logged in to AnkiWeb. Log in below to sync; words already in Wordfinch's collection still count.",
     syncing: "Syncing…",
     ready: "Synced.",
@@ -33,11 +35,12 @@
     const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
     return min < 1 ? "just now" : min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
   };
+  const connect = $derived(settings.anki.via === "ankiconnect");
   const stateText = $derived(!status ? "" : [
-    STATE_TEXT[status.state] || status.message,
+    (connect && status.state === "ready" ? "Connected to Anki." : STATE_TEXT[status.state]) || status.message,
     status.state !== "fullSyncRequired" && status.message && status.message !== STATE_TEXT[status.state]
       && status.message !== "not logged in to AnkiWeb" ? status.message : "",
-    status.lastSync ? `Last sync ${when(status.lastSync)}.` : "",
+    status.lastSync && !connect ? `Last sync ${when(status.lastSync)}.` : "",
     status.queued ? `${status.queued} card${status.queued === 1 ? "" : "s"} waiting to be sent.` : "",
   ].filter(Boolean).join(" "));
 
@@ -77,7 +80,7 @@
     tracked = [...tracked];
   }
 
-  function setNoteType(i: number, key: "noteType" | "field", value: string) {
+  function setNoteType(i: number, key: "noteType" | "field" | "lang", value: string) {
     const list = settings.anki.noteTypes.map((m) => ({ ...m }));
     list[i][key] = value;
     save("anki.noteTypes", list.filter((m) => m.noteType && m.field));
@@ -91,13 +94,32 @@
   <label class="row"><input type="checkbox" data-setting="anki.enabled" checked={settings.anki.enabled} disabled={locked("anki.enabled")}
     onchange={(e) => save("anki.enabled", (e.currentTarget as HTMLInputElement).checked)} />
     Take word statuses from my Anki reviews, and save words as cards</label>
-  <p class="muted">Wordfinch keeps its own copy of your Anki collection (synced with AnkiWeb like any other device). A word is
-    known when one of its cards has an interval of {settings.anki.knownInterval} days or more, and learning once you've studied it.</p>
+  <p class="muted">A word is known when one of its cards has an interval of {settings.anki.knownInterval} days or more, and
+    learning once you've studied it.</p>
 
   {#if settings.anki.enabled}
-    <p data-anki-state class:warn={status && ["noHelper", "error", "offline", "fullSyncRequired"].includes(status.state)}>{stateText}</p>
+    <fieldset class="via" disabled={locked("anki.via")}>
+      <label class="row"><input type="radio" name="via" value="ankiconnect" data-setting="anki.via-ankiconnect" checked={connect}
+        onchange={() => save("anki.via", "ankiconnect")} />
+        <span><strong>Desktop Anki</strong> (with the <a href="https://ankiweb.net/shared/info/2055492159" target="_blank" rel="noreferrer">AnkiConnect</a>
+          add-on). Nothing else to install; Anki has to be open for statuses to update and cards to arrive.</span></label>
+      <label class="row"><input type="radio" name="via" value="helper" data-setting="anki.via-helper" checked={!connect}
+        onchange={() => save("anki.via", "helper")} />
+        <span><strong>wordfinch-helper</strong>: Wordfinch keeps its own copy of your collection, synced with AnkiWeb like any
+          other device, so desktop Anki needn't be running. Needs a small program, installed once.</span></label>
+    </fieldset>
 
-    {#if status?.state === "fullSyncRequired"}
+    <p data-anki-state class:warn={status && ["noHelper", "oldHelper", "error", "offline", "fullSyncRequired"].includes(status.state)}>{stateText}</p>
+
+    {#if !connect && (status?.state === "noHelper" || status?.state === "oldHelper")}
+      <HelperDownload old={status.state === "oldHelper"} onCheck={sync} />
+    {/if}
+    {#if connect && status && status.state !== "ready" && status.state !== "syncing"}
+      <p class="muted small">In Anki: <em>Tools → Add-ons → Get Add-ons…</em>, code <code>2055492159</code>, then restart Anki.
+        The first time, Anki asks whether to allow Wordfinch.</p>
+    {/if}
+
+    {#if !connect && status?.state === "fullSyncRequired"}
       <div class="choice">
         <p>{status.message}</p>
         {#if status.fullSync === "both"}
@@ -111,7 +133,9 @@
       </div>
     {/if}
 
-    {#if status?.state === "loggedOut"}
+    {#if connect}
+      <div class="row"><button data-anki-sync disabled={busy || status?.state === "syncing"} onclick={sync}>Sync now</button></div>
+    {:else if status?.state === "loggedOut"}
       <form class="row" onsubmit={(e) => { e.preventDefault(); login(); }}>
         <input data-anki-user type="text" autocomplete="username" placeholder="AnkiWeb email (or username)" bind:value={username} />
         <input data-anki-pass type="password" autocomplete="current-password" placeholder="password" bind:value={password} />
@@ -121,7 +145,7 @@
         <input data-anki-endpoint type="url" placeholder="https://sync.example.com/ (leave empty for AnkiWeb)" bind:value={endpoint} style="width: 100%" />
       </details>
       <p class="muted small">Only a sync key is stored (by wordfinch-helper, readable by you only), never the password.</p>
-    {:else if status && status.state !== "noHelper"}
+    {:else if status && status.state !== "noHelper" && status.state !== "oldHelper"}
       <div class="row">
         <button data-anki-sync disabled={busy || status.state === "syncing"} onclick={sync}>Sync now</button>
         <button disabled={busy} onclick={logout}>Log out of AnkiWeb</button>
@@ -135,21 +159,32 @@
       <label for="known">Known from an interval of (days)</label>
       <input id="known" type="number" min="1" data-setting="anki.knownInterval" value={settings.anki.knownInterval} disabled={locked("anki.knownInterval")}
         onchange={(e) => save("anki.knownInterval", Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value))))} />
+      {#if connect}
+      <label for="acurl">AnkiConnect address</label>
+      <input id="acurl" type="url" data-setting="anki.ankiConnectUrl" value={settings.anki.ankiConnectUrl} disabled={locked("anki.ankiConnectUrl")}
+        onchange={(e) => save("anki.ankiConnectUrl", (e.currentTarget as HTMLInputElement).value.trim() || "http://127.0.0.1:8765")} />
+      {:else}
       <label for="media">Sync media</label>
       <span><input id="media" type="checkbox" data-setting="anki.syncMedia" checked={settings.anki.syncMedia} disabled={locked("anki.syncMedia")}
         onchange={(e) => save("anki.syncMedia", (e.currentTarget as HTMLInputElement).checked)} />
         <span class="muted small">screenshots and audio in cards reach AnkiWeb; your decks' audio and images are downloaded too</span></span>
-      <label for="every">Sync every (minutes)</label>
+      {/if}
+      <label for="every">{connect ? "Check Anki every (minutes)" : "Sync every (minutes)"}</label>
       <input id="every" type="number" min="1" data-setting="anki.syncMinutes" value={settings.anki.syncMinutes} disabled={locked("anki.syncMinutes")}
         onchange={(e) => save("anki.syncMinutes", Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value))))} />
     </div>
 
     <h2>Note types</h2>
-    <p class="muted">Wordfinch finds the word in fields named Word, Hanzi or Simplified. For other note types, name the field here.</p>
+    <p class="muted">Wordfinch finds the word in a field named Word (or Hanzi or Simplified), and counts it for each of your
+      languages whose dictionary has it. For other note types, name the field (and optionally the language) here.</p>
     {#each settings.anki.noteTypes as m, i}
       <div class="row">
         <input type="text" aria-label="Note type" value={m.noteType} disabled={locked("anki.noteTypes")} onchange={(e) => setNoteType(i, "noteType", (e.currentTarget as HTMLInputElement).value)} />
         <input type="text" aria-label="Field" value={m.field} disabled={locked("anki.noteTypes")} onchange={(e) => setNoteType(i, "field", (e.currentTarget as HTMLInputElement).value)} />
+        <select aria-label="Language" value={m.lang} disabled={locked("anki.noteTypes")} onchange={(e) => setNoteType(i, "lang", (e.currentTarget as HTMLSelectElement).value)}>
+          <option value="">any language</option>
+          {#each LANGUAGES as l}<option value={l.id}>{l.name}</option>{/each}
+        </select>
         <button disabled={locked("anki.noteTypes")} onclick={() => removeNoteType(i)}>Remove</button>
       </div>
     {/each}
@@ -179,6 +214,8 @@
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   .grid { display: grid; grid-template-columns: max-content 12em; gap: 6px 16px; align-items: center; margin: 10px 0; }
   .warn { color: var(--wordfinch-peach); }
+  .via { border: 0; padding: 0; margin: 8px 0; }
+  .via .row { align-items: flex-start; }
   .choice { padding: 8px 10px; border: 1px solid var(--wordfinch-peach); border-radius: 8px; margin: 8px 0; }
   .choice p { margin: 6px 0; }
   .danger { border-color: var(--wordfinch-red); color: var(--wordfinch-red); }
