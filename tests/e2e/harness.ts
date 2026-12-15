@@ -32,7 +32,7 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       // Like YouTube: without the player's proof-of-origin token, an empty 200.
       if (!u.searchParams.get("pot")) { res.writeHead(200, { "content-type": "application/json" }).end(""); return; }
       // Like YouTube: translations requested other than by the player get Google's "Sorry" page.
-      if (u.searchParams.get("tlang") && u.searchParams.get("from") !== "player") {
+      if (u.searchParams.get("tlang") && (u.searchParams.get("from") !== "player" || u.searchParams.get("notl"))) {
         res.writeHead(200, { "content-type": "text/html" }).end("<html><head><title>Sorry...</title></head><body>unusual traffic</body></html>");
         return;
       }
@@ -40,6 +40,28 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       let body: Buffer;
       try { body = await readFile(resolve(TIMEDTEXT, `${name}.json`)); } catch { res.writeHead(404).end(); return; }
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(body);
+      return;
+    }
+    // Mozilla's translation records and files, from a local copy (GLEAN_MT_DIR: bergamot.wasm, model.bin, lex.bin, vocab.spm)
+    if (u.pathname.startsWith("/mt/") && process.env.GLEAN_MT_DIR) {
+      const dir = process.env.GLEAN_MT_DIR;
+      if (u.pathname === "/mt/records/translations-models/records") {
+        res.writeHead(200, { "content-type": "application/json" }).end(await readFile(resolve(ROOT, "tests/fixtures/mt/models-records.json")));
+        return;
+      }
+      if (u.pathname === "/mt/records/translations-wasm/records") {
+        res.writeHead(200, { "content-type": "application/json" }).end(await readFile(resolve(ROOT, "tests/fixtures/mt/wasm-records.json")));
+        return;
+      }
+      const local: Record<string, string> = {
+        "translations-wasm/05082c31-aee8-4249-9e01-c1865afd7520.wasm": "bergamot.wasm",
+        "translations-models/052699bf-6f88-4c74-bb14-e49a943b4f59.bin": "model.bin",
+        "translations-models/645c720c-6920-470d-9bb7-3f9a6b0a9cae.bin": "lex.bin",
+        "translations-models/88a4925d-ff4a-4c76-8813-95e2ac600b14.spm": "vocab.spm",
+      };
+      const name = local[u.pathname.replace(/^\/mt\/att\/main-workspace\//, "")];
+      if (!name) { res.writeHead(404).end(); return; }
+      res.writeHead(200, { "content-type": "application/octet-stream" }).end(await readFile(resolve(dir, name)));
       return;
     }
     const path = resolve(FIXTURES, "." + decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));

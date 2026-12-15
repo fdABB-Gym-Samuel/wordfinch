@@ -67,6 +67,17 @@ export class PageController {
     return this.words.wordAt(target);
   }
 
+  /** Use tokens analysed elsewhere for a text node (e.g. a subtitle line analysed ahead of time), so its
+   *  words show at once instead of after a round trip. Ignored if the text doesn't match. */
+  preset(node: Text, tokens: AnalyzedToken[]): void {
+    if (this.stopped || !node.isConnected || this.words.isWrapped(node)) return;
+    const end = tokens.length ? tokens[tokens.length - 1].end : 0;
+    if (end !== node.data.length) return;
+    this.state.set(node, { text: node.data, tokens: tokens.map((t) => ({ ...t })) });
+    this.track(node);
+    this.words.wrap(node, this.state.get(node)!.tokens);   // now: it's on screen (a subtitle line), no need to wait to see
+  }
+
   /** Whether a text node is part of text glean has read (for selections). */
   owns(node: Node): boolean {
     return (node instanceof Text && (this.state.has(node) || this.words.ours.has(node))) || !!node.parentElement?.closest(WORD_TAG);

@@ -1,0 +1,59 @@
+{
+  "data": [
+    {
+      "id": "4fd32605-9889-4dd9-9fc7-577ad1136746",
+      "name": "bergamot-translator",
+      "version": "3.0",
+      "filter_expression": "",
+      "attachment": {
+        "hash": "a3a89d9ad0a4ed8f27bf3e403701b23f5709816f6376438503f2fa5b0182c2dc",
+        "size": 4960506,
+        "location": "main-workspace/translations-wasm/05082c31-aee8-4249-9e01-c1865afd7520.wasm"
+      }
+    },
+    {
+      "id": "876af1dd-dfce-4766-8ca3-fd08cc067bc4",
+      "name": "bergamot-translator",
+      "version": "2.0",
+      "filter_expression": "",
+      "attachment": {
+        "hash": "e67e2f8be1a3fc0d9b00adce8b641cdf767bf3de90f1b3ccf732c2d711304fa3",
+        "size": 4956176,
+        "location": "main-workspace/translations-wasm/ec4aab08-4e7c-4a62-a7a5-ee6874a5d1a2.wasm"
+      }
+    },
+    {
+      "id": "73c6f691-ba5e-4c98-9622-820a2cde16c0",
+      "name": "bergamot-translator",
+      "version": "1.1",
+      "filter_expression": "",
+      "attachment": {
+        "hash": "9bfb4cc9dc176c7cbaa6b2890d9f6868c0ada6f44168a0bb0903dbfb88278d92",
+        "size": 5188872,
+        "location": "main-workspace/translations-wasm/76ec99f8-04d5-47df-8c52-a3a38d864141.wasm"
+      }
+    },
+    {
+      "id": "a51c66f6-d8af-11ed-a7b4-dbd50622f5f6",
+      "name": "fasttext-wasm",
+      "version": "1.0",
+      "filter_expression": "",
+      "attachment": {
+        "hash": "ef84129d43648c3f0bded0e7cc3cb03b8855f22c7a1ab9d5515474b62ff3110e",
+        "size": 953921,
+        "location": "main-workspace/translations-wasm/5ee35b78-d0d4-43b0-8bee-e40fe57726b3.wasm"
+      }
+    },
+    {
+      "id": "ecf7c0f8-70e2-4057-a205-33bb160871f3",
+      "name": "fasttext-wasm",
+      "version": "0.1",
+      "filter_expression": "",
+      "attachment": {
+        "hash": "fa3146187eb393d2e3a2d00ac004133e6701136d132ea5124449d54a60358959",
+        "size": 875075,
+        "location": "main-workspace/translations-wasm/a9bf0ece-6a35-40a7-9813-2e3ecaa7d7f9.wasm"
+      }
+    }
+  ]
+}

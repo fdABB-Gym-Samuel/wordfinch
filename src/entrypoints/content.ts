@@ -40,7 +40,7 @@ export default defineContentScript({
     const isYouTube = /(^|\.)youtube\.com$/.test(location.hostname)
       || (import.meta.env.MODE === "test" && !!document.querySelector("#movie_player[data-glean-fake]"));
     if (isYouTube) {
-      youtube = new YouTubeController(settings, { startPage: start });
+      youtube = new YouTubeController(settings, { startPage: start, preset: (node, tokens) => controller?.preset(node, tokens) });
       youtube.start();
     }
 
@@ -53,6 +53,9 @@ export default defineContentScript({
           return undefined;
         case "collectUnknown":
           return Promise.resolve(controller ? { lang: controller.lang, keys: controller.allKeys("unknown") } : null);
+        case "mtProgress":
+          youtube?.onTranslateProgress(m.loaded, m.total);
+          return undefined;
         case "getVideo":
           return Promise.resolve(youtube ? { state: youtube.state } : null);
         case "getScore":

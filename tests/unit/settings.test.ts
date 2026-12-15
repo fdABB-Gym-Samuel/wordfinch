@@ -49,7 +49,7 @@ test("anki settings defaults and validation", () => {
 });
 
 test("youtube settings defaults and validation", () => {
-  expect(DEFAULT_SETTINGS.youtube).toEqual({ enabled: true, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", position: null });
+  expect(DEFAULT_SETTINGS.youtube).toEqual({ enabled: true, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null });
   expect(mergeSettings(DEFAULT_SETTINGS, { youtube: { position: { x: 0.5, y: 0.1 } } }).settings.youtube.position).toEqual({ x: 0.5, y: 0.1 });
   expect(mergeSettings(DEFAULT_SETTINGS, { youtube: { position: { x: 2, y: 0 } } }).errors).toHaveLength(1);
   expect(mergeSettings(DEFAULT_SETTINGS, { youtube: { translationMode: "loud" } }).errors).toHaveLength(1);

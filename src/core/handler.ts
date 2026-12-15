@@ -10,6 +10,8 @@ export interface HandlerDeps {
   setBadge(tabId: number, text: string): void;
   broadcast(msg: TabMessage): void;
   anki?: AnkiSync;
+  /** Translate texts in the browser (Mozilla's engine); progress goes to the asking tab. */
+  translate?(from: string, to: string, texts: string[], tabId?: number): Promise<string[]>;
 }
 
 /** Who sent a request: the tab (for content scripts), and whether it was one of glean's own pages. */
@@ -86,6 +88,9 @@ export function createHandler(deps: HandlerDeps) {
       case "stats":
         return { ...stats };
       case "listStatus": return (await db()).keysWith(req.lang, req.status);
+      case "translate":
+        if (!deps.translate) throw new Error("translation isn't available here");
+        return deps.translate(req.from, req.to, req.texts, sender.tabId);
       case "ankiStatus": return anki().status();
       case "ankiSync": return anki().sync();
       case "ankiLogin": return anki().login(req.username, req.password, req.endpoint);

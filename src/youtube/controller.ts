@@ -9,6 +9,7 @@ import { LANGUAGES } from "../packs/detect";
 import { YouTubeBridge, subtitleUrl, type Track } from "./bridge";
 import { screenshot } from "./capture";
 import { lineAt, parseJson3, type Line } from "./json3";
+import { mozillaLang } from "../mt/models";
 
 /** Pack bcp47 → does a YouTube language code belong to it? ("zh" matches zh, zh-Hans, zh-TW, …) */
 const belongs = (code: string, bcp47: string) => code === bcp47 || code.startsWith(bcp47 + "-");
@@ -60,6 +61,8 @@ const STYLE = `
 [data-glean-transcript] li[data-current] { background: rgba(128, 128, 128, .18); }
 [data-glean-transcript] [data-glean-time] { border: none; padding: 0; opacity: .7; align-self: start; margin-top: .45em; }
 [data-glean-transcript] .glean-tr { grid-column: 2; font-size: 13px; opacity: .75; line-height: 1.4; }
+[data-glean-transcript] .glean-tr:empty { display: none; }
+[data-glean-transcript] [data-glean-status] { padding: 4px 12px; font-size: 12px; opacity: .8; }
 [data-glean-toast] { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 61; pointer-events: none;
   background: rgba(8, 8, 8, .8); color: #fff; padding: 4px 12px; border-radius: 6px; font: 14px sans-serif; }
 `;
@@ -78,6 +81,8 @@ function typingIn(e: Event): boolean {
 export interface YouTubeHooks {
   /** Start glean's page reader for this language (subtitles are page text). */
   startPage(lang: string): void;
+  /** Give the page reader a subtitle line's analysis ahead of time (so words and pinyin show at once). */
+  preset?(node: Text, tokens: AnalyzedToken[]): void;
 }
 
 export class YouTubeController {
@@ -413,6 +418,8 @@ export class YouTubeController {
       if (!stale()) await this.bridge.restore();
     }
 
+    const tl = this.settings.youtube.translation;
+    const viaEngine = !translation.length && !!tl && this.settings.youtube.engine && !belongs(pick.track.languageCode, tl);
     this.lines = lines;
     this.translation = translation;
     this.lang = pick.lang;
@@ -421,6 +428,7 @@ export class YouTubeController {
     this.hooks.startPage(pick.lang);
     this.mount();
     this.state = "shown";
+    if (viaEngine) void this.translateHere(gen, pick.track.languageCode, tl);
   }
 
   private mount() {
@@ -475,6 +483,47 @@ export class YouTubeController {
     void this.placeTranscript();
   }
 
+  /** No translation from YouTube: translate the lines in the browser, a batch at a time (first ones first). */
+  private async translateHere(gen: number, from: string, to: string) {
+    const lines = this.lines;
+    const out: Line[] = lines.map((l) => ({ start: l.start, end: l.end, text: "" }));
+    this.translation = out;
+    log(`translating in the browser (Mozilla's engine, ${mozillaLang(from)} → ${to})`);
+    const BATCH = 12;
+    for (let i = 0; i < lines.length; i += BATCH) {
+      if (gen !== this.generation) return;
+      this.setStatus(`Translating… ${Math.min(i + BATCH, lines.length)}/${lines.length}`);
+      let got: string[];
+      try {
+        got = await send({ type: "translate", from: mozillaLang(from), to: mozillaLang(to), texts: lines.slice(i, i + BATCH).map((l) => l.text) });
+      } catch (e) {
+        log(`in-browser translation failed: ${e instanceof Error ? e.message : e}`);
+        this.setStatus("");
+        return;
+      }
+      if (gen !== this.generation) return;
+      got.forEach((t, k) => { out[i + k].text = t; this.setTranscriptTranslation(i + k, t); });
+      if (this.current >= i && this.current < i + BATCH) { const c = this.current; this.current = -2; this.show(c); }
+    }
+    this.setStatus("");
+    log(`translated ${lines.length} lines in the browser`);
+  }
+
+  /** Download progress of Mozilla's translation files (first use). */
+  onTranslateProgress(loaded: number, total: number): void {
+    if (loaded < total) this.setStatus(`Downloading Mozilla's translation model (once): ${Math.floor((100 * loaded) / total)}% of ${Math.round(total / 1e6)} MB`);
+  }
+
+  private setStatus(text: string) {
+    const el = this.panel?.querySelector<HTMLElement>("[data-glean-status]");
+    if (el) { el.textContent = text; el.hidden = !text; }
+  }
+
+  private setTranscriptTranslation(i: number, text: string) {
+    const span = this.items[i]?.querySelector(".glean-tr");
+    if (span) span.textContent = text;
+  }
+
   /** YouTube builds its right column with scripts, sometimes after the player: wait for it (up to 20 s). */
   private async placeTranscript() {
     const gen = this.generation;
@@ -526,17 +575,19 @@ export class YouTubeController {
       li.append(time, text);
       const mid = (line.start + line.end) / 2;
       const tr = this.translation.find((t) => t.start <= mid && mid < t.end);
-      if (tr) {
-        const t = document.createElement("span");
-        t.className = "glean-tr";
-        t.dataset.gleanUi = "";
-        t.textContent = tr.text;
-        li.append(t);
-      }
+      const t = document.createElement("span");   // also filled in later (in-browser translation)
+      t.className = "glean-tr";
+      t.dataset.gleanUi = "";
+      t.textContent = tr?.text ?? "";
+      li.append(t);
       list.append(li);
       return li;
     });
-    panel.append(header, list);
+    const status = document.createElement("div");
+    status.dataset.gleanStatus = "";
+    status.dataset.gleanUi = "";
+    status.hidden = true;
+    panel.append(header, status, list);
     column.prepend(panel);
     this.panel = panel;
     const theme = () => { panel.dataset.theme = this.isDark(column) ? "dark" : "light"; };
@@ -606,6 +657,9 @@ export class YouTubeController {
     this.current = i;
     const line = i >= 0 ? this.lines[i] : null;
     this.lineEl.textContent = line ? line.text : "";
+    // words and pinyin at once when the line was analysed ahead of time (the transcript did that)
+    const first = this.lineEl.firstChild;
+    if (line && first instanceof Text && this.tokens[i]) this.hooks.preset?.(first, this.tokens[i]);
     const mid = line ? (line.start + line.end) / 2 : -1;
     const tr = line ? this.translation.find((t) => t.start <= mid && mid < t.end) : undefined;
     this.trEl.textContent = tr ? tr.text : "";

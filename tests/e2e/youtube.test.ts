@@ -399,4 +399,43 @@ forEachBrowser((name) => {
     await page.evaluate(() => document.querySelector<HTMLButtonElement>("[data-glean-transcript] [data-glean-hide-subs]")!.click());
     await eventually(async () => (await subs(page))?.visible === false, 2000, "hidden");
   });
+
+  test.runIf(!!process.env.GLEAN_MT_DIR)("when YouTube won't translate, the lines are translated in the browser", async () => {
+    await ctx.bg({ type: "__mtBase", value: { records: server.url("mt/records"), attachments: server.url("mt/att/") } });
+    const page = await ctx.open(server.url("youtube.html?v=vid2&notl=1"));
+    opened.push(page);
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "发展中国家的经济正在快速增长。", 8000, "line");
+    await eventually(async () => /develop/i.test((await subs(page))?.translation ?? ""), 90_000, "translated in the browser");
+    await eventually(async () => (await transcript(page))?.lines.length === 2, 3000, "transcript");
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll("[data-glean-transcript] .glean-tr"), (e) => e.textContent ?? "")
+      .every((t) => t.length > 3))).toBe(true);
+    await ctx.bg({ type: "__mtBase", value: null });
+  }, 120_000);
+
+  test("a new line shows its words and pinyin at once", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { readings: { ruby: "all" } } });
+    const page = await watch("vid1");
+    await seek(page, 1);
+    await eventually(async () => /understood/.test((await transcript(page))?.score ?? ""), 8000, "lines analysed");
+    // watch the line: when its new text lands, are the word elements (with pinyin) already there?
+    await page.evaluate(() => {
+      const w = window as unknown as { __firstLook: { words: boolean; rt: boolean } | null };
+      w.__firstLook = null;
+      const line = document.querySelector("[data-glean-line]")!;
+      const mo = new MutationObserver(() => {
+        let text = "";   // the line's own text, without pinyin
+        const tw = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) if (!n.parentElement?.closest("rt")) text += (n as Text).data;
+        if (w.__firstLook || !text.includes("天气")) return;
+        w.__firstLook = { words: !!line.querySelector("glean-word"), rt: !!line.querySelector("rt") };
+        mo.disconnect();
+      });
+      mo.observe(line, { childList: true, subtree: true, characterData: true });
+    });
+    await seek(page, 4);
+    await eventually(async () => page.evaluate(() => !!(window as unknown as { __firstLook: unknown }).__firstLook), 3000, "line changed");
+    expect(await page.evaluate(() => (window as unknown as { __firstLook: unknown }).__firstLook)).toEqual({ words: true, rt: true });
+    await ctx.bg({ type: "__saveSettings", patch: { readings: { ruby: "off" } } });
+  });
 });

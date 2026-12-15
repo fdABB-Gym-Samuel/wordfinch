@@ -28,7 +28,8 @@
     none: { title: "English only", tracks: [
       { languageCode: "en", kind: "", name: { simpleText: "English" }, baseUrl: "/api/timedtext?v=none&lang=en", isTranslatable: true } ] },
   };
-  let vid = new URLSearchParams(location.search).get("v") || "vid1";
+  const q = new URLSearchParams(location.search);
+  let vid = q.get("v") || "vid1";
   const player = document.getElementById("movie_player");
   const video = player.querySelector("video");
   window.__requests = [];
@@ -56,7 +57,8 @@
     window.__captions = { languageCode: val.languageCode };
     // the player asks for YouTube's translation itself (direct requests get a "Sorry" page)
     const tl = val.translationLanguage && val.translationLanguage.languageCode;
-    const url = t.baseUrl + "&fmt=json3&pot=PLAYER-TOKEN" + (tl ? "&tlang=" + tl + "&from=player" : "");
+    const url = t.baseUrl + "&fmt=json3&pot=PLAYER-TOKEN" + (tl ? "&tlang=" + tl + "&from=player" : "")
+      + (tl && q.get("notl") ? "&notl=1" : "");   // ?notl=1: YouTube refuses even the player (429), as seen on the real site
     window.__requests.push(url);
     // the real player loads its caption module first: the download starts a little later
     setTimeout(() => {
@@ -77,7 +79,6 @@
     if (!opts.silent) document.dispatchEvent(new CustomEvent("yt-navigate-finish"));
   };
   // YouTube builds the right column with scripts, sometimes well after the player (?late=1).
-  const q = new URLSearchParams(location.search);
   const addColumn = () => {
     document.querySelector("#secondary-slot").outerHTML = '<div id="secondary"><div id="secondary-inner"><p>Up next…</p></div></div>';
   };

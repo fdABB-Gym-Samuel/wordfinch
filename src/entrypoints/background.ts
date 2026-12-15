@@ -7,6 +7,7 @@ import { StatusStore } from "../core/statuses";
 import type { LanguagePack } from "../core/types";
 import { LANGUAGES } from "../packs/detect";
 import { getPack } from "../packs/registry";
+import { sources, WorkerHost } from "../mt/host";
 
 const ALARM = "glean-anki-sync";
 
@@ -46,6 +47,40 @@ export default defineBackground(() => {
     restore: async () => (await browser.storage.local.get("ankiStatus")).ankiStatus as AnkiStatus | undefined,
   });
 
+  // In-browser translation (Mozilla's engine): Firefox runs the worker here; Chromium's service
+  // worker can't start workers, so an offscreen document runs it.
+  let host: WorkerHost | null = null;
+  let nextReq = 1;
+  const progressTo = new Map<number, number | undefined>();
+  const offscreen = (browser as unknown as { offscreen?: {
+    hasDocument?(): Promise<boolean>; createDocument(o: { url: string; reasons: string[]; justification: string }): Promise<void>;
+  } }).offscreen;
+  let offscreenReady: Promise<void> | null = null;
+  const tellTab = (tabId: number | undefined, loaded: number, total: number) => {
+    if (tabId !== undefined) browser.tabs.sendMessage(tabId, { type: "mtProgress", loaded, total }).catch(() => {});
+  };
+  async function translate(from: string, to: string, texts: string[], tabId?: number): Promise<string[]> {
+    const src = await sources();
+    if (!offscreen) {
+      host ??= new WorkerHost();
+      return host.translate(from, to, texts, src, (l, t) => tellTab(tabId, l, t));
+    }
+    offscreenReady ??= (async () => {
+      if (await offscreen.hasDocument?.()) return;
+      await offscreen.createDocument({ url: "offscreen.html", reasons: ["WORKERS"], justification: "Runs the translation engine for subtitles" });
+    })().catch((e) => { offscreenReady = null; throw e; });
+    await offscreenReady;
+    const reqId = nextReq++;
+    progressTo.set(reqId, tabId);
+    try {
+      const r = await browser.runtime.sendMessage({ target: "offscreen", type: "translate", reqId, from, to, texts, sources: src }) as { result?: string[]; error?: string };
+      if (!r || r.error) throw new Error(r?.error ?? "the translation engine didn't answer");
+      return r.result!;
+    } finally {
+      progressTo.delete(reqId);
+    }
+  }
+
   const handler = createHandler({
     getPack: pack,
     store,
@@ -56,6 +91,7 @@ export default defineBackground(() => {
     },
     broadcast,
     anki,
+    translate,
   });
 
   // Sync when the browser starts, every few minutes, and when Anki gets switched on.
@@ -77,6 +113,12 @@ export default defineBackground(() => {
 
   browser.runtime.onMessage.addListener((req: unknown, sender) => {
     if (!req || typeof req !== "object" || !("type" in req)) return undefined;
+    if ((req as { target?: string }).target === "offscreen") return undefined;   // for the offscreen document
+    if ((req as { type: string }).type === "mtProgressRelay") {   // progress from the offscreen document
+      const m = req as unknown as { reqId: number; loaded: number; total: number };
+      if (progressTo.has(m.reqId)) tellTab(progressTo.get(m.reqId), m.loaded, m.total);
+      return undefined;
+    }
     if (import.meta.env.MODE === "test") {
       if ((req as Request).type === "analyze" && failAnalyze > 0) {
         failAnalyze--;
@@ -114,6 +156,8 @@ function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number
       return Promise.resolve(null);
     case "__collectUnknown":
       return tabId === undefined ? Promise.resolve(null) : browser.tabs.sendMessage(tabId, { type: "collectUnknown" });
+    case "__mtBase":
+      return (req.value === null ? browser.storage.local.remove("__mtBase") : browser.storage.local.set({ __mtBase: req.value })).then(() => null);
     case "__ankiClose":
       ankiLink?.close();
       return Promise.resolve(null);

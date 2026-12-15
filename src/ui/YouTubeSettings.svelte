@@ -29,6 +29,11 @@
     </select>
     {@render lock("youtube.translation")}
   </label>
+  <label class="row"><input type="checkbox" data-setting="youtube.engine" checked={settings.youtube.engine}
+    disabled={locked("youtube.engine")} onchange={(e) => save("youtube.engine", checked(e))} />
+    When YouTube has no translation, translate in the browser
+    <span class="muted">(Mozilla's engine, as in Firefox: about 75 MB downloaded once; nothing you watch leaves your computer)</span>
+    {@render lock("youtube.engine")}</label>
   <label class="row">Show it
     <select data-setting="youtube.translationMode" value={settings.youtube.translationMode} disabled={locked("youtube.translationMode")}
       onchange={(e) => save("youtube.translationMode", value(e))}>

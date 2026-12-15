@@ -16,7 +16,7 @@
         root = ./.;
         fileset = nixpkgs.lib.fileset.unions [
           ./package.json ./pnpm-lock.yaml ./wxt.config.ts ./tsconfig.json ./vitest.config.ts
-          ./src ./scripts ./data ./tests/unit ./public/managed-schema.json
+          ./src ./scripts ./data ./tests/unit ./tests/fixtures/mt ./public/managed-schema.json ./public/translator
         ];
       };
 

@@ -118,6 +118,17 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   audio = `captureStream()`/`mozCaptureStream()` + MediaRecorder in the page
   world (Firefox doesn't let an extension's recorder record the page's video),
   replaying the line and restoring position and play state.
+- Translations: the video's own track in the target language, else YouTube's
+  translation asked of the player (`setOption` with `translationLanguage`; direct
+  `tlang` requests get Google's "Sorry" page), else in the browser:
+  `src/entrypoints/translator-worker.ts` runs Mozilla's Bergamot engine (wasm +
+  model chosen from Firefox's public Remote Settings records by `src/mt/models.ts`,
+  downloaded once, SHA-256 checked, kept in IndexedDB `glean-mt`). Firefox's
+  background page hosts the worker; in Chromium an offscreen document does
+  (`src/entrypoints/offscreen`). Lines are translated in batches of 12.
+- Subtitle lines are analysed once up front (for the transcript and score); each
+  line is then drawn with its words and pinyin immediately (`PageController.preset`)
+  instead of after an analyse round trip.
 - Test builds also run the page-world script on `127.0.0.1`, where
   `tests/fixtures/pages/youtube.html` stands in for YouTube (a fake
   `#movie_player` that downloads `/api/timedtext` only with a token, like the

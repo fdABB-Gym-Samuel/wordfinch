@@ -121,6 +121,17 @@ YouTube only hands out subtitle files to its own player (they need a token the
 player makes), so glean asks the player to load the track and reads what it
 downloads. Videos without Chinese subtitles are left alone.
 
+**Translations** come from the video's own subtitles in your language if it has
+them, else from YouTube's auto-translate (asked of the player). YouTube sometimes
+refuses that (HTTP 429); then glean translates the lines **in the browser** with
+Mozilla's translation engine, the one built into Firefox. The first time, it
+downloads the engine and the model for the language pair from Mozilla (about
+75 MB for Chinese → English), checks them against Mozilla's published checksums
+and keeps them; after that it works offline, and nothing you watch leaves your
+computer. Turn it off in the settings (YouTube → "translate in the browser").
+The engine's driver (`public/translator/bergamot-translator.js`) is Mozilla's,
+under the MPL 2.0.
+
 ## Anki
 
 With Anki on, your reviews decide what's underlined, and **Save card** (in the

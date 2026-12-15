@@ -46,6 +46,8 @@ export interface Settings {
     autoPause: boolean;
     /** "unknown": show the subtitle only for lines with unknown words. */
     showSubs: "always" | "unknown";
+    /** Translate lines in the browser (Mozilla's engine, downloaded once) when YouTube has no translation. */
+    engine: boolean;
     /** Where the subtitles were dragged to (centre x and top y, as fractions of the player), or null for the default. */
     position: { x: number; y: number } | null;
   };
@@ -63,7 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   skipCode: true,
   disabledSites: [],
   anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "glean", noteTypes: [], syncMedia: true },
-  youtube: { enabled: true, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", position: null },
+  youtube: { enabled: true, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
 };
 
 const ENUMS: Record<string, readonly string[]> = {

@@ -16,6 +16,7 @@ export type Request =
   | { type: "importWordList"; lang: string; text: string; column?: number; status: Status }
   | { type: "stats" }
   | { type: "listStatus"; lang: string; status: Status }
+  | { type: "translate"; from: string; to: string; texts: string[] }
   | { type: "ankiStatus" }
   | { type: "ankiSync" }
   | { type: "ankiLogin"; username: string; password: string; endpoint?: string }
@@ -35,6 +36,7 @@ export type ResponseOf<R extends Request> =
   : R extends { type: "ankiStatus" | "ankiSync" | "ankiLogin" | "ankiLogout" | "ankiResolve" } ? AnkiStatus
   : R extends { type: "saveCard" } ? { queued: boolean }
   : R extends { type: "listStatus" } ? string[]
+  : R extends { type: "translate" } ? string[]
   : never;
 
 /** Messages to content scripts. */
@@ -42,7 +44,8 @@ export type TabMessage =
   | { type: "statusesChanged"; lang: string; changes: Record<string, Status> }
   | { type: "collectUnknown" }
   | { type: "getScore" }
-  | { type: "getVideo" };
+  | { type: "getVideo" }
+  | { type: "mtProgress"; loaded: number; total: number };
 
 export type TabResponseOf<M extends TabMessage> =
   M extends { type: "collectUnknown" } ? { lang: string; keys: string[] } | null
