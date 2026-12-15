@@ -93,6 +93,36 @@ background ── AnkiLink (src/core/anki-link.ts) ── runtime.connectNative(
 - The Chromium build has a fixed id (manifest `key`) because the native host
   manifest allows the extension by id.
 
+## YouTube (phase 3)
+
+```
+YouTube page world: src/entrypoints/youtube-main.content.ts   (world: MAIN, document_start)
+   hooks XHR/fetch for /api/timedtext, reads movie_player.getPlayerResponse(),
+   setOption("captions","track",…), fetches token-carrying variants, records audio
+        ▲▼ window.postMessage ("glean-yt" / "glean-yt-main"), treated as untrusted
+content script: src/youtube/bridge.ts → src/youtube/controller.ts
+   json3 → lines (src/youtube/json3.ts), overlay [data-glean-subs] inside #movie_player,
+   transcript [data-glean-transcript] in #secondary, keys, auto-pause, cards (capture.ts)
+```
+
+- Since 2025 YouTube's subtitle URLs only work with a proof-of-origin token
+  (`pot`) its player generates. The controller asks the player for the target
+  track (`setOption`), takes the URL the player downloads, and builds variants
+  from it (`subtitleUrl`: `fmt=json3`, `tlang=` for YouTube's translation, or
+  another track's `baseUrl` with the token parameters copied).
+- The subtitle line is ordinary page text inside the player, so the page
+  reader (word elements, popup, ruby) handles it; the translation line is
+  marked `data-glean-ui` so it isn't read.
+- Auto-pause fires when playback crosses a line's end between two renders.
+- Cards: screenshot = canvas `toDataURL("image/webp")` in the content script;
+  audio = `captureStream()`/`mozCaptureStream()` + MediaRecorder in the page
+  world (Firefox doesn't let an extension's recorder record the page's video),
+  replaying the line and restoring position and play state.
+- Test builds also run the page-world script on `127.0.0.1`, where
+  `tests/fixtures/pages/youtube.html` stands in for YouTube (a fake
+  `#movie_player` that downloads `/api/timedtext` only with a token, like the
+  real one; the fixture server serves byte ranges so Chromium can seek).
+
 ## Storage
 
 - Statuses: IndexedDB `glean`, store `statuses`, key `[lang, key]`, value

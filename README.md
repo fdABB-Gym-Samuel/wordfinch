@@ -8,8 +8,9 @@ comprehension score. No account, no server: everything stays in your browser.
 Chinese (simplified and traditional) is the first language. The core knows
 nothing about Chinese; a language is a *pack* (see [Adding a language](#adding-a-language)).
 
-Status: the page reader and Anki are done (your Anki reviews decide which
-words you know; words you save become Anki cards). Next: YouTube subtitles.
+Status: the page reader, Anki (your reviews decide which words you know; words
+you save become Anki cards) and YouTube are done. Next: other video sites
+(Bilibili, Netflix) and AI explanations.
 See `docs/superpowers/specs/2026-12-14-glean-design.md`.
 
 ## What it does
@@ -96,6 +97,30 @@ mode and *Load unpacked* `result/chromium` (or `.output/chrome-mv3`).
 Policies can force-install it and set its settings the same way as Firefox
 (`3rdparty.extensions.<id>`).
 
+## YouTube
+
+On a video with Chinese subtitles (made by the uploader, or YouTube's
+automatic ones), glean replaces YouTube's subtitles with its own:
+
+- the line, with every word underlined and clickable like on any page (the
+  video pauses while the popup is open), and a translation line below it
+  (English by default: the video's own English subtitles, else YouTube's
+  translation);
+- a **transcript** at the top of the right column: every line with its time
+  (click to go there), the current one marked, and how much of the video you
+  understand (also on the toolbar badge);
+- **keys** (not while typing): `a` previous line, `d` next line, `r` replay the
+  line, `q` pause after each line, `e` translation shown → blurred → hidden;
+- **Save card** (`s`) on a subtitle word saves the line, its translation, a link
+  to that moment, a screenshot and the line's audio (glean plays the line again
+  to record it, then puts the video back as it was);
+- settings: translation language and mode, pause after each line, show only
+  lines with unknown words.
+
+YouTube only hands out subtitle files to its own player (they need a token the
+player makes), so glean asks the player to load the track and reads what it
+downloads. Videos without Chinese subtitles are left alone.
+
 ## Anki
 
 With Anki on, your reviews decide what's underlined, and **Save card** (in the
@@ -121,6 +146,9 @@ anki-bar.
 - Sync runs when the browser starts, every 30 minutes, after saving a card, and
   with the ↻ button in the toolbar. If AnkiWeb and glean's copy can't be merged,
   nothing is overwritten until you pick one in the settings.
+- Media sync is on: screenshots and audio in your cards reach AnkiWeb, and your
+  decks' audio and images are downloaded into glean's copy (turn it off in the
+  settings if you don't save cards from videos).
 - Only one browser at a time can use the collection. glean lets the helper go
   after 30 idle seconds, so two browsers can take turns.
 
