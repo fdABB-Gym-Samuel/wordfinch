@@ -34,7 +34,7 @@
   const enabled = $derived(!!settings && !settings.disabledSites.includes(host));
 
   onMount(async () => {
-    installed = await send({ type: "installedLanguages" }).catch(() => null);
+    void send({ type: "installedLanguages" }).then((l) => { installed = l; }, () => {});
     const q = new URLSearchParams(location.search).get("tab");
     tabId = q ? Number(q) : ((await browser.tabs.query({ active: true, currentWindow: true }))[0]?.id ?? null);
     settings = await loadSettings();

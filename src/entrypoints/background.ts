@@ -150,6 +150,15 @@ export default defineBackground(() => {
     translate,
     explain,
     catalogue,
+    // subtitle files for a player frame that can't fetch them itself: only from the video sites' own hosts
+    async fetchSubtitle(url: string) {
+      const u = new URL(url);
+      const ok = u.protocol === "https:" && /(^|\.)(crunchyroll\.com|vrv\.co|crunchyrollsvc\.com)$/.test(u.hostname);
+      if (!ok && !(import.meta.env.MODE === "test" && u.hostname === "127.0.0.1")) throw new Error("not a subtitle file Wordfinch fetches");
+      const res = await fetch(u.href);
+      if (!res.ok) throw new Error(`couldn't download the subtitles (${res.status})`);
+      return res.text();
+    },
     aiKey: {
       get: async () => String((await browser.storage.local.get("aiKey")).aiKey ?? ""),
       set: (key) => (key ? browser.storage.local.set({ aiKey: key }) : browser.storage.local.remove("aiKey")),

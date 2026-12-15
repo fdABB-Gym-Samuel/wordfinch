@@ -23,7 +23,7 @@ forEachBrowser((name) => {
   const toolbarFor = async (page: Page) => {
     const tabId = await relay<number>(page, { type: "__tabId" });
     const tb = await ctx.extensionPage(`popup.html?tab=${tabId}`);
-    await tb.waitForSelector("[data-score]");
+    await tb.waitForSelector("main[data-loaded]");   // everything it shows has arrived
     return tb;
   };
   const text = (p: Page, sel: string) => p.$eval(sel, (e) => (e as HTMLElement).innerText);

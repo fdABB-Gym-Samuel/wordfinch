@@ -221,3 +221,15 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
 - Tests: the harness installs `tests/fixtures/pages/packs/zh/dict.tsv.gz`
   (built by `pnpm data`) into each fresh browser; `catalogue.test.ts` starts
   without one and installs from stand-in sources (`__catalogueBase`).
+
+## Crunchyroll
+
+- The player may be in a frame of another origin (static.crunchyroll.com). The
+  page-world script on www.crunchyroll.com catches the play data
+  (`cr-play-service…/v1/<id>/<platform>/<browser>/play`); the site adapter in the
+  page hands its tracks to the background per tab (`setVideoTracks`), and the
+  adapter in the player frame (`crunchyroll-frame.content.ts`, all frames) reads
+  them (`videoTracks`) and fetches the ASS files through the background
+  (`fetchSubtitle`, Crunchyroll's hosts only). If the video is in the page, the
+  page's adapter shows the subtitles itself.
+- ASS events with `\pos`/`\move` or drawings are signs, not dialogue: skipped.

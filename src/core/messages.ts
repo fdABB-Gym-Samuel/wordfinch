@@ -23,6 +23,9 @@ export type Request =
   | { type: "setAiKey"; key: string }
   | { type: "aiKeyStatus" }
   | { type: "catalogue" }
+  | { type: "setVideoTracks"; id: string; data: unknown }
+  | { type: "videoTracks" }
+  | { type: "fetchSubtitle"; url: string }
   | { type: "installedLanguages" }
   | { type: "installDictionary"; id: string }
   | { type: "removeDictionary"; id: string }
@@ -50,6 +53,9 @@ export type ResponseOf<R extends Request> =
   : R extends { type: "explain" } ? string
   : R extends { type: "setAiKey" } ? null
   : R extends { type: "aiKeyStatus" } ? { set: boolean; hint: string }
+  : R extends { type: "setVideoTracks" } ? null
+  : R extends { type: "videoTracks" } ? { id: string; data: unknown } | null
+  : R extends { type: "fetchSubtitle" } ? string
   : R extends { type: "catalogue" } ? { items: CatalogueItem[]; installed: Record<string, Installed> }
   : R extends { type: "installedLanguages" } ? string[]
   : R extends { type: "installDictionary" } ? { entries: number }

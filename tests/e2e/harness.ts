@@ -64,6 +64,21 @@ export async function startFixtureServer(): Promise<FixtureServer> {
         key: last.headers["x-api-key"] ?? last.headers["authorization"], model: last.body.model, count: aiRequests.length } : null));
       return;
     }
+    if (u.pathname === "/slow.js") {   // a script that takes a while (holds up a page's loading)
+      await new Promise((r) => setTimeout(r, Number(u.searchParams.get("ms") ?? 1000)));
+      res.writeHead(200, { "content-type": "text/javascript" }).end("/* slow */");
+      return;
+    }
+    // Crunchyroll's play service: an episode's subtitle and caption tracks (G1: Chinese + English, G2: Chinese, G3: English)
+    const play = /^\/v1\/(G\d)\/web\/[^/]+\/play$/.exec(u.pathname);
+    if (play) {
+      const ep = play[1], file = (f: string) => ({ format: "ass", language: f.split("-")[0] === "zh" ? "zh-CN" : "en-US", url: `http://${req.headers.host}/crunchyroll/${f}` });
+      const subtitles = ep === "G1" ? { "zh-CN": file("zh-G1.ass"), "en-US": file("en-G1.ass") }
+        : ep === "G2" ? { "zh-CN": file("zh-G2.ass") } : { "en-US": file("en-G1.ass") };
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ url: "https://x/m.mpd", audioLocale: "ja-JP",
+        subtitles: { ...subtitles, none: { format: "ass", language: "none", url: "" } }, captions: {} }));
+      return;
+    }
     // Bilibili's player API: the subtitle tracks of a part (cid); 11/12 are parts 1/2 of BV1test, 13 has none
     if (u.pathname === "/x/player/wbi/v2" || u.pathname === "/x/player/v2") {
       const cid = u.searchParams.get("cid") ?? "";

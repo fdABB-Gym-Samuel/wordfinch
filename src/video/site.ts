@@ -26,7 +26,7 @@ export interface Loaded {
 
 export interface VideoSite {
   /** Matches a key of settings.video.sites; "local" has no switch. */
-  id: "youtube" | "bilibili" | "netflix" | "local";
+  id: "youtube" | "bilibili" | "netflix" | "crunchyroll" | "local";
   /** For the console and messages. */
   name: string;
   /** CSS added while Wordfinch's subtitles show (to hide the site's own). */

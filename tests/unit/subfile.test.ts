@@ -41,3 +41,12 @@ test("SRT: a 'blank' line holding spaces still separates cues", () => {
   const srt = "1\n00:00:01,000 --> 00:00:02,000\n一\n   \n2\n00:00:02,000 --> 00:00:03,000\n二\n";
   expect(parseSubtitles(srt)).toEqual([{ start: 1, end: 2, text: "一" }, { start: 2, end: 3, text: "二" }]);
 });
+
+test("ASS: placed signs and drawings are left out, only dialogue stays", () => {
+  const ass = "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    + "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,我想你们在家里学习中文。\n"
+    + "Dialogue: 0,0:00:01.00,0:00:05.00,Sign,,0,0,0,,{\\pos(320,50)\\fs40}东京站\n"
+    + "Dialogue: 0,0:00:01.00,0:00:05.00,Sign,,0,0,0,,{\\move(1,2,3,4)}出口\n"
+    + "Dialogue: 0,0:00:01.00,0:00:05.00,Sign,,0,0,0,,{\\p1}m 0 0 l 100 0 100 100{\\p0}\n";
+  expect(parseSubtitles(ass)).toEqual([{ start: 1, end: 3, text: "我想你们在家里学习中文。" }]);
+});

@@ -49,12 +49,12 @@ test("anki settings defaults and validation", () => {
 });
 
 test("video settings defaults and validation", () => {
-  expect(DEFAULT_SETTINGS.video).toEqual({ enabled: true, sites: { youtube: true, bilibili: true, netflix: true }, translation: "en",
+  expect(DEFAULT_SETTINGS.video).toEqual({ enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true }, translation: "en",
     translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null });
   expect(mergeSettings(DEFAULT_SETTINGS, { video: { position: { x: 0.5, y: 0.1 } } }).settings.video.position).toEqual({ x: 0.5, y: 0.1 });
   expect(mergeSettings(DEFAULT_SETTINGS, { video: { position: { x: 2, y: 0 } } }).errors).toHaveLength(1);
   expect(mergeSettings(DEFAULT_SETTINGS, { video: { translationMode: "loud" } }).errors).toHaveLength(1);
-  expect(mergeSettings(DEFAULT_SETTINGS, { video: { sites: { netflix: false } } }).settings.video.sites).toEqual({ youtube: true, bilibili: true, netflix: false });
+  expect(mergeSettings(DEFAULT_SETTINGS, { video: { sites: { netflix: false } } }).settings.video.sites).toEqual({ youtube: true, bilibili: true, netflix: false, crunchyroll: true });
   expect(mergeSettings(DEFAULT_SETTINGS, { anki: { syncMedia: false } }).settings.anki.syncMedia).toBe(false);
 });
 

@@ -108,7 +108,7 @@ Policies can force-install it and set its settings the same way as Firefox
 
 ## Videos
 
-On YouTube, Bilibili and Netflix, and for video files on your computer, a video
+On YouTube, Bilibili, Netflix and Crunchyroll, and for video files on your computer, a video
 with subtitles in a language you learn gets Wordfinch's own subtitles in place
 of the site's. Each site can be switched off in the settings (Videos).
 
@@ -164,6 +164,16 @@ Netflix's video is copy-protected, so **cards from Netflix have no screenshot or
 audio**, only the line, its translation and a link. Built against how Netflix's
 player is known to work and tested on a stand-in page; not checked on the live
 site, which changes without notice.
+
+### Crunchyroll
+
+Wordfinch reads the subtitle tracks from the play data Crunchyroll's player loads
+for an episode, and shows its subtitles inside the player (Crunchyroll's own,
+drawn on a canvas, are hidden). Signs and songs placed on screen are left out.
+Like Netflix, Crunchyroll's video is copy-protected: cards are text only.
+Crunchyroll rarely has Chinese subtitles, so for now this mostly matters for
+languages Wordfinch will read later. Built and tested on a stand-in page, not on
+the live site.
 
 ### Video files on your computer
 

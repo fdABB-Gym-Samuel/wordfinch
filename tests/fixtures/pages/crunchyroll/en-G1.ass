@@ -1,0 +1,7 @@
+[Script Info]
+ScriptType: v4.00+
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.50,0:00:03.00,Default,,0,0,0,,I think you study Chinese at home.
+Dialogue: 0,0:00:03.00,0:00:06.00,Default,,0,0,0,,The weather is nice today.

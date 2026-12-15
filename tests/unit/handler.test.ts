@@ -189,3 +189,18 @@ test("the catalogue: dictionaries installed and removed only from Wordfinch's ow
   expect(await h({ type: "removeDictionary", id: "xx-dict" }, PAGE)).toBeNull();
   expect(await h({ type: "installedLanguages" }, {})).toEqual([]);
 });
+
+test("video tracks seen in a tab's page reach the player frame of the same tab only; subtitle files through the background", async () => {
+  const fetched: string[] = [];
+  const h = createHandler({
+    getPack: async () => fakePack(), store: () => StatusStore.open(db), setBadge: () => {}, broadcast: () => {},
+    fetchSubtitle: async (url) => { fetched.push(url); return "WEBVTT"; },
+  });
+  expect(await h({ type: "videoTracks" }, { tabId: 7 })).toBeNull();
+  expect(await h({ type: "setVideoTracks", id: "G1", data: { subtitles: {} } }, { tabId: 7 })).toBeNull();
+  expect(await h({ type: "videoTracks" }, { tabId: 7 })).toEqual({ id: "G1", data: { subtitles: {} } });
+  expect(await h({ type: "videoTracks" }, { tabId: 8 })).toBeNull();
+  expect(await h({ type: "setVideoTracks", id: "G1", data: {} }, {})).toEqual({ error: expect.stringMatching(/tab/) });
+  expect(await h({ type: "fetchSubtitle", url: "https://v.vrv.co/a.ass" }, { tabId: 7 })).toBe("WEBVTT");
+  expect(fetched).toEqual(["https://v.vrv.co/a.ass"]);
+});

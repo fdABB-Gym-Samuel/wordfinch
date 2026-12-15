@@ -46,7 +46,7 @@ export interface Settings {
   video: {
     enabled: boolean;
     /** Per site, under enabled. */
-    sites: { youtube: boolean; bilibili: boolean; netflix: boolean };
+    sites: { youtube: boolean; bilibili: boolean; netflix: boolean; crunchyroll: boolean };
     /** Language of the second subtitle line (a YouTube track or YouTube's own translation); "" for none. */
     translation: string;
     translationMode: "shown" | "blurred" | "hidden";
@@ -74,7 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   disabledSites: [],
   anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true },
   ai: { enabled: false, model: "claude-opus-5-5" },
-  video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true }, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
+  video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true }, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
 };
 
 const ENUMS: Record<string, readonly string[]> = {

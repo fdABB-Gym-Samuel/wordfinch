@@ -19,6 +19,8 @@ export interface HandlerDeps {
   explain?(input: ExplainInput): Promise<string>;
   /** Where the user's Claude API key is kept (never handed to pages). */
   aiKey?: { get(): Promise<string>; set(key: string): Promise<void> };
+  /** A subtitle file a site's player frame can't fetch itself (the background checks the host). */
+  fetchSubtitle?(url: string): Promise<string>;
   /** Dictionaries and word lists downloaded on request (src/catalogue). */
   catalogue?: {
     installed(): Promise<Record<string, Installed>>;
@@ -39,6 +41,8 @@ export function createHandler(deps: HandlerDeps) {
   let store: Promise<StatusStore> | null = null;
   const db = () => (store ??= deps.store().catch((e) => { store = null; throw e; }));
   const stats = { analyze: 0 };
+  /** Per tab: the last video's subtitle tracks its page saw (for a player in a frame of another origin). */
+  const tracks = new Map<number, { id: string; data: unknown }>();
   const catalogue = () => {
     if (!deps.catalogue) throw new Error("the catalogue isn't available here");
     return deps.catalogue;
@@ -71,6 +75,15 @@ export function createHandler(deps: HandlerDeps) {
           return segments ? { ...t, status: statuses.get(t.key)!, segments } : { ...t, status: statuses.get(t.key)! };
         }));
       }
+      case "setVideoTracks":
+        if (sender.tabId === undefined) throw new Error("video tracks are kept per tab");
+        tracks.set(sender.tabId, { id: req.id, data: req.data });
+        return null;
+      case "videoTracks":
+        return (sender.tabId !== undefined && tracks.get(sender.tabId)) || null;
+      case "fetchSubtitle":
+        if (!deps.fetchSubtitle) throw new Error("subtitle downloads aren't available here");
+        return deps.fetchSubtitle(req.url);
       case "catalogue":
         return { items: CATALOGUE, installed: deps.catalogue ? await deps.catalogue.installed() : {} };
       case "installedLanguages":

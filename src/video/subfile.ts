@@ -44,8 +44,11 @@ function parseAss(text: string): Line[] {
       const i = fields.indexOf(name);
       return i === fields.length - 1 ? parts.slice(i).join(",") : parts[i] ?? "";
     };
+    const raw = value("text");
+    // placed signs ({\pos}, {\move}) and drawings ({\p1}): not what's said, so not a subtitle line
+    if (/\\(pos|move)\(|\\p[1-9]/.test(raw)) continue;
     const start = time(value("start")), end = time(value("end"));
-    const t = tidy(value("text").replace(/\{[^}]*\}/g, "").replace(/\\[Nn]/g, "\n").replace(/\\h/g, " "));
+    const t = tidy(raw.replace(/\{[^}]*\}/g, "").replace(/\\[Nn]/g, "\n").replace(/\\h/g, " "));
     if (Number.isFinite(start) && Number.isFinite(end) && end > start && t) lines.push({ start, end, text: t });
   }
   return lines;

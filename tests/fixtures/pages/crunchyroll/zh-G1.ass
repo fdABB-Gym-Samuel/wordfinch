@@ -1,0 +1,8 @@
+[Script Info]
+ScriptType: v4.00+
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.50,0:00:03.00,Default,,0,0,0,,我想你们在家里学习中文。
+Dialogue: 0,0:00:00.50,0:00:03.00,Sign,,0,0,0,,{\pos(300,40)}东京站
+Dialogue: 0,0:00:03.00,0:00:06.00,Default,,0,0,0,,今天天气很好。

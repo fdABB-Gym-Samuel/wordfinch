@@ -167,6 +167,9 @@
             },
             "netflix": {
               "type": "boolean"
+            },
+            "crunchyroll": {
+              "type": "boolean"
             }
           }
         }
