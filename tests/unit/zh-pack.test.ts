@@ -47,3 +47,11 @@ test("a failed dictionary load is retried on the next call", async () => {
   await p.load();
   expect(p.lookup("学习")[0].headword).toBe("学习");
 });
+
+test("cross-references in senses get readable pinyin", async () => {
+  const { formatSense } = await import("../../src/packs/zh");
+  expect(formatSense('as in 皮革的[pi2 ge2 de5] "one made of leather"')).toBe('as in 皮革的 pígéde "one made of leather"');
+  expect(formatSense("see 跑堂兒的|跑堂儿的[pao3 tang2 r5 de5]")).toBe("see 跑堂儿的 pǎotángrde");
+  expect(formatSense("CL:個|个[ge4]")).toBe("CL:个 gè");
+  expect(formatSense("to learn")).toBe("to learn");
+});

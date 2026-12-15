@@ -13,18 +13,27 @@
   ];
 
   let el = $state<HTMLElement | null>(null);
-  let height = $state(0);
+  /** The content's natural height (before the popup is limited to the space it has). */
+  let natural = $state(0);
 
   const first = $derived(popup.entries[0]);
   const band = $derived(
     first?.frequency === undefined ? "" : first.frequency >= 1000 ? "common" : first.frequency >= 50 ? "uncommon" : "rare",
   );
+  // Below the word if it fits there, else on the side with more room; never past the window's edge
+  // (a long entry scrolls inside the popup instead).
   const pos = $derived.by(() => {
     const width = Math.min(380, innerWidth - 16);
     const left = Math.max(8, Math.min(popup.anchor.left, innerWidth - width - 8));
-    const below = popup.anchor.bottom + 6;
-    const top = below + height > innerHeight - 8 && popup.anchor.top - 6 - height > 8 ? popup.anchor.top - 6 - height : below;
-    return { left, top, width };
+    const margin = 8, gap = 6, frame = 26;   // the popup's padding and border
+    const spaceBelow = innerHeight - popup.anchor.bottom - gap - margin;
+    const spaceAbove = popup.anchor.top - gap - margin;
+    const want = natural + frame;
+    const below = want <= spaceBelow || spaceBelow >= spaceAbove;
+    const maxHeight = Math.max(120, below ? spaceBelow : spaceAbove);
+    const height = Math.min(want, maxHeight);
+    const top = below ? Math.min(popup.anchor.bottom + gap, innerHeight - margin - height) : Math.max(margin, popup.anchor.top - gap - height);
+    return { left, top, width, maxHeight };
   });
   const parts = $derived.by(() => {
     const i = popup.sentence.indexOf(popup.surface);
@@ -37,11 +46,10 @@
     data-popup
     class="popup"
     bind:this={el}
-    bind:clientHeight={height}
-    style="left: {pos.left}px; top: {pos.top}px; width: {pos.width}px"
+    style="left: {pos.left}px; top: {pos.top}px; width: {pos.width}px; max-height: {pos.maxHeight}px"
     role="dialog"
     aria-label="Dictionary"
-  >
+  ><div bind:clientHeight={natural}>
     {#if first}
       <div class="head">
         <span data-headword class="headword">
@@ -80,7 +88,7 @@
         >{b.label} <kbd>{b.key}</kbd></button>
       {/each}
     </div>
-  </div>
+  </div></div>
 {/if}
 
 <style>
@@ -88,8 +96,8 @@
     position: fixed;
     z-index: 2147483647;
     box-sizing: border-box;
-    max-height: 60vh;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 12px 14px;
     border-radius: 10px;
     border: 1px solid var(--glean-surface1);

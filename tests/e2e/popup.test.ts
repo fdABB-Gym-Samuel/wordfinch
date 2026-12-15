@@ -90,4 +90,26 @@ forEachBrowser((name) => {
     await page.mouse.click(5, 5);
     await eventually(async () => (await popupText(page)) === null, 2000, "closed");
   });
+
+  test("a long entry stays on screen wherever the word is", async () => {
+    const page = await ctx.browser.newPage();
+    await page.setViewport({ width: 420, height: 560 });
+    await page.goto(server.url("popup-edge.html"));
+    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("的"), 5000, "painted");
+    for (const sel of ["#top", "#middle", "#bottom"]) {
+      const c = await wordCenter(page, sel, "的");
+      await page.mouse.click(c.x, c.y);
+      await eventually(async () => /\bde\b/.test((await popupText(page)) ?? ""), 3000, `popup for ${sel}`);
+      await sleep(300);
+      const r = await page.evaluate(() => {
+        const el = document.querySelector("glean-ui")!.shadowRoot!.querySelector<HTMLElement>("[data-popup]")!;
+        const b = el.getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, h: innerHeight, scrolls: el.scrollHeight > el.clientHeight };
+      });
+      expect(r.top, sel).toBeGreaterThanOrEqual(0);
+      expect(r.bottom, sel).toBeLessThanOrEqual(r.h);
+      await page.keyboard.press("Escape");
+    }
+    await page.close();
+  });
 });

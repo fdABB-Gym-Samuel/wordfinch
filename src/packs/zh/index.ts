@@ -1,10 +1,17 @@
 import type { Entry, LanguagePack, ReadingSegment } from "../../core/types";
 import type { CedictEntry } from "./cedict";
 import type { ZhDictionary } from "./dictionary";
-import { readingSegments } from "./pinyin";
+import { numberedToMarked, readingSegments } from "./pinyin";
 import { segmentZh } from "./segment";
 
 const VARIANT = /^(old |archaic |erhua )?variant of /;
+const REF = /([^\s\[\]|,;:()"]+)(?:\|([^\s\[\]|,;:()"]+))?\[([A-Za-z:·,\s]+?[1-5](?:\s+[A-Za-z:]+[1-5])*)\]/g;
+
+/** CC-CEDICT cross-references in a sense ("跑堂兒的|跑堂儿的[pao3 tang2 r5 de5]") as "跑堂儿的 pǎotángrde". */
+export function formatSense(sense: string): string {
+  return sense.replace(REF, (_, first: string, simp: string | undefined, py: string) =>
+    `${simp ?? first} ${py.trim().split(/\s+/).map((s) => numberedToMarked(s).reading).join("")}`);
+}
 
 /** Common entries first: not "variant of …", lower-case pinyin (not names); otherwise dictionary order. */
 function rank(e: CedictEntry): number {
@@ -18,7 +25,7 @@ function toEntry(e: CedictEntry, freq: number): Entry {
     variants: e.trad !== e.simp ? [e.trad] : [],
     reading: segments.map((s) => s.reading).join(segments.length > 1 ? "" : " "),
     segments,
-    senses: e.senses,
+    senses: e.senses.map(formatSense),
     frequency: freq,
   };
 }
