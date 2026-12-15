@@ -183,8 +183,9 @@ page load.
 ### Netflix
 
 Wordfinch looks for the text tracks in the data Netflix's player loads when a show
-starts. When it can't see them (Netflix often keeps them out of reach), it reads
-each line as Netflix shows it instead. Turn on Netflix's subtitles in the language
+starts, as it reads it or in the player's own state afterwards, and then works as
+on YouTube, with Netflix's own subtitles in your translation language as the second
+line. When it can't find them, it reads each line as Netflix shows it instead. Turn on Netflix's subtitles in the language
 you learn. Wordfinch then hides Netflix's own lines and shows its own: clickable
 words, a translation made in the browser, pausing after each line. The transcript
 fills in as lines are seen, and `d` (next line) only works for lines already seen.

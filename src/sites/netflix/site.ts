@@ -84,6 +84,7 @@ export class NetflixSite implements VideoSite {
       return this.loadLive(wanted, stale, languages, log);
     }
     if (!info.matched) log(`using the newest manifest (${str(info.movieId)}), not one for ${wanted}`);
+    if (info.from) log(`subtitle list from the ${str(info.from)}`);
     const tracks = netflixTracks(info.tracks);
     log(`tracks: ${tracks.map((t) => `${t.language} (${t.kind}, ${t.format})`).join(", ") || "none"}`);
     const pick = pickNetflix(tracks, tl, languages);

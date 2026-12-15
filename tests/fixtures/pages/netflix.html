@@ -38,6 +38,12 @@
       x.responseType = "json";
       x.onload = () => { window.__xhrResult = x.response; };
       x.send();
+    } else if (via === "state") {
+      // as on the real site: the manifest only in the player's state, deep inside (names like Netflix's)
+      const manifestResult = { movieId: Number(q.get("mid") || id), timedtexttracks: MOVIES[id] };   // never through JSON
+      window.__playerState = { videoPlayer: { cadmiumPlayerRepository: { playersById: { "watch-1": { playgraphManager: {
+        playbackStrategy: { segmentManager: { currSession: { player: { playback: {
+          segmentWithBoundObservables: { manifest: { manifestResult } } } } } } } } } } } } };
     } else if (via !== "none") JSON.parse(body);
   }, 300);
   // ?via=none: no manifest Wordfinch can see (as on the real site). Like Netflix's player, the page
@@ -57,7 +63,7 @@
   loadManifest(Number(new URLSearchParams(location.search).get("watch") || 81));
   // Netflix's player API: seeking goes through it (setting currentTime directly crashes the real player)
   window.__seeks = [];
-  window.netflix = { appContext: { state: { playerApp: { getAPI: () => ({ videoPlayer: {
+  window.netflix = { appContext: { state: { playerApp: { getState: () => window.__playerState ?? { videoPlayer: {} }, getAPI: () => ({ videoPlayer: {
     getAllPlayerSessionIds: () => ["watch-1"],
     getVideoPlayerBySessionId: () => ({ seek: (ms) => { window.__seeks.push(ms); video.currentTime = ms / 1000; } }),
   } }) } } } };

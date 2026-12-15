@@ -45,6 +45,17 @@ forEachBrowser((name) => {
     });
   }
 
+  test("a manifest only in the player's state (as on the real site): Netflix's own tracks, both lines", async () => {
+    const page = await ctx.open(server.url("netflix.html?watch=81&via=state"));
+    opened.push(page);
+    await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+    await seek(page, 1);
+    await lineShown(page, "我想你们在家里学习中文。");
+    expect((await subs(page))!.translation).toBe("I think you study Chinese at home.");   // Netflix's English track
+    const items = await page.evaluate(() => document.querySelectorAll("[data-wordfinch-transcript] li").length);
+    expect(items).toBe(2);   // the whole file up front, not lines as they show
+  });
+
   test("a manifest with another movie id than the URL's is used when it came while the URL showed this video", async () => {
     const page = await ctx.open(server.url("netflix.html?watch=81&mid=9081"));
     opened.push(page);

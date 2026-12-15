@@ -64,6 +64,37 @@ export default defineContentScript({
       return (stringify as (...a: unknown[]) => string).call(JSON, value, ...rest);
     } as typeof JSON.stringify;
 
+    // Netflix's player may parse its manifest where the hooks above can't see it; it keeps the result in
+    // its state, deep inside (e.g. ….playback.segmentWithBoundObservables.manifest.manifestResult). The
+    // names are Netflix's internals, so search for an object with a timedtexttracks list instead.
+    const inPlayerState = (): { movieId: string; tracks: unknown }[] => {
+      const app = (window as unknown as { netflix?: { appContext?: { state?: { playerApp?: { getState?(): unknown } } } } })
+        .netflix?.appContext?.state?.playerApp;
+      let root: unknown;
+      try { root = (app?.getState?.() as { videoPlayer?: unknown } | undefined)?.videoPlayer; } catch { return []; }
+      const out: { movieId: string; tracks: unknown }[] = [];
+      const seenObjs = new WeakSet<object>();
+      const queue: [unknown, number][] = [[root, 0]];
+      for (let visited = 0; queue.length && visited < 20_000 && out.length < 5; visited++) {
+        const [obj, depth] = queue.shift()!;
+        if (!obj || typeof obj !== "object" || seenObjs.has(obj)) continue;
+        seenObjs.add(obj);
+        let keys: string[];
+        try { keys = Object.keys(obj); } catch { continue; }
+        const o = obj as Record<string, unknown>;
+        try {
+          if (Array.isArray(o.timedtexttracks)) { out.push({ movieId: String(o.movieId ?? ""), tracks: o.timedtexttracks }); continue; }
+        } catch { /* a getter that throws */ }
+        if (depth >= 16 || Array.isArray(obj) && keys.length > 500) continue;
+        for (const k of keys) {
+          let v: unknown;
+          try { v = o[k]; } catch { continue; }
+          if (v && typeof v === "object" && !(v instanceof Node) && !ArrayBuffer.isView(v) && !(v instanceof ArrayBuffer)) queue.push([v, depth + 1]);
+        }
+      }
+      return out;
+    };
+
     const player = () => {
       const vp = (window as unknown as { netflix?: { appContext?: { state?: { playerApp?: { getAPI?(): { videoPlayer?: {
         getAllPlayerSessionIds?(): string[]; getVideoPlayerBySessionId?(id: string): { seek?(ms: number): void } | undefined;
@@ -82,6 +113,11 @@ export default defineContentScript({
         const title = document.title.replace(/\s*\|\s*Netflix$/, "");
         if (exact) return { tracks: exact.tracks, title, matched: true, movieId: want };
         if (here) return { tracks: here[1].tracks, title, matched: false, movieId: here[0] };
+        // the player's own state: this video's manifest (one without an id only when it's the only one)
+        const inState = inPlayerState();
+        const mine = inState.find((m) => m.movieId === want) ?? (inState.length === 1 && !inState[0].movieId ? inState[0] : undefined);
+        if (mine) return { tracks: mine.tracks, title, matched: true, movieId: want, from: "player state" };
+        if (inState.length) return { pending: true, seen: inState.length, ids: inState.map((m) => m.movieId), from: "player state" };
         return { pending: true, seen: seen.manifests, ids: [...manifests.keys()] };
       },
       async subtitle(d) {
