@@ -5,7 +5,7 @@
   import { STATUSES, type Status } from "../core/types";
   import { LANGUAGES } from "../packs/detect";
   import AnkiSettings from "./AnkiSettings.svelte";
-  import YouTubeSettings from "./YouTubeSettings.svelte";
+  import VideoSettings from "./VideoSettings.svelte";
 
   let settings = $state<Settings | null>(null);
   let managed = $state<string[]>([]);
@@ -175,7 +175,7 @@
     </details>
   </section>
 
-  <YouTubeSettings {settings} {locked} {save} />
+  <VideoSettings {settings} {locked} {save} />
 
   <AnkiSettings {settings} {locked} {save} />
 

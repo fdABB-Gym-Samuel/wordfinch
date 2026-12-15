@@ -9,17 +9,26 @@
 
   const value = (e: Event) => (e.currentTarget as HTMLInputElement | HTMLSelectElement).value;
   const checked = (e: Event) => (e.currentTarget as HTMLInputElement).checked;
+  const SITES = [["youtube", "YouTube"], ["bilibili", "Bilibili"], ["netflix", "Netflix"]] as const;
 </script>
+
 
 {#snippet lock(path: string)}
   {#if locked(path)}<span class="locked">set by your system configuration</span>{/if}
 {/snippet}
 
 <section>
-  <h2>YouTube</h2>
+  <h2>Videos</h2>
   <label class="row"><input type="checkbox" data-setting="video.enabled" checked={settings.video.enabled}
     disabled={locked("video.enabled")} onchange={(e) => save("video.enabled", checked(e))} />
-    Wordfinch's subtitles on videos with Chinese subtitles {@render lock("video.enabled")}</label>
+    Wordfinch's subtitles on videos with subtitles in a language you learn {@render lock("video.enabled")}</label>
+  <div class="row sites">On
+    {#each SITES as [id, label] (id)}
+      <label><input type="checkbox" data-setting="video.sites.{id}" checked={settings.video.sites[id]}
+        disabled={!settings.video.enabled || locked(`video.sites.${id}`)} onchange={(e) => save(`video.sites.${id}`, checked(e))} />
+        {label}</label>
+    {/each}
+  </div>
   <label class="row">Translation line
     <select data-setting="video.translation" value={settings.video.translation} disabled={locked("video.translation")}
       onchange={(e) => save("video.translation", value(e))}>
@@ -59,4 +68,6 @@
 <style>
   section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--wordfinch-surface0); border-radius: 10px; background: var(--wordfinch-mantle); }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .sites { gap: 14px; }
+  .sites label { display: inline-flex; gap: 4px; align-items: center; }
 </style>

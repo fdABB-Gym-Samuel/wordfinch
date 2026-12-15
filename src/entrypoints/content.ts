@@ -5,6 +5,7 @@ import { PopupController } from "../page/popup";
 import { VideoController } from "../video/controller";
 import type { VideoSite } from "../video/site";
 import { YouTubeSite } from "../sites/youtube/site";
+import { BilibiliSite } from "../sites/bilibili/site";
 import { detectLanguage } from "../packs/detect";
 
 const SAMPLE = 20_000;
@@ -39,7 +40,7 @@ export default defineContentScript({
 
     // video sites: Wordfinch's own subtitles (they're page text, so the reader above handles their words)
     let video: VideoController | null = null;
-    const site: VideoSite | null = YouTubeSite.here() ? new YouTubeSite() : null;
+    const site: VideoSite | null = YouTubeSite.here() ? new YouTubeSite() : BilibiliSite.here() ? new BilibiliSite() : null;
     if (site) {
       video = new VideoController(settings, site, { startPage: start, preset: (node, tokens) => controller?.preset(node, tokens) });
       video.start();

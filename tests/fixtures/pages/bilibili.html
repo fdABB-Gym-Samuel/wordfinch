@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>测试视频_哔哩哔哩_bilibili</title>
+<style>
+  body { font: 16px sans-serif; margin: 20px; background: #fff; display: flex; gap: 20px; }
+  .bpx-player-container { position: relative; width: 640px; height: 360px; background: #000; }
+  .bpx-player-container video { width: 100%; height: 100%; }
+  .bpx-player-subtitle-wrap { position: absolute; bottom: 40px; width: 100%; text-align: center; color: #fff; }
+  .right-container { width: 360px; }
+</style></head>
+<body>
+<div class="left-container">
+  <!-- Stands in for Bilibili's player: the parts Wordfinch uses. -->
+  <div id="bilibili-player"><div class="bpx-player-container" data-wordfinch-fake="bilibili">
+    <div class="bpx-player-video-wrap"><video src="media/test.webm" playsinline></video></div>
+    <div class="bpx-player-subtitle-wrap"><span>BILIBILI OWN SUBTITLE</span></div>
+  </div></div>
+</div>
+<div class="right-container"><div class="right-container-inner"><div id="danmukuBox">弹幕列表</div></div></div>
+<script>
+  // ?bv=BV1test (parts 1 and 2, cids 11 and 12) or ?bv=BVnone (cid 13, no subtitles); ?p= the part
+  const q = new URLSearchParams(location.search);
+  const bvid = q.get("bv") || "BV1test";
+  const cids = bvid === "BV1test" ? [11, 12] : [13];
+  const partOf = () => Number(new URLSearchParams(location.search).get("p") || 1);
+  window.__INITIAL_STATE__ = { bvid, aid: 1, p: partOf(), cid: cids[partOf() - 1],
+    videoData: { bvid, title: "测试视频", pages: cids.map((cid, i) => ({ cid, page: i + 1, part: "P" + (i + 1) })) } };
+  // like the real player: it asks the player API for the part's subtitles a moment after loading
+  const ask = () => fetch(`/x/player/wbi/v2?aid=1&cid=${window.__INITIAL_STATE__.cid}&bvid=${bvid}&w_rid=x&wts=1`).then((r) => r.json());
+  setTimeout(ask, 300);
+  // switching parts: Bilibili changes the URL without loading a page, then asks for the new part
+  window.__part = (p) => {
+    history.pushState(null, "", `?bv=${bvid}&p=${p}`);
+    Object.assign(window.__INITIAL_STATE__, { p, cid: cids[p - 1] });
+    setTimeout(ask, 300);
+  };
+  document.querySelector("video").addEventListener("click", (e) => { const v = e.target; if (v.paused) v.play(); else v.pause(); });
+</script>
+</body></html>

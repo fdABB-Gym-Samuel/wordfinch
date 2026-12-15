@@ -1,32 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, relay, startFixtureServer, type FixtureServer, type Launched } from "./harness";
-import { eventually, popupText, rangesIn, sleep, wordCenter } from "./page-helpers";
+import { eventually, popupText, rangesIn, seek, sleep, subs, wordCenter } from "./page-helpers";
 
 const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
-
-/** Text of wordfinch's subtitle line / translation line (pinyin left out). */
-export const subs = (p: Page) => p.evaluate(() => {
-  const text = (el: Element | null) => {
-    if (!el) return null;
-    let out = "";
-    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement?.closest("rt")) out += (n as Text).data;
-    return out;
-  };
-  const box = document.querySelector("[data-wordfinch-subs]");
-  return box ? { line: text(box.querySelector("[data-wordfinch-line]")), translation: text(box.querySelector("[data-wordfinch-translation]")),
-    visible: (box as HTMLElement).checkVisibility() } : null;
-});
-
-export async function seek(p: Page, t: number, play = false) {
-  await p.evaluate(async (t, play) => {
-    const v = document.querySelector("video")!;
-    v.muted = true;   // headless Firefox's audio clock can stall after another tab played sound
-    v.currentTime = t;
-    if (play) await v.play(); else v.pause();
-  }, t, play);
-}
 
 forEachBrowser((name) => {
   let ctx: Launched;

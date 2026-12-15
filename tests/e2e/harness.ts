@@ -43,6 +43,21 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       return;
     }
     // Mozilla's translation records and files, from a local copy (WORDFINCH_MT_DIR: bergamot.wasm, model.bin, lex.bin, vocab.spm)
+    // Bilibili's player API: the subtitle tracks of a part (cid); 11/12 are parts 1/2 of BV1test, 13 has none
+    if (u.pathname === "/x/player/wbi/v2" || u.pathname === "/x/player/v2") {
+      const cid = u.searchParams.get("cid") ?? "";
+      const sub = (lan: string, file: string) => ({ id: 1, lan, lan_doc: lan, subtitle_url: `//${req.headers.host}/bilibili/${file}` });
+      const subtitles = cid === "11" ? [sub("zh-CN", "zh-11.json"), sub("en-US", "en-11.json")]
+        : cid === "12" ? [sub("ai-zh", "zh-12.json")] : [];
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ code: 0, data: {
+        aid: 1, bvid: u.searchParams.get("bvid") ?? "BV1test", cid: Number(cid), subtitle: { allow_submit: false, subtitles } } }));
+      return;
+    }
+    if (u.pathname.startsWith("/bilibili/")) {   // subtitle files (aisubtitle.hdslb.com on the real site)
+      res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" })
+        .end(await readFile(resolve(ROOT, "tests/fixtures", "." + u.pathname)));
+      return;
+    }
     if (u.pathname.startsWith("/mt/") && process.env.WORDFINCH_MT_DIR) {
       const dir = process.env.WORDFINCH_MT_DIR;
       if (u.pathname === "/mt/records/translations-models/records") {
