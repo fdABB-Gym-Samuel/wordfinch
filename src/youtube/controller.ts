@@ -37,7 +37,9 @@ const STYLE = `
 [data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])),
 [data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])) + [data-glean-translation] { visibility: hidden; }
 [data-glean-transcript] { margin: 0 0 16px; border: 1px solid rgba(128, 128, 128, .35); border-radius: 12px; overflow: hidden;
-  font-family: var(--glean-font, sans-serif); }
+  font-family: var(--glean-font, sans-serif);
+  /* YouTube's own theme colours (light or dark); the page underneath doesn't set a text colour */
+  color: var(--yt-spec-text-primary, #0f0f0f); background: var(--yt-spec-base-background, transparent); }
 [data-glean-transcript] header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px;
   border-bottom: 1px solid rgba(128, 128, 128, .25); }
 [data-glean-transcript] header [data-glean-score] { flex: 1; }
@@ -319,7 +321,8 @@ export class YouTubeController {
       translation = parseJson3(body);
       if (stale()) return;
       log(`translation (${tl}, ${own ? "the video's own track" : "YouTube's translation"}): ${translation.length
-        ? `${translation.length} lines` : `none (${why || (body ? "unreadable" : "empty or too slow")})`}`);
+        ? `${translation.length} lines`
+        : `none (${why || (body ? `unreadable: ${JSON.stringify(body.slice(0, 160))}` : "empty or too slow")})`}`);
     }
 
     this.lines = lines;

@@ -67,6 +67,11 @@
     document.querySelector("#secondary-slot").outerHTML = '<div id="secondary"><div id="secondary-inner"><p>Up next…</p></div></div>';
   };
   if (q.get("late")) setTimeout(addColumn, 3000); else addColumn();
+  // YouTube's dark theme: its colours come from CSS variables, the page text stays black underneath.
+  if (q.get("dark")) {
+    document.documentElement.setAttribute("dark", "");
+    document.documentElement.style.cssText = "--yt-spec-text-primary: #f1f1f1; --yt-spec-base-background: #0f0f0f; background: #0f0f0f";
+  }
   // Like YouTube: clicking the player toggles playback.
   player.addEventListener("click", () => { if (video.paused) video.play(); else video.pause(); });
   // Like an in-stream ad: same <video>, the player gets "ad-showing".

@@ -341,4 +341,12 @@ forEachBrowser((name) => {
     await sleep(500);
     expect(await page.evaluate(() => document.querySelector("video")!.paused)).toBe(false);
   });
+
+  test("the transcript uses YouTube's theme colours (dark theme)", async () => {
+    const page = await ctx.open(server.url("youtube.html?v=vid1&dark=1"));
+    opened.push(page);
+    await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector("[data-glean-transcript] li [data-glean-text]")!).color))
+      .toBe("rgb(241, 241, 241)");
+  });
 });
