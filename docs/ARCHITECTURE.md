@@ -152,6 +152,11 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
 - Subtitle lines are analysed once up front (for the transcript and score); each
   line is then drawn with its words and readings immediately (`PageController.preset`)
   instead of after an analyse round trip.
+- Lines a site only shows as they come (Netflix, when its manifest can't be seen): the site's
+  `load` returns `live` (`LiveSource` in `src/video/site.ts`) and no lines; `startLive` in the
+  controller adds a line when the shown text changes (start: when it appeared; end: when it went),
+  reuses a line seen before around the same time (seeking back), analyses and translates each one,
+  and pauses at a line's end when it was played through.
 - Test builds also run the page-world script on `127.0.0.1`, where
   `tests/fixtures/pages/youtube.html` stands in for YouTube (a fake
   `#movie_player` that downloads `/api/timedtext` only with a token, like the

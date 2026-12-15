@@ -38,8 +38,22 @@
       x.responseType = "json";
       x.onload = () => { window.__xhrResult = x.response; };
       x.send();
-    } else JSON.parse(body);
+    } else if (via !== "none") JSON.parse(body);
   }, 300);
+  // ?via=none: no manifest Wordfinch can see (as on the real site). Like Netflix's player, the page
+  // draws the current line into .player-timedtext itself, rebuilding its elements every 250 ms.
+  const CUES = [{ start: 0.5, end: 3, html: "我想你们在家里学习中文。" }, { start: 3, end: 6, html: "今天<br>天气很好。" }];
+  const timed = document.querySelector(".player-timedtext");
+  const draw = () => {
+    const t = video.currentTime;
+    const cue = CUES.find((c) => c.start <= t && t < c.end);
+    timed.innerHTML = cue ? `<div class="player-timedtext-text-container"><span>${cue.html}</span></div>` : "";
+  };
+  if ((q.get("via") || "json") === "none") {
+    timed.innerHTML = "";
+    for (const type of ["timeupdate", "seeked"]) video.addEventListener(type, draw);
+    setInterval(draw, 250);
+  }
   loadManifest(Number(new URLSearchParams(location.search).get("watch") || 81));
   // Netflix's player API: seeking goes through it (setting currentTime directly crashes the real player)
   window.__seeks = [];

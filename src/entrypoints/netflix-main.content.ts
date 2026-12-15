@@ -12,7 +12,10 @@ export default defineContentScript({
   main() {
     // movie id → its timedtexttracks and when it came. The player may read its manifest with
     // JSON.parse, Response.json() or an XHR with responseType "json": all three are watched.
-    const manifests = new Map<string, { tracks: unknown; at: number }>();
+    const manifests = new Map<string, { tracks: unknown; url: string | null }>();
+    // the video in the address when a manifest came (the manifest's own id may be another: the URL can name the show)
+    const videoInUrl = () => /^\/watch\/(\d+)/.exec(location.pathname)?.[1]
+      ?? (import.meta.env.MODE === "test" ? new URLSearchParams(location.search).get("watch") : null);
     const seen = { manifests: 0 };
     const consider = (value: unknown) => {
       try {
@@ -22,7 +25,7 @@ export default defineContentScript({
           seen.manifests++;
           const id = String(r.movieId ?? "");
           manifests.delete(id);   // newest last
-          manifests.set(id, { tracks: r.timedtexttracks, at: Date.now() });
+          manifests.set(id, { tracks: r.timedtexttracks, url: videoInUrl() });
           if (manifests.size > 10) manifests.delete(manifests.keys().next().value!);
         }
       } catch { /* not a manifest */ }
@@ -72,12 +75,13 @@ export default defineContentScript({
     servePage("wordfinch-nflx", {
       async tracks(d) {
         // this video's manifest; else (the URL may name the show, not the episode) the newest one
-        // that came after Wordfinch started looking for this video
-        const exact = manifests.get(String(d.movieId));
-        const newest = [...manifests.entries()].at(-1);
-        const use = exact ?? (newest && newest[1].at >= Number(d.since) ? newest[1] : undefined);
+        // that came while the address showed this video
+        const want = String(d.movieId);
+        const exact = manifests.get(want);
+        const here = [...manifests.entries()].reverse().find(([, m]) => m.url === want);
         const title = document.title.replace(/\s*\|\s*Netflix$/, "");
-        if (use) return { tracks: use.tracks, title, matched: !!exact, movieId: exact ? String(d.movieId) : newest![0] };
+        if (exact) return { tracks: exact.tracks, title, matched: true, movieId: want };
+        if (here) return { tracks: here[1].tracks, title, matched: false, movieId: here[0] };
         return { pending: true, seen: seen.manifests, ids: [...manifests.keys()] };
       },
       async subtitle(d) {

@@ -1,13 +1,33 @@
 // Netflix: text tracks from the playback manifest, via the page-world script
-// (src/entrypoints/netflix-main.content.ts). Its video is DRM-protected: cards get text only.
+// (src/entrypoints/netflix-main.content.ts); when the player's manifest can't be seen, the lines
+// Netflix draws into .player-timedtext, read as they show (live). Its video is DRM-protected: cards get text only.
 import { PageChannel } from "../../video/page-channel";
 import { parseSubtitles } from "../../video/subfile";
-import type { LoadContext, Loaded, VideoSite } from "../../video/site";
+import { detectLanguage, LANGUAGES } from "../../packs/detect";
+import type { LiveSource, LoadContext, Loaded, VideoSite } from "../../video/site";
 import { parseTtml } from "../../video/ttml";
 import { netflixTracks, pickNetflix, type NetflixTrack } from "./tracks";
 
 const fake = () => import.meta.env.MODE === "test" && !!document.querySelector("[data-wordfinch-fake='netflix']");
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** The line in Netflix's subtitle element: its text, line breaks as spaces (as in subtitle files). */
+export function timedText(root: Element | null): string {
+  if (!root) return "";
+  const parts: string[] = [];
+  const walk = (n: Node) => {
+    if (n.nodeType === Node.TEXT_NODE) parts.push((n as Text).data);
+    else if (n.nodeName === "BR") parts.push("\n");
+    else {
+      const block = n instanceof Element && n.classList.contains("player-timedtext-text-container");
+      if (block) parts.push("\n");
+      n.childNodes.forEach(walk);
+      if (block) parts.push("\n");
+    }
+  };
+  walk(root);
+  return parts.join("").replace(/\s*\n\s*/g, " ").replace(/[ \t]+/g, " ").trim();
+}
 
 export class NetflixSite implements VideoSite {
   id = "netflix" as const;
@@ -48,11 +68,11 @@ export class NetflixSite implements VideoSite {
   async load({ wanted, stale, translation: tl, languages, log }: LoadContext): Promise<Loaded | null> {
     let info: Record<string, unknown> | null = null;
     let last: Record<string, unknown> | null = null;
-    const since = Date.now();   // only a manifest that comes after this (an older one is the previous episode's)
     for (let i = 0; i < 75 && !stale(); i++) {   // the player loads its manifest as playback starts
-      const d: Record<string, unknown> = await this.page.ask("tracks", { movieId: wanted, since }).catch((e) => ({ error: String(e) }));
+      const d: Record<string, unknown> = await this.page.ask("tracks", { movieId: wanted }).catch((e) => ({ error: String(e) }));
       if (d && !d.pending && !d.error) { info = d; break; }
       last = d;
+      if (i >= 15 && !Number(d?.seen)) break;   // 3 s and no manifest at all: Netflix doesn't show it to pages
       await new Promise((r) => setTimeout(r, 200));
     }
     if (stale()) return null;
@@ -60,8 +80,8 @@ export class NetflixSite implements VideoSite {
       // for a bug report: did the page script run, did it see any manifest at all?
       log(last?.error ? `the page script didn't answer (${last.error})`
         : `no subtitle list from the player for ${wanted} (manifests seen: ${Number(last?.seen ?? 0)}${
-          Array.isArray(last?.ids) && last.ids.length ? `, for ${last.ids.join(", ")}` : ""})`);
-      return null;
+          Array.isArray(last?.ids) && last.ids.length ? `, for ${last.ids.join(", ")}` : ""}); reading the lines Netflix shows instead`);
+      return this.loadLive(wanted, stale, languages, log);
     }
     if (!info.matched) log(`using the newest manifest (${str(info.movieId)}), not one for ${wanted}`);
     const tracks = netflixTracks(info.tracks);
@@ -74,5 +94,39 @@ export class NetflixSite implements VideoSite {
     if (stale()) return null;
     log(`${lines.length} lines`);
     return { lines, translation, lang: pick.lang, trackLang: pick.track.language, videoId: wanted, title: str(info.title) };
+  }
+
+  private timed() { return document.querySelector(".player-timedtext"); }
+
+  /** No track list: wait for Netflix to show a line in an installed language, then read lines as they show. */
+  private async loadLive(wanted: string, stale: () => boolean, languages: string[], log: (m: string) => void): Promise<Loaded | null> {
+    let told = false;
+    for (;;) {
+      if (stale()) return null;
+      const text = timedText(this.timed());
+      const lang = text ? detectLanguage(text, languages) : null;
+      if (lang) {
+        log(`Netflix's subtitles are in ${lang}`);
+        const live: LiveSource = {
+          watch: (onText, signal) => {
+            let shown = "";
+            const check = () => {
+              const now = timedText(this.timed());
+              if (now !== shown) { shown = now; onText(now); }
+            };
+            // Netflix rebuilds the subtitle element often; watch the player, and look now and then too
+            const mo = new MutationObserver(check);
+            mo.observe(this.player() ?? document.body, { childList: true, subtree: true, characterData: true });
+            const poll = setInterval(check, 250);
+            signal.addEventListener("abort", () => { mo.disconnect(); clearInterval(poll); });
+            check();
+          },
+        };
+        const trackLang = LANGUAGES.find((l) => l.id === lang)?.bcp47 ?? lang;
+        return { lines: [], translation: [], lang, trackLang, videoId: wanted, title: document.title.replace(/\s*\|\s*Netflix$/, ""), live };
+      }
+      if (text && !told) { log("the subtitles Netflix shows aren't in an installed language (choose them in Netflix's subtitle menu)"); told = true; }
+      await new Promise((r) => setTimeout(r, 300));
+    }
   }
 }

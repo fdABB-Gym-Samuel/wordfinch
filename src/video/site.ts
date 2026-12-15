@@ -24,6 +24,14 @@ export interface Loaded {
   trackLang: string;
   videoId: string;
   title: string;
+  /** Lines the site only shows as they come (no list up front): lines starts empty and grows. */
+  live?: LiveSource;
+}
+
+/** A site's subtitles read off the page as it draws them. */
+export interface LiveSource {
+  /** Calls onText with the line shown now ("" for none) whenever it changes, until signal aborts. */
+  watch(onText: (text: string) => void, signal: AbortSignal): void;
 }
 
 export interface VideoSite {

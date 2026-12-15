@@ -7,7 +7,7 @@ import { loadManagedSettings, lockedBy, saveSettings, type Settings } from "../c
 import type { Status } from "../core/types";
 import { screenshot } from "./capture";
 import { lineAt, type Line } from "./lines";
-import type { VideoSite } from "./site";
+import type { LiveSource, VideoSite } from "./site";
 import { mozillaLang } from "../mt/models";
 import { LANGUAGES } from "../packs/detect";
 
@@ -117,6 +117,15 @@ export class VideoController {
   /** Wordfinch's subtitles hidden for this video (h, or the transcript's button); back on the next video. */
   private hidden = false;
   private themeObserver: MutationObserver | null = null;
+  /** Lines read off the page as the site draws them (no list up front): see startLive. */
+  private liveMode = false;
+  /** The live line showing now (its end isn't known yet). */
+  private open: Line | null = null;
+  /** In-browser translations of live lines. */
+  private liveTr = new Map<Line, string>();
+  /** Auto-pause stopped at a line's end: keep it showing until playback goes on. */
+  private hold = false;
+  private list: HTMLOListElement | null = null;
   private watched: string | null = null;
   title = "";
 
@@ -186,6 +195,11 @@ export class VideoController {
     return this.translation[lineAt(this.translation, t)];
   }
 
+  /** A line's translation: made for it here (live lines), else the translation line at its middle. */
+  private translationOf(line: Line): string {
+    return this.liveTr.get(line) ?? this.translationAt((line.start + line.end) / 2)?.text ?? "";
+  }
+
   /** Paths the system configuration sets (keys and dragging leave them alone). */
   private locked: (path: string) => boolean = () => false;
   private async refreshLocks() {
@@ -221,7 +235,10 @@ export class VideoController {
         this.seekTo(this.lines[Math.max(0, target)].start);
         break;
       }
-      case "d": this.seekTo(this.lines[Math.min(this.lines.length - 1, i + 1)].start); break;
+      case "d":
+        if (i + 1 >= this.lines.length) { if (this.liveMode) this.toast("The next line hasn't been seen yet"); break; }
+        this.seekTo(this.lines[i + 1].start);
+        break;
       case "r":
         this.seekTo(this.lines[Math.max(0, i)].start);
         void v.play().catch(() => {});
@@ -316,6 +333,7 @@ export class VideoController {
     if (!this.video) return;
     this.autoPaused = -1;
     this.lastT = -1;
+    this.hold = false;
     if (this.site.seek) this.site.seek(Math.max(0, t + 0.01));
     else this.video.currentTime = Math.max(0, t + 0.01);
     this.render();
@@ -354,9 +372,7 @@ export class VideoController {
     media: { field: string; name: string; data: string }[] } | null> {
     if (!this.video || !this.contains(el) || this.current < 0) return null;
     const line = this.lines[this.current];
-    const mid = (line.start + line.end) / 2;
-    const tr = this.translationAt(mid);
-    const translation = this.settings.video.translationMode === "hidden" ? "" : tr?.text ?? "";   // only a shown translation
+    const translation = this.settings.video.translationMode === "hidden" ? "" : this.translationOf(line);   // only a shown translation
     const media: { field: string; name: string; data: string }[] = [];
     const stem = `wordfinch-${this.videoId ?? "video"}-${Math.round(line.start * 1000)}`;
     if (this.site.screenshot) {
@@ -408,14 +424,14 @@ export class VideoController {
       return null;
     });
     if (stale()) return;
-    if (!got || !got.lines.length) { this.state = "none"; return; }   // nothing usable: the site's own subtitles stay
+    if (!got || (!got.lines.length && !got.live)) { this.state = "none"; return; }   // nothing usable: the site's own subtitles stay
     if (this.hooks.hasLanguage && !this.hooks.hasLanguage(got.lang)) {
       this.log(`subtitles in ${got.lang}, but its dictionary isn't installed (Wordfinch's settings → Dictionaries and word lists)`);
       this.state = "noDictionary";
       return;
     }
 
-    const viaEngine = !got.translation.length && !!tl && this.settings.video.engine && !belongs(got.trackLang, tl);
+    const viaEngine = !got.translation.length && !!tl && this.settings.video.engine && !belongs(got.trackLang, tl) && !got.live;
     this.lines = got.lines;
     this.translation = got.translation;
     this.lang = got.lang;
@@ -425,6 +441,77 @@ export class VideoController {
     this.mount();
     this.state = "shown";
     if (viaEngine) void this.translateHere(gen, got.trackLang, tl);
+    if (got.live) this.startLive(gen, got.live, got.trackLang, tl);
+  }
+
+  /** Lines the site shows one at a time: each becomes a line (start: when it appeared, end: when it
+   *  went), analysed and translated as it comes; the transcript grows. Seeking back to a line seen
+   *  before shows that line again, not a second copy. */
+  private startLive(gen: number, source: LiveSource, from: string, to: string) {
+    if (!this.videoAbort || !this.video) return;
+    this.liveMode = true;
+    const translate = !!to && this.settings.video.engine && !belongs(from, to);
+    let count = 0;
+    source.watch((text) => {
+      const video = this.video;
+      if (gen !== this.generation || !video) return;
+      const t = video.currentTime;
+      const playing = !video.paused && this.lastT >= 0 && t >= this.lastT && t - this.lastT < 3;
+      const ended = this.open;
+      if (ended) { ended.end = Math.max(ended.start + 0.05, t); this.open = null; }
+      if (text) {
+        // a line seen before, around this time
+        let line = this.lines.find((l) => l.text === text && t >= l.start - 3 && t <= l.end + 0.5);
+        if (line) line.start = Math.min(line.start, t);
+        else {
+          line = { start: t, end: Infinity, text };
+          const at = this.lines.findIndex((l) => l.start > t);
+          const i = at < 0 ? this.lines.length : at;
+          this.lines.splice(i, 0, line);
+          this.tokens.splice(i, 0, []);
+          if (++count === 1) this.log("reading the subtitles off the page as they show");
+          this.analyzeLive(gen, line);
+          if (translate) void this.translateLive(gen, line, from, to);
+          this.fillTranscript();
+        }
+        line.end = Infinity;
+        this.open = line;
+      }
+      // pause after each line: the line that just ended, if it was played (not skipped by a seek)
+      if (ended && ended !== this.open && playing && this.settings.video.autoPause && !this.recording && !this.adShowing()) {
+        video.pause();
+        this.hold = true;
+        this.autoPaused = this.lines.indexOf(ended);
+        this.current = -2;
+        this.show(this.autoPaused);
+        return;
+      }
+      this.current = -2;
+      this.render();
+    }, this.videoAbort.signal);
+  }
+
+  private analyzeLive(gen: number, line: Line) {
+    send({ type: "analyze", lang: this.lang!, texts: [line.text] }).then(([tokens]) => {
+      const i = this.lines.indexOf(line);
+      if (gen !== this.generation || i < 0) return;
+      this.tokens[i] = tokens;
+      this.showScore();
+      if (i === this.current) { this.current = -2; this.show(i); }   // now with words and pinyin at once
+    }).catch(() => {});
+  }
+
+  private async translateLive(gen: number, line: Line, from: string, to: string) {
+    try {
+      const [text] = await send({ type: "translate", from: mozillaLang(from), to: mozillaLang(to), texts: [line.text] });
+      const i = this.lines.indexOf(line);
+      if (gen !== this.generation || i < 0) return;
+      this.liveTr.set(line, text);
+      this.setTranscriptTranslation(i, text);
+      if (i === this.current) { this.current = -2; this.show(i); }
+    } catch (e) {
+      this.log(`in-browser translation failed: ${e instanceof Error ? e.message : e}`);
+    }
   }
 
   private mount() {
@@ -472,7 +559,7 @@ export class VideoController {
     this.videoAbort = new AbortController();
     const opts = { signal: this.videoAbort.signal };
     video.addEventListener("timeupdate", () => this.render(), opts);
-    for (const type of ["seeked", "seeking", "loadedmetadata"]) video.addEventListener(type, () => { this.lastT = -1; this.render(); }, opts);
+    for (const type of ["seeked", "seeking", "loadedmetadata"]) video.addEventListener(type, () => { this.lastT = -1; this.hold = false; this.render(); }, opts);
     video.addEventListener("play", () => this.loop(), opts);
     this.render();
     if (!video.paused) this.loop();
@@ -568,6 +655,34 @@ export class VideoController {
     hide.addEventListener("click", () => this.setHidden(!this.hidden));
     header.append(score, hide, toggle);
     const list = document.createElement("ol");
+    this.list = list;
+    this.fillTranscript();
+    const status = document.createElement("div");
+    status.dataset.wordfinchStatus = "";
+    status.dataset.wordfinchUi = "";
+    status.hidden = true;
+    panel.append(header, status, list);
+    column.prepend(panel);
+    this.panel = panel;
+    const theme = () => { panel.dataset.theme = this.isDark(column) ? "dark" : "light"; };
+    theme();
+    this.themeObserver = new MutationObserver(theme);
+    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["dark", "style", "class"] });
+    this.markCurrent();
+    if (this.liveMode) return;   // live lines are analysed one by one as they come
+    const lang = this.lang!, gen = this.generation;
+    send({ type: "analyze", lang, texts: this.lines.map((l) => l.text) }).then((tokens) => {
+      if (gen !== this.generation) return;
+      this.tokens = tokens;
+      this.showScore();
+    }).catch(() => {});
+  }
+
+  /** The transcript's lines (again when live lines came). */
+  private fillTranscript() {
+    const list = this.list;
+    if (!list) return;
+    list.replaceChildren();
     this.items = this.lines.map((line) => {
       const li = document.createElement("li");
       const time = document.createElement("button");
@@ -581,34 +696,15 @@ export class VideoController {
       text.lang = this.lang ?? "";
       text.textContent = line.text;
       li.append(time, text);
-      const mid = (line.start + line.end) / 2;
-      const tr = this.translationAt(mid);
       const t = document.createElement("span");   // also filled in later (in-browser translation)
       t.className = "wordfinch-tr";
       t.dataset.wordfinchUi = "";
-      t.textContent = tr?.text ?? "";
+      t.textContent = this.translationOf(line);
       li.append(t);
       list.append(li);
       return li;
     });
-    const status = document.createElement("div");
-    status.dataset.wordfinchStatus = "";
-    status.dataset.wordfinchUi = "";
-    status.hidden = true;
-    panel.append(header, status, list);
-    column.prepend(panel);
-    this.panel = panel;
-    const theme = () => { panel.dataset.theme = this.isDark(column) ? "dark" : "light"; };
-    theme();
-    this.themeObserver = new MutationObserver(theme);
-    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["dark", "style", "class"] });
     this.markCurrent();
-    const lang = this.lang!, gen = this.generation;
-    send({ type: "analyze", lang, texts: this.lines.map((l) => l.text) }).then((tokens) => {
-      if (gen !== this.generation) return;
-      this.tokens = tokens;
-      this.showScore();
-    }).catch(() => {});
   }
 
   private showScore() {
@@ -637,6 +733,10 @@ export class VideoController {
 
   private render() {
     if (!this.video || !this.lineEl || !this.trEl) return;
+    if (this.hold) {   // auto-paused after a line: it stays until playback goes on
+      if (this.video.paused) return;
+      this.hold = false;
+    }
     if (this.adShowing()) {   // an ad in the same video element: its times aren't the video's
       this.lastT = -1;
       this.show(-1);
@@ -652,7 +752,9 @@ export class VideoController {
       if (k >= 0 && k !== this.autoPaused) {
         this.autoPaused = k;
         this.video.pause();
-        this.show(k);   // keep showing the line it paused on
+        this.hold = true;   // keep showing the line it paused on, also if the pause lands a frame past its end
+        this.current = -2;
+        this.show(k);
         return;
       }
     }
@@ -669,9 +771,7 @@ export class VideoController {
     // words and pinyin at once when the line was analysed ahead of time (the transcript did that)
     const first = this.lineEl.firstChild;
     if (line && first instanceof Text && this.tokens[i]) this.hooks.preset?.(first, this.tokens[i]);
-    const mid = line ? (line.start + line.end) / 2 : -1;
-    const tr = line ? this.translationAt(mid) : undefined;
-    this.trEl.textContent = tr ? tr.text : "";
+    this.trEl.textContent = line ? this.translationOf(line) : "";
     this.markCurrent();
   }
 
@@ -688,6 +788,11 @@ export class VideoController {
     this.floatHost = null;
     this.items = [];
     this.tokens = [];
+    this.list = null;
+    this.liveMode = false;
+    this.open = null;
+    this.liveTr = new Map();
+    this.hold = false;
     this.style?.remove();
     this.box = this.lineEl = this.trEl = null;
     this.style = null;

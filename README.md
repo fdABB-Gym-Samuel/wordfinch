@@ -182,12 +182,16 @@ page load.
 
 ### Netflix
 
-Wordfinch reads the text tracks from the data Netflix's player loads when a show
-starts (and asks for them in WebVTT), and seeks through Netflix's own player.
-Netflix's video is copy-protected, so **cards from Netflix have no screenshot or
-audio**, only the line, its translation and a link. Built against how Netflix's
-player is known to work and tested on a stand-in page; not checked on the live
-site, which changes without notice.
+Wordfinch looks for the text tracks in the data Netflix's player loads when a show
+starts. When it can't see them (Netflix often keeps them out of reach), it reads
+each line as Netflix shows it instead. Turn on Netflix's subtitles in the language
+you learn. Wordfinch then hides Netflix's own lines and shows its own: clickable
+words, a translation made in the browser, pausing after each line. The transcript
+fills in as lines are seen, and `d` (next line) only works for lines already seen.
+Seeking goes through Netflix's own player. Netflix's video is copy-protected, so
+**cards from Netflix have no screenshot or audio**, only the line, its translation
+and a link. If something goes wrong, the browser console says why (filter on
+`wordfinch`).
 
 ### Crunchyroll
 

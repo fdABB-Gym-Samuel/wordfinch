@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
-import { eventually, rangesIn, seek, subs } from "./page-helpers";
+import { eventually, rangesIn, seek, sleep, subs } from "./page-helpers";
 
 const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 
@@ -45,12 +45,44 @@ forEachBrowser((name) => {
     });
   }
 
-  test("a manifest with another movie id than the URL's is used when it's the one that just came", async () => {
+  test("a manifest with another movie id than the URL's is used when it came while the URL showed this video", async () => {
     const page = await ctx.open(server.url("netflix.html?watch=81&mid=9081"));
     opened.push(page);
     await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
     await seek(page, 1);
     await lineShown(page, "我想你们在家里学习中文。");
+  });
+
+  test("without a manifest: the lines Netflix draws become Wordfinch's, clickable, one transcript line each", async () => {
+    const page = await ctx.open(server.url("netflix.html?watch=81&via=none"));
+    opened.push(page);
+    await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+    await seek(page, 1);
+    await lineShown(page, "我想你们在家里学习中文。");
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 5000, "words underlined");
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".player-timedtext")!).display)).toBe("none");
+    await seek(page, 4);
+    await lineShown(page, "今天 天气很好。");
+    await seek(page, 1);   // back: the line seen before, not a second copy of it
+    await lineShown(page, "我想你们在家里学习中文。");
+    await sleep(800);      // Netflix redraws the same line meanwhile
+    const items = await page.evaluate(() => Array.from(document.querySelectorAll("[data-wordfinch-transcript] li [data-wordfinch-text]"), (e) => e.textContent));
+    expect(items).toEqual(["我想你们在家里学习中文。", "今天 天气很好。"]);
+  });
+
+  test("without a manifest: pause after each line stops when Netflix's line ends", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+    const page = await ctx.open(server.url("netflix.html?watch=81&via=none"));
+    opened.push(page);
+    await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+    await seek(page, 1);
+    await lineShown(page, "我想你们在家里学习中文。");   // reading Netflix's lines (after 3 s without a manifest)
+    await seek(page, 2.2, true);
+    await eventually(() => page.evaluate(() => document.querySelector("video")!.paused), 5000, "paused at the line's end");
+    const t = await page.evaluate(() => document.querySelector("video")!.currentTime);
+    expect(t).toBeGreaterThan(2.9);
+    expect(t).toBeLessThan(3.6);
+    expect((await subs(page))?.line).toBe("我想你们在家里学习中文。");   // the line it stopped after stays
   });
 
   test("the transcript floats in the player, folded; its times and the keys seek through Netflix's player", async () => {
