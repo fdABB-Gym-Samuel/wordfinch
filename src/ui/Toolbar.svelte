@@ -16,6 +16,7 @@
   let message = $state("");
   let loaded = $state(false);
   let anki = $state<AnkiStatus | null>(null);
+  let video = $state<{ state: string | null } | null>(null);
   const ANKI_TEXT: Record<string, string> = {
     noHelper: "helper not installed", loggedOut: "not logged in", syncing: "syncing…", offline: "offline",
     fullSyncRequired: "needs a choice (see settings)", error: "error (see settings)",
@@ -38,6 +39,7 @@
     if (tabId !== null) {
       try { host = new URL((await browser.tabs.get(tabId)).url ?? "").hostname; } catch { host = ""; }
       score = await sendToTab(tabId, { type: "getScore" }).catch(() => null);
+      video = await sendToTab(tabId, { type: "getVideo" }).catch(() => null);
       const { lastBulk } = await browser.storage.session.get("lastBulk");
       bulk = (lastBulk as Bulk | undefined)?.tabId === tabId ? (lastBulk as Bulk) : null;
     }
@@ -78,6 +80,9 @@
     <span class="big">{score && score.percent !== null ? `${score.percent}%` : "—"}</span>
     <span class="muted">understood</span>
   </div>
+  {#if video?.state === "none"}
+    <p class="muted" data-video-note>This video has no Chinese subtitles, so glean leaves it alone.</p>
+  {/if}
   <p data-unknown class="muted">
     {#if score && score.total}{score.unknownUnique} unknown words on this page{:else}No text in a supported language here.{/if}
   </p>

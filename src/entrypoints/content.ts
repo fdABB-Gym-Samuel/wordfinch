@@ -53,6 +53,8 @@ export default defineContentScript({
           return undefined;
         case "collectUnknown":
           return Promise.resolve(controller ? { lang: controller.lang, keys: controller.allKeys("unknown") } : null);
+        case "getVideo":
+          return Promise.resolve(youtube ? { state: youtube.state } : null);
         case "getScore":
           return Promise.resolve(youtube?.score() ?? (controller ? controller.score() : null));   // on a video: the video's
       }

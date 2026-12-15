@@ -143,7 +143,7 @@ forEachBrowser((name) => {
   test("e cycles the translation: shown, blurred, hidden", async () => {
     const page = await ready("vid1", 1);
     const mode = () => page.evaluate(() => (document.querySelector("[data-glean-subs]") as HTMLElement).dataset.mode);
-    expect(await mode()).toBe("shown");
+    await eventually(async () => (await mode()) === "shown", 3000, "starts shown");   // settings may still be applying
     await page.keyboard.press("e");
     await eventually(async () => (await mode()) === "blurred", 3000, "blurred");
     await page.keyboard.press("e");
@@ -219,5 +219,101 @@ forEachBrowser((name) => {
     const page = await watch("none");
     await sleep(3000);
     expect(await transcript(page)).toBeNull();
+  });
+
+  // ----- from the final review -----
+
+  test("saving from a playing video: after the popup closes it plays on", async () => {
+    const page = await watch("vid1");
+    await seek(page, 3.6, true);
+    await eventually(async () => page.evaluate(() => Array.from(document.querySelectorAll("[data-glean-line] glean-word")).some((w) => w.textContent === "天气")), 8000, "words");
+    const c = await wordCenter(page, "[data-glean-line]", "天气");
+    await page.mouse.click(c.x, c.y);
+    await eventually(async () => (await popupText(page))?.includes("tiānqì") ?? false, 3000, "popup");
+    await page.keyboard.press("s");
+    await eventually(async () => /saved\./i.test((await popupText(page)) ?? ""), 15_000, "saved");
+    await page.keyboard.press("Escape");
+    await eventually(async () => page.evaluate(() => !document.querySelector("video")!.paused), 3000, "playing again");
+  });
+
+  test("two videos with the same subtitle language, one after the other", async () => {
+    const page = await watch("vid1");
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 8000, "vid1");
+    await page.evaluate(() => (window as unknown as { __navigate(v: string): void }).__navigate("vid3"));
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "他每天早上六点起床。", 8000, "vid3");
+  });
+
+  test("navigation without YouTube's navigation events (mobile) is noticed", async () => {
+    const page = await watch("vid1");
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 8000, "vid1");
+    await page.evaluate(() => (window as unknown as { __navigate(v: string, o: object): void }).__navigate("vid2", { silent: true }));
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "发展中国家的经济正在快速增长。", 8000, "vid2");
+  });
+
+  test("ads: no subtitles, no study keys, no auto-pause", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { youtube: { autoPause: true } } });
+    const page = await ready("vid1", 1);
+    await page.evaluate(() => (window as unknown as { __ad(on: boolean): void }).__ad(true));
+    await seek(page, 2.5, true);
+    await eventually(async () => (await subs(page))?.line === "", 3000, "no line during the ad");
+    await page.keyboard.press("d");
+    await sleep(1500);   // plays past 3.0, a line end
+    expect(await page.evaluate(() => document.querySelector("video")!.paused)).toBe(false);
+    expect(await time(page)).toBeGreaterThan(3);
+    expect(await time(page)).toBeLessThan(6.4);   // "d" didn't jump to the next line
+    await page.evaluate(() => (window as unknown as { __ad(on: boolean): void }).__ad(false));
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 3000, "lines back after the ad");
+  });
+
+  test("YouTube's own caption setting is put back", async () => {
+    const page = await watch("vid1");   // the fake player starts with captions off
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 8000, "line");
+    await eventually(async () => page.evaluate(() => (window as unknown as { __captions: unknown }).__captions === null), 3000, "captions off again");
+  });
+
+  test("the popup shows in fullscreen", async () => {
+    const page = await watch("vid1");
+    await seek(page, 1);
+    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 8000, "words");
+    await page.click("#secondary");
+    await page.evaluate(() => document.querySelector("#movie_player")!.requestFullscreen());
+    await eventually(async () => page.evaluate(() => !!document.fullscreenElement), 3000, "fullscreen");
+    await sleep(500);
+    const c = await wordCenter(page, "[data-glean-line]", "学习");
+    await page.mouse.click(c.x, c.y);
+    await eventually(async () => (await popupText(page))?.includes("xuéxí") ?? false, 3000, "popup");
+    expect(await page.evaluate(() => document.fullscreenElement!.contains(document.querySelector("glean-ui")))).toBe(true);
+    await page.evaluate(() => document.exitFullscreen());
+  });
+
+  test("the toolbar says when a video has no Chinese subtitles", async () => {
+    const page = await watch("none");
+    await sleep(2500);
+    const tabId = await relay<number>(page, { type: "__tabId" });
+    const tb = await ctx.extensionPage(`popup.html?tab=${tabId}`);
+    await tb.waitForSelector("[data-score]");
+    await eventually(async () => /no Chinese subtitles/i.test(await tb.evaluate(() => document.body.innerText)), 3000, "notice");
+    await tb.close();
+  });
+
+  test("the YouTube settings are on the settings page", async () => {
+    const opts = await ctx.extensionPage("options.html");
+    await opts.waitForSelector("[data-setting='youtube.showSubs']");
+    await opts.$eval("[data-setting='youtube.showSubs']", (e) => {
+      const el = e as HTMLSelectElement;
+      el.value = "unknown";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await eventually(async () => (await ctx.bg<{ youtube: { showSubs: string } }>({ type: "__getSettings" })).youtube.showSubs === "unknown", 3000, "saved");
+    for (const key of ["youtube.enabled", "youtube.translation", "youtube.translationMode", "youtube.autoPause"]) {
+      expect(await opts.$(`[data-setting='${key}']`), key).not.toBeNull();
+    }
+    await opts.close();
   });
 });

@@ -41,11 +41,13 @@ export type ResponseOf<R extends Request> =
 export type TabMessage =
   | { type: "statusesChanged"; lang: string; changes: Record<string, Status> }
   | { type: "collectUnknown" }
-  | { type: "getScore" };
+  | { type: "getScore" }
+  | { type: "getVideo" };
 
 export type TabResponseOf<M extends TabMessage> =
   M extends { type: "collectUnknown" } ? { lang: string; keys: string[] } | null
   : M extends { type: "getScore" } ? Score | null
+  : M extends { type: "getVideo" } ? { state: "loading" | "none" | "shown" | null } | null
   : null;
 
 function unwrap<T>(reply: unknown): T {

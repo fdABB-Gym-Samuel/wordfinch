@@ -32,9 +32,9 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       // Like YouTube: without the player's proof-of-origin token, an empty 200.
       if (!u.searchParams.get("pot")) { res.writeHead(200, { "content-type": "application/json" }).end(""); return; }
       const name = [u.searchParams.get("v"), u.searchParams.get("lang"), u.searchParams.get("tlang")].filter(Boolean).join("-");
-      try {
-        res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(await readFile(resolve(TIMEDTEXT, `${name}.json`)));
-      } catch { res.writeHead(404).end(); }
+      let body: Buffer;
+      try { body = await readFile(resolve(TIMEDTEXT, `${name}.json`)); } catch { res.writeHead(404).end(); return; }
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(body);
       return;
     }
     const path = resolve(FIXTURES, "." + decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));

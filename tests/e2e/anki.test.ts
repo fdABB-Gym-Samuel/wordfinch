@@ -142,19 +142,15 @@ describe.each(BROWSERS)("%s", (name) => {
       expect(n!.Source).toMatch(/v=vid1.*t=3s/);
       const img = /<img src="([^"]+)">/.exec(n!.Screenshot)![1];
       const snd = /\[sound:([^\]]+)\]/.exec(n!.Audio)?.[1];
-      // Headless Firefox's audio system on test machines records the first capture or two and then
-      // returns nothing (seen with identical page code); Chromium records reliably, so it carries the check.
-      if (name === "chromium") expect(snd).toBeTruthy();
+      expect(snd).toBeTruthy();
       await ctx.bg({ type: "__ankiClose" });
       await sleep(500);
       const shot = JSON.parse(py("media", data, img));
       expect(shot.head.slice(0, 8)).toBe("52494646");          // RIFF…
       expect(shot.head.slice(16, 24)).toBe("57454250");        // …WEBP
-      if (snd) {
-        const audio = JSON.parse(py("media", data, snd));
-        expect(audio.head.slice(0, 8)).toBe("1a45dfa3");       // WebM (EBML)
-        expect(audio.size).toBeGreaterThan(1000);
-      }
+      const audio = JSON.parse(py("media", data, snd!));
+      expect(audio.head.slice(0, 8)).toBe("1a45dfa3");         // WebM (EBML)
+      expect(audio.size).toBeGreaterThan(1000);
     });
 
     test("the toolbar shows Anki's state", async () => {

@@ -4,45 +4,155 @@
     "theme": {
       "type": "object",
       "properties": {
-        "colors": { "type": "object", "additionalProperties": { "type": "string" } },
-        "font": { "type": "string" }
+        "colors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "font": {
+          "type": "string"
+        }
       }
     },
     "statusColors": {
       "type": "object",
       "properties": {
-        "unknown": { "type": "string" },
-        "learning": { "type": "string" },
-        "known": { "type": "string" },
-        "tracked": { "type": "string" },
-        "ignored": { "type": "string" }
+        "unknown": {
+          "type": "string"
+        },
+        "learning": {
+          "type": "string"
+        },
+        "known": {
+          "type": "string"
+        },
+        "tracked": {
+          "type": "string"
+        },
+        "ignored": {
+          "type": "string"
+        }
       }
     },
     "popup": {
       "type": "object",
       "properties": {
-        "hoverModifier": { "type": "string", "enum": ["Shift", "Alt", "Control", "none", "off"] },
-        "click": { "type": "boolean" }
+        "hoverModifier": {
+          "type": "string",
+          "enum": [
+            "Shift",
+            "Alt",
+            "Control",
+            "none",
+            "off"
+          ]
+        },
+        "click": {
+          "type": "boolean"
+        }
       }
     },
     "readings": {
       "type": "object",
       "properties": {
-        "ruby": { "type": "string", "enum": ["off", "unknown", "all"] },
-        "colors": { "type": "string", "enum": ["off", "hover", "always"] },
-        "classColors": { "type": "array", "items": { "type": "string" } }
+        "ruby": {
+          "type": "string",
+          "enum": [
+            "off",
+            "unknown",
+            "all"
+          ]
+        },
+        "colors": {
+          "type": "string",
+          "enum": [
+            "off",
+            "hover",
+            "always"
+          ]
+        },
+        "classColors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
-    "skipCode": { "type": "boolean" },
-    "disabledSites": { "type": "array", "items": { "type": "string" } },
+    "skipCode": {
+      "type": "boolean"
+    },
+    "disabledSites": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "anki": {
       "type": "object",
       "properties": {
-        "enabled": { "type": "boolean" },
-        "syncMinutes": { "type": "integer" },
-        "knownInterval": { "type": "integer" },
-        "deck": { "type": "string" },
-        "noteTypes": { "type": "array", "items": { "type": "object", "properties": { "noteType": { "type": "string" }, "field": { "type": "string" }, "lang": { "type": "string" } } } }
+        "enabled": {
+          "type": "boolean"
+        },
+        "syncMinutes": {
+          "type": "integer"
+        },
+        "knownInterval": {
+          "type": "integer"
+        },
+        "deck": {
+          "type": "string"
+        },
+        "noteTypes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "noteType": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "lang": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "syncMedia": {
+          "type": "boolean"
+        }
+      }
+    },
+    "youtube": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "translation": {
+          "type": "string"
+        },
+        "translationMode": {
+          "type": "string",
+          "enum": [
+            "shown",
+            "blurred",
+            "hidden"
+          ]
+        },
+        "autoPause": {
+          "type": "boolean"
+        },
+        "showSubs": {
+          "type": "string",
+          "enum": [
+            "always",
+            "unknown"
+          ]
+        }
       }
     }
   }

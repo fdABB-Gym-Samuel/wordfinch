@@ -62,8 +62,13 @@ export class YouTubeBridge {
       };
       const t = setTimeout(() => done(() => reject(new Error("the player didn't load the subtitles"))), timeoutMs);
       this.subtitleListeners.add(listener);
-      this.ask("enable", { languageCode }).catch((e) => done(() => reject(e)));
+      this.ask("enable", { languageCode, videoId }).catch((e) => done(() => reject(e)));
     });
+  }
+
+  /** Put YouTube's own caption choice back as it was before enable(). */
+  async restore(): Promise<void> {
+    await this.ask("restore").catch(() => {});
   }
 
   /** Record the video's audio from start to end (seconds) in the page; WebM/Opus as base64. */

@@ -23,6 +23,8 @@
       { languageCode: "en", kind: "", name: { simpleText: "English" }, baseUrl: "/api/timedtext?v=vid1&lang=en", isTranslatable: true } ] },
     vid2: { title: "测试视频 2", tracks: [
       { languageCode: "zh-CN", kind: "asr", name: { simpleText: "Chinese (auto-generated)" }, baseUrl: "/api/timedtext?v=vid2&lang=zh-CN&kind=asr", isTranslatable: true } ] },
+    vid3: { title: "测试视频 3", tracks: [
+      { languageCode: "zh-Hans", kind: "", name: { simpleText: "Chinese (Simplified)" }, baseUrl: "/api/timedtext?v=vid3&lang=zh-Hans", isTranslatable: true } ] },
     none: { title: "English only", tracks: [
       { languageCode: "en", kind: "", name: { simpleText: "English" }, baseUrl: "/api/timedtext?v=none&lang=en", isTranslatable: true } ] },
   };
@@ -34,24 +36,32 @@
     videoDetails: { videoId: vid, title: VIDEOS[vid].title },
     captions: { playerCaptionsTracklistRenderer: { captionTracks: VIDEOS[vid].tracks } },
   });
-  player.loadModule = () => {};
+  // The player's caption state, like YouTube's (glean must put it back as it found it).
+  window.__captions = null;
+  player.loadModule = (m) => { if (m === "captions" && !window.__captions) window.__captions = {}; };
+  player.unloadModule = (m) => { if (m === "captions") window.__captions = null; };
+  player.getOption = (mod, opt) => (mod === "captions" && opt === "track" ? (window.__captions || {}) : undefined);
   // Like the real player: choosing a track downloads it, with a token only the player has.
   player.setOption = (mod, opt, val) => {
     if (mod !== "captions" || opt !== "track" || !val || !val.languageCode) return;
     const t = VIDEOS[vid].tracks.find((x) => x.languageCode === val.languageCode);
     if (!t) return;
+    window.__captions = { languageCode: val.languageCode };
     const url = t.baseUrl + "&fmt=json3&pot=PLAYER-TOKEN";
     window.__requests.push(url);
     const xhr = new XMLHttpRequest();   // the real player uses XHR
     xhr.open("GET", url);
     xhr.send();
   };
-  // Like YouTube's in-page navigation to another video.
-  window.__navigate = (v) => {
+  // Like YouTube's in-page navigation to another video (mobile YouTube doesn't fire yt-navigate-finish).
+  window.__navigate = (v, opts = {}) => {
+    if (!opts.silent) document.dispatchEvent(new CustomEvent("yt-navigate-start"));
     vid = v;
     history.pushState({}, "", "?v=" + v);
     video.currentTime = 0;
-    document.dispatchEvent(new CustomEvent("yt-navigate-finish"));
+    if (!opts.silent) document.dispatchEvent(new CustomEvent("yt-navigate-finish"));
   };
+  // Like an in-stream ad: same <video>, the player gets "ad-showing".
+  window.__ad = (on) => player.classList.toggle("ad-showing", on);
 </script>
 </body></html>

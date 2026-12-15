@@ -93,6 +93,10 @@ export class YouTubeController {
   private abort = new AbortController();
   lang: string | null = null;
   videoId: string | null = null;
+  /** For the toolbar: null off a watch page, "loading", "none" (no subtitles glean can use), "shown". */
+  state: "loading" | "none" | "shown" | null = null;
+  private recording = false;
+  private watched: string | null = null;
   title = "";
 
   constructor(private settings: Settings, private hooks: YouTubeHooks) {}
@@ -100,8 +104,14 @@ export class YouTubeController {
   start(): void {
     addEventListener("keydown", (e) => this.onKey(e), { capture: true, signal: this.abort.signal });
     const reload = () => { void this.load(); };
+    document.addEventListener("yt-navigate-start", () => { this.generation++; this.teardown(); }, { signal: this.abort.signal });
     document.addEventListener("yt-navigate-finish", reload, { signal: this.abort.signal });
     addEventListener("popstate", reload, { signal: this.abort.signal });
+    // mobile YouTube changes videos without those events: watch the URL too
+    const poll = setInterval(() => {
+      if (new URLSearchParams(location.search).get("v") !== this.watched) reload();
+    }, 500);
+    this.abort.signal.addEventListener("abort", () => clearInterval(poll));
     void this.load();
   }
 
@@ -113,7 +123,12 @@ export class YouTubeController {
   }
 
   updateSettings(settings: Settings): void {
+    const old = this.settings;
     this.settings = settings;
+    if (old.youtube.enabled !== settings.youtube.enabled || old.youtube.translation !== settings.youtube.translation) {
+      void this.load();
+      return;
+    }
     if (this.box) {
       this.box.dataset.mode = settings.youtube.translationMode;
       this.box.dataset.show = settings.youtube.showSubs;
@@ -121,8 +136,15 @@ export class YouTubeController {
   }
 
   /** Study keys: a previous line, d next line, r replay, q auto-pause, e translation mode. */
+  /** An ad is playing in the player (same video element). */
+  private adShowing(): boolean {
+    const p = this.box?.parentElement;
+    return !!p && (p.classList.contains("ad-showing") || p.classList.contains("ad-interrupting"));
+  }
+
   private onKey(e: KeyboardEvent) {
     if (!e.isTrusted || !this.video || !this.lines.length || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
+    if (this.recording || this.adShowing()) return;
     const v = this.video;
     const t = v.currentTime;
     // the line we're in, or the last one before now
@@ -206,12 +228,15 @@ export class YouTubeController {
     const tr = this.translation.find((t) => t.start <= mid && mid < t.end);
     const url = new URL(location.href);
     url.searchParams.set("t", `${Math.floor(line.start)}s`);
+    const translation = this.settings.youtube.translationMode === "hidden" ? "" : tr?.text ?? "";   // only a shown translation
     const media: { field: string; name: string; data: string }[] = [];
     const stem = `glean-${this.videoId ?? "video"}-${Math.round(line.start * 1000)}`;
     try { media.push({ field: "Screenshot", name: `${stem}.webp`, data: await screenshot(this.video) }); } catch (e) { console.warn(`glean: no screenshot: ${e}`); }
-    this.pausedByPopup = false;   // the recording plays the line; afterwards it's put back as it was
+    // the recording plays the line (no auto-pause, no keys meanwhile); afterwards the video is as it was
+    this.recording = true;
     try { media.push({ field: "Audio", name: `${stem}.webm`, data: await this.bridge.record(line.start, line.end) }); } catch (e) { console.warn(`glean: no audio: ${e}`); }
-    return { sentence: line.text, translation: tr?.text ?? "", url: url.href, title: this.title, media };
+    finally { this.recording = false; this.lastT = -1; }
+    return { sentence: line.text, translation, url: url.href, title: this.title, media };
   }
 
   /** Whether an element is part of glean's subtitles. */
@@ -241,8 +266,10 @@ export class YouTubeController {
     const gen = ++this.generation;
     const stale = () => gen !== this.generation;
     this.teardown();
-    if (!this.settings.youtube.enabled || !this.onWatchPage()) return;
     const wanted = new URLSearchParams(location.search).get("v");
+    this.watched = wanted;
+    if (!this.settings.youtube.enabled || !this.onWatchPage()) return;
+    this.state = "loading";
 
     // the player and its response for this video (right after navigation it can still be the last one's)
     let info = null;
@@ -255,25 +282,33 @@ export class YouTubeController {
       }
       await new Promise((r) => setTimeout(r, 200));
     }
-    if (!info || stale()) return;
-    const pick = pickTrack(info.tracks);
-    if (!pick) return;   // no subtitles in a language glean knows: leave YouTube's alone
+    if (stale()) return;
+    const pick = info ? pickTrack(info.tracks) : null;
+    if (!info || !pick) { this.state = "none"; return; }   // no subtitles in a language glean knows: leave YouTube's alone
 
     let played: string;
-    try { played = await this.bridge.enable(pick.track.languageCode, info.videoId); } catch (e) {
+    try {
+      played = await this.bridge.enable(pick.track.languageCode, info.videoId);
+    } catch (e) {
       console.warn("glean: couldn't load YouTube subtitles", e);
+      if (!stale()) this.state = "none";
       return;
+    } finally {
+      await this.bridge.restore();   // YouTube's own captions back as the user had them
     }
     if (stale()) return;
     const lines = parseJson3(await this.bridge.fetch(subtitleUrl(played, null)).catch(() => ""));
-    if (stale() || !lines.length) return;
+    if (stale()) return;
+    if (!lines.length) { this.state = "none"; return; }
 
     let translation: Line[] = [];
     const tl = this.settings.youtube.translation;
     if (tl && !belongs(pick.track.languageCode, tl)) {
       const own = info.tracks.find((t) => belongs(t.languageCode, tl) && t.kind !== "asr");
       const url = own ? subtitleUrl(played, own.baseUrl) : subtitleUrl(played, null, { tlang: tl });
-      translation = parseJson3(await this.bridge.fetch(url).catch(() => ""));
+      // the translation never holds the subtitles back for long
+      const late = new Promise<string>((ok) => setTimeout(() => ok(""), 4000));
+      translation = parseJson3(await Promise.race([this.bridge.fetch(url).catch(() => ""), late]));
       if (stale()) return;
     }
 
@@ -284,6 +319,7 @@ export class YouTubeController {
     this.title = info.title;
     this.hooks.startPage(pick.lang);
     this.mount();
+    this.state = "shown";
   }
 
   private mount() {
@@ -410,11 +446,16 @@ export class YouTubeController {
 
   private render() {
     if (!this.video || !this.lineEl || !this.trEl) return;
+    if (this.adShowing()) {   // an ad in the same video element: its times aren't the video's
+      this.lastT = -1;
+      this.show(-1);
+      return;
+    }
     const t = this.video.currentTime;
     const prev = this.lastT;
     this.lastT = t;
     // auto-pause: playing (not seeking) across a line's end stops there, once; playing on continues
-    if (this.settings.youtube.autoPause && !this.video.paused && prev >= 0 && t > prev && t - prev < 1) {
+    if (this.settings.youtube.autoPause && !this.recording && !this.video.paused && prev >= 0 && t > prev && t - prev < 1) {
       const k = this.lines.findIndex((l) => prev < l.end - 0.08 && l.end - 0.08 <= t);
       if (k >= 0 && k !== this.autoPaused) {
         this.autoPaused = k;
@@ -457,5 +498,6 @@ export class YouTubeController {
     this.current = -2;
     this.pausedByPopup = false;
     this.lang = this.videoId = null;
+    this.state = null;
   }
 }

@@ -65,7 +65,13 @@ export class PopupController {
     addEventListener("keydown", (e) => e.isTrusted && this.onKey(e), opts);
     addEventListener("click", (e) => e.isTrusted && this.onClick(e), opts);
     addEventListener("mouseup", (e) => e.isTrusted && setTimeout(() => this.onSelection(), 0), opts);
-    addEventListener("scroll", () => this.close(), { ...opts, passive: true });
+    // the page scrolling moves the word away; a list scrolling inside the page (e.g. the transcript) doesn't
+    addEventListener("scroll", (e) => { if (e.target === document) this.close(); }, { ...opts, passive: true });
+    // in fullscreen only the fullscreen element is drawn: the popup moves in there, and back out after
+    document.addEventListener("fullscreenchange", () => {
+      const host = this.ui?.shadowHost;
+      if (host) (document.fullscreenElement ?? document.documentElement).append(host);
+    }, { signal: this.abort.signal });
   }
 
   destroy(): void {

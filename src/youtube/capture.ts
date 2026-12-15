@@ -35,8 +35,9 @@ function audioStream(video: HTMLVideoElement): { stream: MediaStream; done(): vo
   const capture = typeof v.captureStream === "function" ? () => v.captureStream!()
     : typeof v.mozCaptureStream === "function" ? () => v.mozCaptureStream!() : null;
   if (capture) {
-    const stream = new MediaStream(capture().getAudioTracks());
-    return { stream, done: () => {} };
+    const captured = capture();
+    const stream = new MediaStream(captured.getAudioTracks());
+    return { stream, done: () => captured.getTracks().forEach((t) => t.stop()) };   // don't leave captures running
   }
   let g = graphs.get(video);
   if (!g) {
@@ -53,7 +54,8 @@ function audioStream(video: HTMLVideoElement): { stream: MediaStream; done(): vo
 
 /** Play [start, end) and record its audio as WebM/Opus (base64); position and play state are put back. */
 export async function recordAudio(video: HTMLVideoElement, start: number, end: number): Promise<string> {
-  const was = { time: video.currentTime, paused: video.paused };
+  const was = { time: video.currentTime, paused: video.paused, rate: video.playbackRate };
+  video.playbackRate = 1;   // the card's audio at normal speed
   const { stream, done } = audioStream(video);
   try {
     if (!stream.getAudioTracks().length) throw new Error("this video has no audio to record");
@@ -78,6 +80,7 @@ export async function recordAudio(video: HTMLVideoElement, start: number, end: n
     return toBase64(new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
   } finally {
     done();
+    video.playbackRate = was.rate;
     video.currentTime = was.time;
     if (was.paused) video.pause(); else void video.play().catch(() => {});
   }

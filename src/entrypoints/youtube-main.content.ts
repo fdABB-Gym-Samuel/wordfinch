@@ -42,8 +42,12 @@ export default defineContentScript({
     };
 
     const player = () => document.getElementById("movie_player") as (HTMLElement & {
-      getPlayerResponse?(): unknown; loadModule?(m: string): void; setOption?(m: string, o: string, v: unknown): void;
+      getPlayerResponse?(): unknown; loadModule?(m: string): void; unloadModule?(m: string): void;
+      setOption?(m: string, o: string, v: unknown): void; getOption?(m: string, o: string): unknown;
     }) | null;
+
+    // YouTube's own caption choice before glean asked for a track (put back once glean has the file)
+    let before: { languageCode?: string } | null | undefined;
 
     window.addEventListener("message", async (e) => {
       if (e.source !== window || e.data?.source !== IN) return;
@@ -58,16 +62,29 @@ export default defineContentScript({
         }));
         post({ type: "tracks", id, videoId: pr?.videoDetails?.videoId ?? null, title: pr?.videoDetails?.title ?? "", tracks });
       } else if (type === "enable") {
-        // already downloaded? hand it over again; otherwise ask the player for it
+        // already downloaded for this video? hand it over again; otherwise ask the player for it
         const lang = String(e.data.languageCode);
-        const prior = captured.filter((c) => new URL(c.url).searchParams.get("lang") === lang && !new URL(c.url).searchParams.get("tlang")).at(-1);
+        const v = e.data.videoId ? String(e.data.videoId) : null;
+        const prior = captured.filter((c) => {
+          const q = new URL(c.url).searchParams;
+          return q.get("lang") === lang && !q.get("tlang") && (!v || q.get("v") === v);
+        }).at(-1);
         if (prior) post({ type: "timedtext", url: prior.url, body: prior.body });
         else {
           const p = player();
+          const track = p?.getOption?.("captions", "track") as { languageCode?: string } | undefined;
+          before = track && track.languageCode ? { languageCode: track.languageCode } : null;
           p?.loadModule?.("captions");
           p?.setOption?.("captions", "track", { languageCode: lang });
         }
         post({ type: "enabled", id });
+      } else if (type === "restore") {
+        // glean has the subtitle file: YouTube's captions go back to how the user had them
+        const p = player();
+        if (before === null) p?.unloadModule?.("captions");
+        else if (before) p?.setOption?.("captions", "track", before);
+        before = undefined;
+        post({ type: "restored", id });
       } else if (type === "record") {
         // the line's audio, recorded here: Firefox doesn't let an extension's MediaRecorder record the page's video
         try {
