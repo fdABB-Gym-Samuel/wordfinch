@@ -29,6 +29,7 @@ function fakeHelper(answers: Record<string, Answer> = {}) {
       async request<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
         if (!installed) throw new Error("helper not installed");
         calls.push({ cmd, args });
+        if (cmd === "version" && !("version" in answers)) return { version: "0.1.0", protocol: 1 } as T;
         if (cmd === "putManual") { Object.assign(manual, args.records as object); return Object.keys(args.records as object).length as T; }
         if (cmd === "getManual") {
           const keys = Object.keys(manual).sort().filter((k) => args.after == null || k > (args.after as string)).slice(0, args.limit as number);
@@ -110,8 +111,8 @@ test("statuses from Anki are applied and broadcast", async () => {
   expect(s).toMatchObject({ state: "ready", lastSync: READY.lastSync });
   expect(await store.get("zh", ["学习", "中文"])).toEqual(new Map([["学习", "known"], ["中文", "learning"]]));
   expect(broadcasts).toContainEqual({ type: "statusesChanged", lang: "zh", changes: { 学习: "known", 中文: "learning" } });
-  expect(h.calls.map((c) => c.cmd)).toEqual(["configure", "putManual", "sync", "getManual", "wordStatuses"]);
-  expect(h.calls[0].args).toEqual({ noteTypes: [], knownInterval: 21, syncMedia: true });
+  expect(h.calls.map((c) => c.cmd)).toEqual(["version", "configure", "putManual", "sync", "getManual", "wordStatuses"]);
+  expect(h.calls[1].args).toEqual({ noteTypes: [], knownInterval: 21, syncMedia: true });
 });
 
 test("big replies are read page by page", async () => {
@@ -216,4 +217,25 @@ test("anki words join the segmenter, also dictionary words it would split", asyn
   await make(fakeHelper({ sync: READY, wordStatuses: { zh: { 一路平安: "learning", 天下: "learning" } } })).sync();
   expect(words("我一路平安")).toEqual(["我", "一路平安"]);
   expect(words("天下")).toEqual(["天下"]);
+});
+
+test("a helper too old to report its version asks to be updated, and leaves statuses alone", async () => {
+  await store.set("zh", { 学习: "known" });
+  const h = fakeHelper({ version: new Error("unknown command 'version'"), sync: READY, wordStatuses: { zh: { 学习: "learning" } } });
+  const s = await make(h).sync();
+  expect(s.state).toBe("oldHelper");
+  expect(s.message).toMatch(/update/i);
+  expect(h.calls.map((c) => c.cmd)).toEqual(["version"]);
+  expect((await store.get("zh", ["学习"])).get("学习")).toBe("known");
+});
+
+test("a helper with an older protocol asks to be updated", async () => {
+  const h = fakeHelper({ version: { version: "0.0.9", protocol: 0 }, sync: READY });
+  expect((await make(h).sync()).state).toBe("oldHelper");
+});
+
+test("logging in with an old helper says so instead of 'logged out'", async () => {
+  const h = fakeHelper({ version: new Error("unknown command 'version'") });
+  expect((await make(h).login("u", "p")).state).toBe("oldHelper");
+  expect(h.calls.some((c) => c.cmd === "login")).toBe(false);
 });

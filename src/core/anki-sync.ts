@@ -10,7 +10,7 @@ import type { Settings } from "./settings";
 import type { QueuedCard, StatusStore } from "./statuses";
 import type { LanguagePack, Status } from "./types";
 
-export type AnkiState = "off" | "noHelper" | "loggedOut" | "syncing" | "ready" | "offline" | "fullSyncRequired" | "error";
+export type AnkiState = "off" | "noHelper" | "oldHelper" | "loggedOut" | "syncing" | "ready" | "offline" | "fullSyncRequired" | "error";
 export interface AnkiStatus {
   state: AnkiState;
   message: string;
@@ -21,7 +21,7 @@ export interface AnkiStatus {
   queued: number;
 }
 interface SyncResult {
-  status: Exclude<AnkiState, "off" | "noHelper" | "syncing">;
+  status: Exclude<AnkiState, "off" | "noHelper" | "oldHelper" | "syncing">;
   message: string;
   fullSync: "upload" | "both" | null;
   lastSync: string | null;
@@ -49,6 +49,9 @@ export interface AnkiSyncDeps {
 export interface SaveCard { lang: string; word: string; sentence: string; url: string; title?: string; translation?: string; media?: QueuedCard["media"] }
 
 const NO_HELPER = "helper not installed";
+/** The helper protocol this extension needs (wordfinch_helper.PROTOCOL). */
+export const HELPER_PROTOCOL = 1;
+const OLD_HELPER = "wordfinch-helper is too old for this version of Wordfinch; please update it";
 const PAGE = 5000;           // entries per reply: well under native messaging's 1 MB limit
 const LONG = 15 * 60_000;    // a first sync downloads a whole collection
 
@@ -81,6 +84,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
   function failure(e: unknown): Partial<AnkiStatus> {
     const message = e instanceof Error ? e.message : String(e);
     if (message === NO_HELPER) return { state: "noHelper", message: "wordfinch-helper isn't installed" };
+    if (message === OLD_HELPER || /unknown command 'version'/.test(message)) return { state: "oldHelper", message: OLD_HELPER };
     if (/in use by another wordfinch helper/.test(message)) {
       return { state: "error", message: "Wordfinch is using Anki in another browser; close it there or wait half a minute" };
     }
@@ -89,6 +93,12 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
 
   function broadcastChanges(lang: string, changes: Record<string, Status>) {
     if (Object.keys(changes).length) deps.broadcast({ type: "statusesChanged", lang, changes });
+  }
+
+  /** The helper (or its stand-in) must speak this extension's protocol before anything else. */
+  async function checkVersion() {
+    const v = await deps.link.request<{ version: string; protocol: number } | null>("version");
+    if (!v || typeof v.protocol !== "number" || v.protocol < HELPER_PROTOCOL) throw new Error(OLD_HELPER);
   }
 
   const configure = async (settings: Settings) =>
@@ -155,6 +165,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
     const store = await deps.store();
     update({ state: "syncing", message: "" });
     try {
+      await checkVersion();
       await configure(settings);
       await deps.link.request("putManual", { records: await store.manualRecords() });
       let r = await deps.link.request<SyncResult>("sync", {}, LONG);
@@ -177,10 +188,11 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
 
     async login(username: string, password: string, endpoint?: string): Promise<AnkiStatus> {
       try {
+        await checkVersion();
         await deps.link.request("login", { username, password, endpoint: endpoint || null });
       } catch (e) {
         const f = failure(e);
-        return update(f.state === "noHelper" ? f : { state: "loggedOut", message: f.message ?? "" });
+        return update(f.state === "noHelper" || f.state === "oldHelper" ? f : { state: "loggedOut", message: f.message ?? "" });
       }
       return this.sync();
     },
