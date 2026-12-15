@@ -221,10 +221,17 @@ Sonnet 5.5 or Haiku 5.5.
 ## Anki
 
 With Anki on, your reviews decide what's underlined, and **Save card** (in the
-popup, or `s`) adds a card. Wordfinch keeps **its own copy of your collection**,
-synced with AnkiWeb like any other device (your phone, desktop Anki).
-That copy is looked after by **wordfinch-helper**, a small program the browser
-starts when needed (native messaging). It doesn't need desktop Anki.
+popup, or `s`) adds a card. There are two ways to connect, chosen in the setup
+guide or the settings:
+
+| | Desktop Anki (AnkiConnect) | wordfinch-helper |
+|---|---|---|
+| Install | the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on in Anki (code `2055492159`) | a small program, once ([below](#install-wordfinch-helper)) |
+| Needs Anki running | yes; cards wait until it's open | no: Wordfinch keeps its own copy of your collection, synced with AnkiWeb like your phone |
+| AnkiWeb | desktop Anki syncs, as always | the helper syncs; log in in Wordfinch's settings |
+| Your tracked/ignored words | stay in the browser | also stored in the collection, so they sync between browsers |
+
+Either way:
 
 - **Known:** one of the word's cards has an interval of 21 days or more
   (changeable). **Learning:** you've studied one of its cards and it isn't
@@ -233,27 +240,68 @@ starts when needed (native messaging). It doesn't need desktop Anki.
 - Words you **track** or **ignore** keep that status whatever Anki says.
   Otherwise Anki's status wins over one you set by hand.
 - Wordfinch finds the word in a note field named `Word` (also `Hanzi` or
-  `Simplified`, common in Chinese decks). Other note types: name the field in
-  the settings.
+  `Simplified`), and counts it for each of your installed languages whose
+  dictionary has it. Other note types: name the field (and, if you like, the
+  language) in the settings.
 - Cards go to the deck `wordfinch` (changeable), note type `wordfinch`: the sentence on
   the front, the word, its reading (if the language has one) and meaning on the
-  back. A card saved while the helper isn't running waits and is sent at the
-  next sync.
-- Your own statuses (tracked, ignored, …) are also stored in the collection, so
-  they sync between browsers and survive reinstalling.
-- Sync runs when the browser starts, every 30 minutes, after saving a card, and
-  with the ↻ button in the toolbar. If AnkiWeb and Wordfinch's copy can't be merged,
-  nothing is overwritten until you pick one in the settings.
+  back. A card saved while Anki can't be reached waits and is sent later.
+- Wordfinch checks Anki when the browser starts, every 30 minutes, after saving a
+  card, and with the ↻ button in the toolbar.
+
+With **AnkiConnect**, the first time Wordfinch connects, Anki asks whether to
+allow it. AnkiConnect set to require an API key isn't supported.
+
+With **wordfinch-helper**:
+
+- If AnkiWeb and Wordfinch's copy can't be merged, nothing is overwritten until
+  you pick one in the settings.
 - Media sync is on: screenshots and audio in your cards reach AnkiWeb, and your
   decks' audio and images are downloaded into Wordfinch's copy (turn it off in the
   settings if you don't save cards from videos).
 - Only one browser at a time can use the collection. Wordfinch lets the helper go
   after 30 idle seconds, so two browsers can take turns.
+- Only a sync key is stored, never your password. The first sync downloads your
+  collection, including its audio and images, so it can take a while.
 
-### Install the helper with Nix (Home Manager)
+### Install wordfinch-helper
+
+The settings and the setup guide link the right download for your computer, from
+the [latest release](https://github.com/fdABB-Gym-Samuel/wordfinch/releases/latest):
+
+| System | File |
+|---|---|
+| Windows (also on ARM) | `wordfinch-helper-windows-x64.exe` |
+| macOS, Apple Silicon / Intel | `wordfinch-helper-macos-arm64.zip` / `-macos-x64.zip` |
+| Linux x86-64 / ARM64 | `wordfinch-helper-linux-x64` / `-linux-arm64` |
+
+Each is one self-contained program (Python and Anki's library inside, about
+30 MB). Opened once, it copies itself to a fixed place and registers itself with
+Firefox, LibreWolf, Chrome, Chromium, Edge, Brave and Vivaldi, for your user only
+(no administrator rights). Wordfinch isn't paid-signed, so:
+
+- **Windows:** SmartScreen says "Windows protected your PC": *More info* → *Run anyway*.
+- **macOS:** unzip, double-click `wordfinch-helper.command`; macOS refuses to check
+  the developer. *System Settings → Privacy & Security → Open Anyway*.
+- **Linux:** `chmod +x wordfinch-helper-linux-x64 && ./wordfinch-helper-linux-x64 install`.
+  Browsers from Flatpak or Snap may not be able to start it.
+
+Where it goes, and where your collection is kept:
+
+| | Program | Collection and sync key |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\wordfinch\wordfinch-helper.exe` | `%LOCALAPPDATA%\wordfinch` |
+| macOS | `~/Library/Application Support/wordfinch/bin/wordfinch-helper` | `~/Library/Application Support/wordfinch` |
+| Linux | `~/.local/bin/wordfinch-helper` | `~/.local/share/wordfinch` |
+
+`wordfinch-helper uninstall` removes the program and its registrations; the
+collection stays. A newer Wordfinch that needs a newer helper says so in its
+settings; open the new download the same way.
+
+**With Nix (Home Manager):**
 
 ```nix
-# flake inputs: wordfinch.url = "github:<you>/wordfinch";
+# flake inputs: wordfinch.url = "github:fdABB-Gym-Samuel/wordfinch";
 programs.firefox.nativeMessagingHosts = [ inputs.wordfinch.packages.${pkgs.system}.native-host ];
 
 # Chromium:
@@ -261,20 +309,12 @@ xdg.configFile."chromium/NativeMessagingHosts/wordfinch.json".source =
   "${inputs.wordfinch.packages.${pkgs.system}.native-host}/etc/chromium/native-messaging-hosts/wordfinch.json";
 ```
 
-### Install the helper without Nix
+**From source** (Python 3.10+ with Anki's library):
 
 ```sh
-python3 -m pip install --user anki   # Anki's Python library
-helper/install.sh                    # installs ~/.local/bin/wordfinch-helper and the browser manifests
+python3 -m pip install --user anki
+helper/install.sh                    # or: cd helper && python3 -m wordfinch_helper install
 ```
-
-`helper/install.sh --uninstall` removes it (your collection in
-`~/.local/share/wordfinch` stays).
-
-Then restart the browser, turn Anki on in Wordfinch's settings, and log in to
-AnkiWeb there. Only a sync key is stored (`~/.local/share/wordfinch/auth.json`,
-readable by you only), never your password. The first sync downloads your
-collection, including its audio and images, so it can take a while.
 
 ## Develop
 
@@ -298,6 +338,9 @@ don't contain them.
 
 When `pnpm-lock.yaml` changes, update the `hash` in `flake.nix` (the build error
 prints the new one).
+
+Releases (the helper for every system, the store zips) are built by GitHub
+Actions from a version tag; see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Adding a language
 

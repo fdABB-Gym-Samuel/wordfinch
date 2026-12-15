@@ -68,15 +68,36 @@ every failure into `{ error }`.
 ## Anki (phase 2)
 
 ```
-background ── AnkiLink (src/core/anki-link.ts) ── runtime.connectNative("wordfinch")
-   createAnkiSync (src/core/anki-sync.ts)               │ native messaging (length + JSON)
-                                                         ▼
-                                    wordfinch-helper (helper/wordfinch_helper, Python + nixpkgs anki)
-                                    $WORDFINCH_DATA (~/.local/share/wordfinch): collection.anki2, auth.json
-                                         ▲ AnkiWeb sync
+background ── createAnkiSync (src/core/anki-sync.ts) ── anki.via?
+   "helper":      AnkiLink (src/core/anki-link.ts) ── runtime.connectNative("wordfinch")
+                     │ native messaging (length + JSON)
+                     ▼
+                  wordfinch-helper (helper/wordfinch_helper, Python + Anki's library)
+                  data dir (per OS, see paths.py): collection.anki2, auth.json
+                     ▲ AnkiWeb sync
+   "ankiconnect": createAnkiConnect (src/core/anki-connect.ts) ── HTTP POST anki.ankiConnectUrl
+                  desktop Anki's AnkiConnect add-on (Anki syncs with AnkiWeb itself)
 ```
 
-- Helper commands (`server.py`): `status`, `login`, `logout`, `configure`
+- Both answer the same commands, so `anki-sync.ts` doesn't know which it talks to.
+  AnkiConnect's stand-ins: `version` = `requestPermission` (Anki shows a dialog the
+  first time); `sync` only checks Anki is open; `getManual`/`putManual` keep nothing
+  (manual statuses stay in the browser); `wordStatuses` = `findCards` + `cardsInfo`;
+  `addNote` creates the note type (`src/core/anki-note.ts`, kept equal to the
+  helper's `notes.py` by a test) and deck, stores media, and remembers card uid →
+  note id in `storage.local.ankiConnectAdded`. Anki closed → state `offline`.
+- Every sync starts with `version`: a helper without it, or with an older
+  `protocol` than `HELPER_PROTOCOL`, is state `oldHelper` (the settings offer the
+  new download, `src/ui/HelperDownload.svelte`, picked by `src/core/release.ts`).
+- Note types with no language (a guessed `Word`/`Hanzi`/`Simplified` field, or a
+  mapping without `lang`) report words under `""`; `applyStatuses` gives each to the
+  installed languages whose dictionary has it.
+- The helper as a program: `__main__.py` serves when a browser starts it (with the
+  browser's arguments, or piped), and installs itself when started by hand
+  (`install.py`: copies itself to a fixed place, writes the manifests, Windows
+  registry keys under HKCU). Built per platform by PyInstaller
+  (`helper/wordfinch-helper.spec`) in `.github/workflows/release.yml`.
+- Helper commands (`server.py`): `version`, `status`, `login`, `logout`, `configure`
   (note type fields, known interval), `sync`, `resolveFullSync`,
   `wordStatuses`, `getManual`/`putManual` (manual statuses in the collection
   config `wordfinch.statuses`, newest per word wins), `addNote`.
@@ -91,7 +112,8 @@ background ── AnkiLink (src/core/anki-link.ts) ── runtime.connectNative(
 - Triggers: `runtime.onStartup`, an alarm every `anki.syncMinutes`, switching
   Anki on, after `saveCard`, and the sync buttons.
 - The Chromium build has a fixed id (manifest `key`) because the native host
-  manifest allows the extension by id.
+  manifest allows the extension by id (`helper/wordfinch_helper/ids.json`); store
+  zips leave the key out (docs/RELEASING.md).
 
 ## YouTube (phase 3)
 

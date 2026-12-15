@@ -15,7 +15,9 @@ export default defineConfig({
     content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
     // Fixes the Chromium extension id (aajfjahoceomhabkoicfdbecgfeclnmo): the native host allows it by id,
     // and statuses stay with the extension wherever it's loaded from.
-    key: browser === "firefox" ? undefined : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA215Ya7TEACKfy5cnCWlApAaDWVmCjVsZEqg+Rh5dr/Lf2wCFaDpMBgO3L8Gz7lthAoUdCFNPUqAUL3zdNdX21VVlJImFQ7WQUKGRIk3uMa6ezIgncRdyO2+zLOStg5KYquDGR+eeVgvYikX2i4vlFOK9cZh4TDLTHWKnIHsCoPq2TSiVMnLMT+aczXI8YREOjOcf0R/MALXybCXWEQXbXYOcUQG3mY5cypeIr+4NXescOuR7Tkmyn6E+DDhbxkSn9NZ3/JEzR6HCRvKfg1XY7Ewaqy6dSUW3cOtNARw3hCOYQ2okeNkf47C/dJj6ml3e2KpHJ1Z+O7ditvWNZ7UVVQIDAQAB",
+    // A fixed id for unpacked and Nix builds (the helper only answers known ids). Store zips leave it out
+    // (WORDFINCH_STORE=1): the Chrome Web Store assigns the id; see docs/RELEASING.md.
+    key: browser === "firefox" || process.env.WORDFINCH_STORE ? undefined : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA215Ya7TEACKfy5cnCWlApAaDWVmCjVsZEqg+Rh5dr/Lf2wCFaDpMBgO3L8Gz7lthAoUdCFNPUqAUL3zdNdX21VVlJImFQ7WQUKGRIk3uMa6ezIgncRdyO2+zLOStg5KYquDGR+eeVgvYikX2i4vlFOK9cZh4TDLTHWKnIHsCoPq2TSiVMnLMT+aczXI8YREOjOcf0R/MALXybCXWEQXbXYOcUQG3mY5cypeIr+4NXescOuR7Tkmyn6E+DDhbxkSn9NZ3/JEzR6HCRvKfg1XY7Ewaqy6dSUW3cOtNARw3hCOYQ2okeNkf47C/dJj6ml3e2KpHJ1Z+O7ditvWNZ7UVVQIDAQAB",
     host_permissions: ["<all_urls>"],
     storage: browser === "firefox" ? undefined : { managed_schema: "managed-schema.json" },
     browser_specific_settings: browser === "firefox"

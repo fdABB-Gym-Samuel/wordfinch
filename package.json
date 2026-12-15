@@ -13,7 +13,7 @@
     "e2e": "pnpm build:test && vitest run --project e2e",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "postinstall": "wxt prepare",
-    "zip": "wxt zip -b firefox --mv3 && wxt zip -b chrome"
+    "zip": "wxt zip -b firefox --mv3 && WORDFINCH_STORE=1 wxt zip -b chrome"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
