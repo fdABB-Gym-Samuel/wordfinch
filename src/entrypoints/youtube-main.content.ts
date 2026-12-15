@@ -65,17 +65,21 @@ export default defineContentScript({
         // already downloaded for this video? hand it over again; otherwise ask the player for it
         const lang = String(e.data.languageCode);
         const v = e.data.videoId ? String(e.data.videoId) : null;
+        const tl = e.data.tlang ? String(e.data.tlang) : null;
         const prior = captured.filter((c) => {
           const q = new URL(c.url).searchParams;
-          return q.get("lang") === lang && !q.get("tlang") && (!v || q.get("v") === v);
+          return q.get("lang") === lang && (q.get("tlang") ?? null) === tl && (!v || q.get("v") === v);
         }).at(-1);
         if (prior) post({ type: "timedtext", url: prior.url, body: prior.body });
         else {
           const p = player();
-          const track = p?.getOption?.("captions", "track") as { languageCode?: string } | undefined;
-          before = track && track.languageCode ? { languageCode: track.languageCode } : null;
+          if (before === undefined) {   // only the user's own choice, not one glean made a moment ago
+            const track = p?.getOption?.("captions", "track") as { languageCode?: string } | undefined;
+            before = track && track.languageCode ? { languageCode: track.languageCode } : null;
+          }
           p?.loadModule?.("captions");
-          p?.setOption?.("captions", "track", { languageCode: lang });
+          // a translation too is asked of the player: YouTube refuses translation requests from anywhere else
+          p?.setOption?.("captions", "track", tl ? { languageCode: lang, translationLanguage: { languageCode: tl } } : { languageCode: lang });
         }
         post({ type: "enabled", id });
       } else if (type === "restore") {

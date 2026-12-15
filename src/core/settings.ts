@@ -46,6 +46,8 @@ export interface Settings {
     autoPause: boolean;
     /** "unknown": show the subtitle only for lines with unknown words. */
     showSubs: "always" | "unknown";
+    /** Where the subtitles were dragged to (centre x and top y, as fractions of the player), or null for the default. */
+    position: { x: number; y: number } | null;
   };
 }
 
@@ -61,7 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   skipCode: true,
   disabledSites: [],
   anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "glean", noteTypes: [], syncMedia: true },
-  youtube: { enabled: true, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always" },
+  youtube: { enabled: true, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", position: null },
 };
 
 const ENUMS: Record<string, readonly string[]> = {
@@ -93,6 +95,13 @@ function mergeValue(base: unknown, value: unknown, path: string, errors: string[
       && typeof m.field === "string" && m.field && (m.lang === undefined || typeof m.lang === "string"));
     if (!ok) { errors.push(`${path}: expected [{ noteType, field, lang }]`); return base; }
     return (value as Record<string, string>[]).map((m) => ({ noteType: m.noteType, field: m.field, lang: m.lang ?? "zh" }));
+  }
+  if (path === "youtube.position") {
+    if (value === null) return null;
+    const ok = isObj(value) && typeof value.x === "number" && typeof value.y === "number"
+      && value.x >= 0 && value.x <= 1 && value.y >= 0 && value.y <= 1;
+    if (!ok) { errors.push(`${path}: expected { x, y } between 0 and 1, or null`); return base; }
+    return { x: value.x, y: value.y };
   }
   if ((path === "anki.syncMinutes" || path === "anki.knownInterval")
       && (typeof value !== "number" || !Number.isInteger(value) || value < 1)) {

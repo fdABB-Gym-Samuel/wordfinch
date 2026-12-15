@@ -50,19 +50,21 @@ export class YouTubeBridge {
     return { videoId: typeof d.videoId === "string" ? d.videoId : null, title: str(d.title), tracks };
   }
 
-  /** Ask the player for a track and wait for the subtitle file it downloads; returns that download's URL. */
-  async enable(languageCode: string, videoId: string | null, timeoutMs = 10_000): Promise<string> {
+  /** Ask the player for a track (translated to tlang if given) and wait for the subtitle file it
+   *  downloads; returns that download's URL and body. */
+  async enable(languageCode: string, videoId: string | null, tlang?: string, timeoutMs = 10_000): Promise<{ url: string; body: string }> {
     return new Promise((resolve, reject) => {
       const done = (fn: () => void) => { clearTimeout(t); this.subtitleListeners.delete(listener); fn(); };
-      const listener = (url: string) => {
+      const listener = (url: string, body: string) => {
         try {
           const p = new URL(url).searchParams;
-          if (p.get("lang") === languageCode && !p.get("tlang") && (!videoId || !p.get("v") || p.get("v") === videoId)) done(() => resolve(url));
+          if (p.get("lang") === languageCode && (p.get("tlang") ?? null) === (tlang ?? null)
+              && (!videoId || !p.get("v") || p.get("v") === videoId)) done(() => resolve({ url, body }));
         } catch { /* not a URL */ }
       };
       const t = setTimeout(() => done(() => reject(new Error("the player didn't load the subtitles"))), timeoutMs);
       this.subtitleListeners.add(listener);
-      this.ask("enable", { languageCode, videoId }).catch((e) => done(() => reject(e)));
+      this.ask("enable", { languageCode, videoId, tlang: tlang ?? null }).catch((e) => done(() => reject(e)));
     });
   }
 

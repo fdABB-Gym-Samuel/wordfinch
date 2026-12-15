@@ -346,7 +346,57 @@ forEachBrowser((name) => {
     const page = await ctx.open(server.url("youtube.html?v=vid1&dark=1"));
     opened.push(page);
     await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
-    expect(await page.evaluate(() => getComputedStyle(document.querySelector("[data-glean-transcript] li [data-glean-text]")!).color))
-      .toBe("rgb(241, 241, 241)");
+    const color = await page.evaluate(() => getComputedStyle(document.querySelector("[data-glean-transcript] li [data-glean-text]")!).color);
+    const [r, g, b] = color.match(/\d+/g)!.map(Number);
+    expect(r + g + b, color).toBeGreaterThan(600);   // light text on the dark page
+  });
+
+  test("drag the subtitles anywhere on the video; the place is remembered", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { youtube: { position: null } } });
+    const page = await watch("vid1");
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 8000, "line");
+    const box = () => page.evaluate(() => {
+      const b = document.querySelector("[data-glean-subs]")!.getBoundingClientRect();
+      const p = document.querySelector("#movie_player")!.getBoundingClientRect();
+      return { top: b.top - p.top, left: b.left - p.left, bottom: p.bottom - b.bottom };
+    });
+    const before = await box();
+    await page.hover("[data-glean-line]");
+    const grip = await page.evaluate(() => {
+      const g = document.querySelector("[data-glean-grip]")!.getBoundingClientRect();
+      return { x: g.x + g.width / 2, y: g.y + g.height / 2 };
+    });
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.move(grip.x - 100, grip.y - 200, { steps: 8 });
+    await page.mouse.up();
+    const after = await box();
+    expect(after.top).toBeLessThan(before.top - 150);
+    expect(after.top).toBeGreaterThanOrEqual(0);   // still inside the video
+    await eventually(async () => (await ctx.bg<{ youtube: { position: unknown } }>({ type: "__getSettings" })).youtube.position !== null, 3000, "remembered");
+    const again = await watch("vid1");
+    await seek(again, 1);
+    await eventually(async () => (await subs(again))?.line === "我想你们在家里学习中文。", 8000, "line");
+    const there = await again.evaluate(() => document.querySelector("[data-glean-subs]")!.getBoundingClientRect().top - document.querySelector("#movie_player")!.getBoundingClientRect().top);
+    expect(Math.abs(there - after.top)).toBeLessThan(20);
+    await ctx.bg({ type: "__saveSettings", patch: { youtube: { position: null } } });
+  });
+
+  test("h hides glean's subtitles for this video only", async () => {
+    const page = await ready("vid1", 1);
+    await page.keyboard.press("h");
+    await eventually(async () => (await subs(page))?.visible === false, 2000, "hidden");
+    await page.evaluate(() => (window as unknown as { __navigate(v: string): void }).__navigate("vid2"));
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "发展中国家的经济正在快速增长。" && (await subs(page))!.visible, 8000, "shown on the next video");
+  });
+
+  test("the transcript header can hide the subtitles too", async () => {
+    const page = await watch("vid1");
+    await seek(page, 1);
+    await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
+    await page.evaluate(() => document.querySelector<HTMLButtonElement>("[data-glean-transcript] [data-glean-hide-subs]")!.click());
+    await eventually(async () => (await subs(page))?.visible === false, 2000, "hidden");
   });
 });

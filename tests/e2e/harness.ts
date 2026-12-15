@@ -31,6 +31,11 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     if (u.pathname === "/api/timedtext") {
       // Like YouTube: without the player's proof-of-origin token, an empty 200.
       if (!u.searchParams.get("pot")) { res.writeHead(200, { "content-type": "application/json" }).end(""); return; }
+      // Like YouTube: translations requested other than by the player get Google's "Sorry" page.
+      if (u.searchParams.get("tlang") && u.searchParams.get("from") !== "player") {
+        res.writeHead(200, { "content-type": "text/html" }).end("<html><head><title>Sorry...</title></head><body>unusual traffic</body></html>");
+        return;
+      }
       const name = [u.searchParams.get("v"), u.searchParams.get("lang"), u.searchParams.get("tlang")].filter(Boolean).join("-");
       let body: Buffer;
       try { body = await readFile(resolve(TIMEDTEXT, `${name}.json`)); } catch { res.writeHead(404).end(); return; }

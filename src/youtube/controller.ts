@@ -26,6 +26,15 @@ export function pickTrack(tracks: Track[]): { track: Track; lang: string } | nul
 const STYLE = `
 .ytp-caption-window-container, .caption-window { display: none !important; }
 [data-glean-subs] { position: absolute; left: 0; right: 0; bottom: 11%; z-index: 60; text-align: center; pointer-events: none; }
+[data-glean-subs][data-placed] { right: auto; bottom: auto; width: max-content; max-width: 92%; transform: translateX(-50%); }
+[data-glean-subs][data-placed] [data-glean-line], [data-glean-subs][data-placed] [data-glean-translation] { max-width: 100%; }
+[data-glean-subs][hidden] { display: none; }
+[data-glean-grip] { pointer-events: auto; position: absolute; left: -26px; top: 50%; transform: translateY(-50%); width: 20px; height: 34px;
+  display: grid; place-items: center; border-radius: 6px; background: rgba(8, 8, 8, .78); color: #ddd; font: 16px sans-serif;
+  cursor: grab; opacity: 0; transition: opacity .15s; touch-action: none; user-select: none; }
+[data-glean-subs]:hover [data-glean-grip], [data-glean-grip][data-dragging] { opacity: 1; }
+[data-glean-grip][data-dragging] { cursor: grabbing; }
+[data-glean-wrap] { position: relative; display: inline-block; max-width: 100%; }
 [data-glean-line], [data-glean-translation] { pointer-events: auto; display: inline-block; max-width: 92%; border-radius: 6px;
   background: rgba(8, 8, 8, .78); color: #fff; padding: 2px 12px; font-family: var(--glean-font, sans-serif); }
 [data-glean-line] { font-size: var(--glean-sub-size, 26px); line-height: 1.7; }
@@ -37,9 +46,9 @@ const STYLE = `
 [data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])),
 [data-glean-subs][data-show="unknown"] [data-glean-line]:not(:has(glean-word[data-glean-status="unknown"])) + [data-glean-translation] { visibility: hidden; }
 [data-glean-transcript] { margin: 0 0 16px; border: 1px solid rgba(128, 128, 128, .35); border-radius: 12px; overflow: hidden;
-  font-family: var(--glean-font, sans-serif);
-  /* YouTube's own theme colours (light or dark); the page underneath doesn't set a text colour */
-  color: var(--yt-spec-text-primary, #0f0f0f); background: var(--yt-spec-base-background, transparent); }
+  font-family: var(--glean-font, sans-serif); color: #0f0f0f; }
+/* YouTube's dark theme (set from the page's own look: YouTube doesn't expose usable colour variables) */
+[data-glean-transcript][data-theme="dark"] { color: #f1f1f1; }
 [data-glean-transcript] header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px;
   border-bottom: 1px solid rgba(128, 128, 128, .25); }
 [data-glean-transcript] header [data-glean-score] { flex: 1; }
@@ -101,6 +110,9 @@ export class YouTubeController {
   /** For the toolbar: null off a watch page, "loading", "none" (no subtitles glean can use), "shown". */
   state: "loading" | "none" | "shown" | null = null;
   private recording = false;
+  /** glean's subtitles hidden for this video (h, or the transcript's button); back on the next video. */
+  private hidden = false;
+  private themeObserver: MutationObserver | null = null;
   private watched: string | null = null;
   title = "";
 
@@ -134,6 +146,7 @@ export class YouTubeController {
       void this.load();
       return;
     }
+    this.place();
     if (this.box) {
       this.box.dataset.mode = settings.youtube.translationMode;
       this.box.dataset.show = settings.youtube.showSubs;
@@ -174,6 +187,10 @@ export class YouTubeController {
         this.toast(on ? "Pause after each line: on" : "Pause after each line: off");
         break;
       }
+      case "h":
+        this.setHidden(!this.hidden);
+        this.toast(this.hidden ? "glean's subtitles hidden for this video (h to show)" : "glean's subtitles shown");
+        break;
       case "e": {
         const next = MODES[(MODES.indexOf(this.settings.youtube.translationMode) + 1) % MODES.length];
         this.settings = { ...this.settings, youtube: { ...this.settings.youtube, translationMode: next } };
@@ -186,6 +203,66 @@ export class YouTubeController {
     }
     e.preventDefault();
     e.stopPropagation();
+  }
+
+  private setHidden(hidden: boolean) {
+    this.hidden = hidden;
+    if (this.box) this.box.hidden = hidden;
+    const b = this.panel?.querySelector<HTMLButtonElement>("[data-glean-hide-subs]");
+    if (b) b.textContent = hidden ? "Show subtitles" : "Hide subtitles";
+  }
+
+  /** Whether YouTube shows its dark theme (its "dark" attribute, else the page's actual background). */
+  private isDark(from: Element): boolean {
+    if (document.documentElement.hasAttribute("dark")) return true;
+    for (let el: Element | null = from; el; el = el.parentElement) {
+      const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+      if (!m) continue;
+      const [r, g, b, a = "1"] = m;
+      if (Number(a) === 0) continue;
+      return 0.299 * Number(r) + 0.587 * Number(g) + 0.114 * Number(b) < 128;
+    }
+    return false;
+  }
+
+  /** Put the subtitles where they were dragged to (or the default place). */
+  private place() {
+    const box = this.box;
+    const pos = this.settings.youtube.position;
+    if (!box) return;
+    box.toggleAttribute("data-placed", !!pos);
+    box.style.left = pos ? `${pos.x * 100}%` : "";
+    box.style.top = pos ? `${pos.y * 100}%` : "";
+  }
+
+  /** Dragging by the grip moves the subtitles anywhere on the video; the place is remembered. */
+  private makeDraggable(grip: HTMLElement, player: HTMLElement) {
+    grip.addEventListener("pointerdown", (e) => {
+      if (!this.box || e.button !== 0) return;
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      grip.dataset.dragging = "";
+      const pr = player.getBoundingClientRect();
+      const br = this.box.getBoundingClientRect();
+      const offX = e.clientX - (br.left + br.width / 2), offY = e.clientY - br.top;
+      const at = (ev: PointerEvent) => ({
+        x: Math.min(1, Math.max(0, (ev.clientX - offX - pr.left) / pr.width)),
+        y: Math.min(Math.max(0, (pr.height - br.height) / pr.height), Math.max(0, (ev.clientY - offY - pr.top) / pr.height)),
+      });
+      const move = (ev: PointerEvent) => {
+        this.settings = { ...this.settings, youtube: { ...this.settings.youtube, position: at(ev) } };
+        this.place();
+      };
+      const up = (ev: PointerEvent) => {
+        grip.removeEventListener("pointermove", move);
+        grip.removeEventListener("pointerup", up);
+        delete grip.dataset.dragging;
+        move(ev);
+        void saveSettings({ youtube: { position: this.settings.youtube.position } });
+      };
+      grip.addEventListener("pointermove", move);
+      grip.addEventListener("pointerup", up);
+    });
   }
 
   private seekTo(t: number) {
@@ -272,6 +349,7 @@ export class YouTubeController {
     const stale = () => gen !== this.generation;
     this.teardown();
     const wanted = new URLSearchParams(location.search).get("v");
+    if (wanted !== this.watched) this.hidden = false;   // hiding is for one video
     this.watched = wanted;
     if (!this.settings.youtube.enabled || !this.onWatchPage()) return;
     this.state = "loading";
@@ -293,36 +371,40 @@ export class YouTubeController {
     if (!info || !pick) { this.state = "none"; return; }   // no subtitles in a language glean knows: leave YouTube's alone
     log(`using ${pick.track.languageCode}${pick.track.kind === "asr" ? " (auto-generated)" : ""}`);
 
-    let played: string;
+    let lines: Line[] = [];
+    let translation: Line[] = [];
     try {
-      played = await this.bridge.enable(pick.track.languageCode, info.videoId);
-    } catch (e) {
-      console.warn("glean: couldn't load YouTube subtitles", e);
-      if (!stale()) this.state = "none";
-      return;
+      let played: { url: string; body: string };
+      try {
+        played = await this.bridge.enable(pick.track.languageCode, info.videoId);
+      } catch (e) {
+        log(`couldn't load the subtitles: ${e}`);
+        if (!stale()) this.state = "none";
+        return;
+      }
+      if (stale()) return;
+      // json3 if we can get it (one format to read); else whatever the player downloaded
+      lines = parseJson3(await this.bridge.fetch(subtitleUrl(played.url, null)).catch(() => ""));
+      if (!lines.length) lines = parseJson3(played.body);
+      if (stale()) return;
+      if (!lines.length) { this.state = "none"; log("the subtitle file was empty"); return; }
+      log(`${lines.length} lines`);
+
+      const tl = this.settings.youtube.translation;
+      if (tl && !belongs(pick.track.languageCode, tl)) {
+        // also through the player: YouTube answers translation requests from anything else with a "Sorry" page
+        const own = info.tracks.find((t) => belongs(t.languageCode, tl) && t.kind !== "asr");
+        let why = "";
+        const got = await (own ? this.bridge.enable(own.languageCode, info.videoId, undefined, 6000)
+          : this.bridge.enable(pick.track.languageCode, info.videoId, tl, 6000)).catch((e) => { why = String(e); return null; });
+        if (stale()) return;
+        translation = got ? parseJson3(got.body) : [];
+        log(`translation (${tl}, ${own ? "the video's own track" : "YouTube's translation"}): ${translation.length
+          ? `${translation.length} lines`
+          : `none (${why || (got?.body ? `unreadable: ${JSON.stringify(got.body.slice(0, 160))}` : "empty")})`}`);
+      }
     } finally {
       await this.bridge.restore();   // YouTube's own captions back as the user had them
-    }
-    if (stale()) return;
-    const lines = parseJson3(await this.bridge.fetch(subtitleUrl(played, null)).catch(() => ""));
-    if (stale()) return;
-    if (!lines.length) { this.state = "none"; log("the subtitle file was empty"); return; }
-    log(`${lines.length} lines`);
-
-    let translation: Line[] = [];
-    const tl = this.settings.youtube.translation;
-    if (tl && !belongs(pick.track.languageCode, tl)) {
-      const own = info.tracks.find((t) => belongs(t.languageCode, tl) && t.kind !== "asr");
-      const url = own ? subtitleUrl(played, own.baseUrl) : subtitleUrl(played, null, { tlang: tl });
-      // the translation never holds the subtitles back for long
-      const late = new Promise<string>((ok) => setTimeout(() => ok(""), 4000));
-      let why = "";
-      const body = await Promise.race([this.bridge.fetch(url).catch((e) => { why = String(e); return ""; }), late]);
-      translation = parseJson3(body);
-      if (stale()) return;
-      log(`translation (${tl}, ${own ? "the video's own track" : "YouTube's translation"}): ${translation.length
-        ? `${translation.length} lines`
-        : `none (${why || (body ? `unreadable: ${JSON.stringify(body.slice(0, 160))}` : "empty or too slow")})`}`);
     }
 
     this.lines = lines;
@@ -354,12 +436,23 @@ export class YouTubeController {
     this.trEl = document.createElement("div");
     this.trEl.dataset.gleanTranslation = "";
     this.trEl.dataset.gleanUi = "";   // not for the page reader: it's the other language
-    this.box.append(this.lineEl, this.trEl);
+    const grip = document.createElement("div");
+    grip.dataset.gleanGrip = "";
+    grip.dataset.gleanUi = "";
+    grip.title = "Drag to move the subtitles";
+    grip.textContent = "⠿";
+    const wrap = document.createElement("div");
+    wrap.dataset.gleanWrap = "";
+    wrap.append(grip, this.lineEl);
+    this.box.append(wrap, this.trEl);
+    this.box.hidden = this.hidden;
     // clicks on the subtitles are for glean, not for the player (which would pause or go fullscreen)
     for (const type of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup"]) {
       this.box.addEventListener(type, (e) => e.stopPropagation());
     }
     player.append(this.box);
+    this.place();
+    this.makeDraggable(grip, player);
     this.ro = new ResizeObserver(() => {
       player.style.setProperty("--glean-sub-size", `${Math.max(16, Math.round(player.clientHeight * 0.058))}px`);
     });
@@ -404,7 +497,13 @@ export class YouTubeController {
       const collapsed = panel.toggleAttribute("data-collapsed");
       toggle.textContent = collapsed ? "Show transcript" : "Hide transcript";
     });
-    header.append(score, toggle);
+    const hide = document.createElement("button");
+    hide.dataset.gleanUi = "";
+    hide.dataset.gleanHideSubs = "";
+    hide.textContent = this.hidden ? "Show subtitles" : "Hide subtitles";
+    hide.title = "glean's subtitles on this video (h)";
+    hide.addEventListener("click", () => this.setHidden(!this.hidden));
+    header.append(score, hide, toggle);
     const list = document.createElement("ol");
     this.items = this.lines.map((line) => {
       const li = document.createElement("li");
@@ -434,6 +533,10 @@ export class YouTubeController {
     panel.append(header, list);
     column.prepend(panel);
     this.panel = panel;
+    const theme = () => { panel.dataset.theme = this.isDark(column) ? "dark" : "light"; };
+    theme();
+    this.themeObserver = new MutationObserver(theme);
+    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["dark", "style", "class"] });
     this.markCurrent();
     const lang = this.lang!, gen = this.generation;
     send({ type: "analyze", lang, texts: this.lines.map((l) => l.text) }).then((tokens) => {
@@ -508,6 +611,8 @@ export class YouTubeController {
     this.videoAbort?.abort();
     this.ro?.disconnect();
     this.box?.remove();
+    this.themeObserver?.disconnect();
+    this.themeObserver = null;
     this.panel?.remove();
     this.panel = null;
     this.items = [];
