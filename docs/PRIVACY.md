@@ -24,8 +24,8 @@ does (your IP address and browser version reach the server).
 - **Dictionaries and word lists**, when you install them, from their publishers:
   download.wikdict.com, www.mdbg.net (CC-CEDICT) and raw.githubusercontent.com
   (jieba, lemmatization-lists, FrequencyWords, complete-hsk-vocabulary).
-- **In-browser translation**: the first time it's needed for a language pair, the
-  translation engine and model from Mozilla (firefox.settings.services.mozilla.com,
+- **In-browser translation**: the first time it's needed for a language pair, that
+  pair's translation model from Mozilla (firefox.settings.services.mozilla.com,
   firefox-settings-attachments.cdn.mozilla.net). Translation then runs on your computer.
 - **Video subtitles**: on YouTube, Bilibili, Netflix and Crunchyroll, the subtitle
   tracks of the video you're watching, from that site, as its own player does.

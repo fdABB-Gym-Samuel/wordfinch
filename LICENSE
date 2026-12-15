@@ -23,7 +23,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <https://unlicense.org/>
 
-Exception: public/translator/bergamot-translator.js is Mozilla's and stays
+Exception: public/translator/ (bergamot-translator.js and .wasm) is Mozilla's and stays
 under the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/), and the
 dictionary snapshots in data/ (for the tests) keep their own licences, listed
 in data/SOURCES.md.

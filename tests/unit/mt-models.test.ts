@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
-import { mozillaLang, pickFiles, pickWasm } from "../../src/mt/models";
+import { mozillaLang, pickFiles } from "../../src/mt/models";
 import models from "../fixtures/mt/models-records.json";
-import wasm from "../fixtures/mt/wasm-records.json";
 
 test("YouTube's language codes map to Mozilla's", () => {
   expect(mozillaLang("zh-Hans")).toBe("zh-Hans");
@@ -23,8 +22,4 @@ test("the desktop model files for a pair, newest release version", () => {
 
 test("no model for a pair: null", () => {
   expect(pickFiles(models.data, "xx", "en")).toBeNull();
-});
-
-test("the engine: newest bergamot-translator", () => {
-  expect(pickWasm(wasm.data)!.version).toBe("3.0");
 });

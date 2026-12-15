@@ -2,7 +2,7 @@
 // model for a language pair from Mozilla on first use, checks them against Mozilla's published hashes,
 // keeps them in IndexedDB, and translates text locally. Nothing but the downloads leaves the computer.
 import { openDB } from "idb";
-import { pickFiles, pickWasm, type Attachment, type ModelRecord, type WasmRecord } from "../mt/models";
+import { pickFiles, type Attachment, type ModelRecord } from "../mt/models";
 
 declare function importScripts(...urls: string[]): void;
 declare function loadBergamot(module: Record<string, unknown>): Bergamot;
@@ -56,19 +56,15 @@ export default defineUnlistedScript(() => {
   async function select(from: string, to: string, records: string) {
     const key = `${from}>${to}`;
     try {
-      const [m, w] = await Promise.all([
-        fetch(`${records}/translations-models/records`).then((r) => r.json()),
-        fetch(`${records}/translations-wasm/records`).then((r) => r.json()),
-      ]);
+      const m = await fetch(`${records}/translations-models/records`).then((r) => r.json());
       const files = pickFiles(m.data as ModelRecord[], from, to);
-      const wasm = pickWasm(w.data as WasmRecord[]);
-      if (!files || !wasm) return null;
-      const sel = { files, wasm };
+      if (!files) return null;
+      const sel = { files };
       await (await db).put("selections", sel, key);
       return sel;
     } catch (e) {
       const sel = await (await db).get("selections", key);
-      if (sel) return sel as { files: Record<string, ModelRecord>; wasm: WasmRecord };
+      if (sel) return sel as { files: Record<string, ModelRecord> };
       throw e;
     }
   }
@@ -80,14 +76,16 @@ export default defineUnlistedScript(() => {
       e = (async () => {
         const sel = await select(from, to, records);
         if (!sel) throw new Error(`Mozilla has no translation model from ${from} to ${to}`);
-        const all = [sel.wasm.attachment, ...Object.values(sel.files).map((f) => f.attachment)];
+        const all = Object.values(sel.files).map((f) => f.attachment);
         const total = all.reduce((n, a) => n + a.size, 0);
         const done = new Map<string, number>();
         const progress = (hash: string) => (n: number) => {
           done.set(hash, n);
           post({ id, type: "progress", loaded: [...done.values()].reduce((a, b) => a + b, 0), total });
         };
-        const wasmBinary = await file(sel.wasm.attachment, attachments, progress(sel.wasm.attachment.hash));
+        // The engine itself ships inside the add-on (add-ons may not run downloaded code); only the
+        // models, which are data, come from Mozilla.
+        const wasmBinary = await (await fetch(new URL("/translator/bergamot-translator.wasm", self.location.href))).arrayBuffer();
         const bytes: Record<string, ArrayBuffer> = {};
         for (const [type, rec] of Object.entries(sel.files)) bytes[type] = await file(rec.attachment, attachments, progress(rec.attachment.hash));
         const b = await (bergamot ??= new Promise((resolve, reject) => {

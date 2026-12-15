@@ -46,7 +46,7 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(body);
       return;
     }
-    // Mozilla's translation records and files, from a local copy (WORDFINCH_MT_DIR: bergamot.wasm, model.bin, lex.bin, vocab.spm)
+    // Mozilla's translation records and files, from a local copy (WORDFINCH_MT_DIR: model.bin, lex.bin, vocab.spm; the engine ships in the add-on)
     // A stand-in for Claude's Messages API: answers with the word it was asked about; /__ai/last tells what it got
     if (u.pathname === "/v1/messages") {
       const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS" };
@@ -126,12 +126,7 @@ export async function startFixtureServer(): Promise<FixtureServer> {
         res.writeHead(200, { "content-type": "application/json" }).end(await readFile(resolve(ROOT, "tests/fixtures/mt/models-records.json")));
         return;
       }
-      if (u.pathname === "/mt/records/translations-wasm/records") {
-        res.writeHead(200, { "content-type": "application/json" }).end(await readFile(resolve(ROOT, "tests/fixtures/mt/wasm-records.json")));
-        return;
-      }
       const local: Record<string, string> = {
-        "translations-wasm/05082c31-aee8-4249-9e01-c1865afd7520.wasm": "bergamot.wasm",
         "translations-models/052699bf-6f88-4c74-bb14-e49a943b4f59.bin": "model.bin",
         "translations-models/645c720c-6920-470d-9bb7-3f9a6b0a9cae.bin": "lex.bin",
         "translations-models/88a4925d-ff4a-4c76-8813-95e2ac600b14.spm": "vocab.spm",

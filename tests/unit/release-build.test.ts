@@ -22,3 +22,15 @@ test.skipIf(!existsSync(content))("both builds have the finch icon at every size
     }
   }
 });
+
+test.skipIf(!existsSync(content))("the translation engine is inside the add-on, never downloaded (no remote code)", async () => {
+  const { createHash } = await import("node:crypto");
+  const { readdirSync } = await import("node:fs");
+  for (const target of ["chrome-mv3", "firefox-mv3"]) {
+    const wasm = readFileSync(resolve(output, target, "translator/bergamot-translator.wasm"));
+    // Mozilla's bergamot-translator 3.0, as published in Firefox's Remote Settings (translations-wasm)
+    expect(createHash("sha256").update(wasm).digest("hex")).toBe("a3a89d9ad0a4ed8f27bf3e403701b23f5709816f6376438503f2fa5b0182c2dc");
+    const scripts = readdirSync(resolve(output, target), { recursive: true }).map(String).filter((f) => f.endsWith(".js"));
+    for (const f of scripts) expect(readFileSync(resolve(output, target, f), "utf8"), f).not.toContain("translations-wasm");
+  }
+});

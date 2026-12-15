@@ -5,7 +5,6 @@ export interface ModelRecord {
   name: string; fromLang: string; toLang: string; fileType: string; version: string;
   filter_expression?: string; attachment: Attachment;
 }
-export interface WasmRecord { name: string; version: string; filter_expression?: string; attachment: Attachment }
 
 export const RECORDS = "https://firefox.settings.services.mozilla.com/v1/buckets/main/collections";
 export const ATTACHMENTS = "https://firefox-settings-attachments.cdn.mozilla.net/";
@@ -37,8 +36,3 @@ export function pickFiles(records: ModelRecord[], from: string, to: string): Rec
   return null;
 }
 
-/** The newest usable translation engine (bergamot-translator wasm). */
-export function pickWasm(records: WasmRecord[]): WasmRecord | null {
-  return records.filter((r) => r.name === "bergamot-translator" && usable(r))
-    .sort((a, b) => (newer(a.version, b.version) ? -1 : 1))[0] ?? null;
-}

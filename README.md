@@ -164,13 +164,13 @@ downloads. Videos without subtitles in an installed language are left alone.
 **Translations** come from the video's own subtitles in your language if it has
 them, else from YouTube's auto-translate (asked of the player). YouTube sometimes
 refuses that (HTTP 429); then Wordfinch translates the lines **in the browser** with
-Mozilla's translation engine, the one built into Firefox. The first time, it
-downloads the engine and the model for the language pair from Mozilla (a few tens of MB
-per language pair), checks them against Mozilla's published checksums
-and keeps them; after that it works offline, and nothing you watch leaves your
-computer. Turn it off in the settings (Videos → "translate in the browser").
-The engine's driver (`public/translator/bergamot-translator.js`) is Mozilla's,
-under the MPL 2.0. (This works on every site, also for video files.)
+Mozilla's translation engine, the one built into Firefox, which ships inside
+Wordfinch. The first time a language pair is needed, it downloads that pair's
+model from Mozilla (a few tens of MB), checks it against Mozilla's published
+checksums and keeps it; after that it works offline, and nothing you watch leaves
+your computer. Turn it off in the settings (Videos → "translate in the browser").
+The engine (`public/translator/bergamot-translator.wasm` and `.js`) is Mozilla's,
+unchanged, under the MPL 2.0; see `public/translator/README.md`. (This works on every site, also for video files.)
 
 ### Bilibili
 
@@ -366,8 +366,7 @@ go in the catalogue too. Nothing else needs to change.
 ## Data and licences
 
 Wordfinch's code is public domain ([The Unlicense](LICENSE)), except Mozilla's
-translation driver, `public/translator/bergamot-translator.js`, which stays under
-the MPL 2.0. The language data has its own licences, below.
+translation engine in `public/translator/`, which stays under the MPL 2.0. The language data has its own licences, below.
 
 Wordfinch ships no language data; it downloads each source when you install a
 dictionary or add a word list. Snapshots of the Chinese sources are vendored

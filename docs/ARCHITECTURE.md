@@ -143,9 +143,10 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
 - Translations: the video's own track in the target language, else YouTube's
   translation asked of the player (`setOption` with `translationLanguage`; direct
   `tlang` requests get Google's "Sorry" page), else in the browser:
-  `src/entrypoints/translator-worker.ts` runs Mozilla's Bergamot engine (wasm +
-  model chosen from Firefox's public Remote Settings records by `src/mt/models.ts`,
-  downloaded once, SHA-256 checked, kept in IndexedDB `wordfinch-mt`). Firefox's
+  `src/entrypoints/translator-worker.ts` runs Mozilla's Bergamot engine (the wasm
+  ships in the add-on, `public/translator/`, since add-ons may not run downloaded
+  code; the model is chosen from Firefox's public Remote Settings records by
+  `src/mt/models.ts`, downloaded once, SHA-256 checked, kept in IndexedDB `wordfinch-mt`). Firefox's
   background page hosts the worker; in Chromium an offscreen document does
   (`src/entrypoints/offscreen`). Lines are translated in batches of 12.
 - Subtitle lines are analysed once up front (for the transcript and score); each
