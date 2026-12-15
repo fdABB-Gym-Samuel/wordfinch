@@ -199,3 +199,25 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   background only. Key: `storage.local.aiKey`, set through `setAiKey` (admin
   route: extension pages only); `aiKeyStatus` tells only whether one is set and
   its last three characters. Server-side fallback on refusals for Opus/Sonnet.
+
+## Dictionaries and word lists (catalogue)
+
+- Nothing language-specific ships. `src/catalogue/catalogue.ts` lists
+  dictionaries (with their sources) and word lists; `install.ts` downloads the
+  sources in the background (gzip detected by magic bytes) and builds the pack's
+  file with the pack's builder (`src/packs/zh/build.ts`, also used by
+  `scripts/build-zh-data.ts` for the tests' dictionary); `store.ts` keeps it
+  gzipped in IndexedDB `wordfinch-data`. The registry loads packs from there and
+  `forgetPack` drops a loaded one when its dictionary changes.
+- Requests: `catalogue`, `installedLanguages` (anyone), `installDictionary`,
+  `removeDictionary`, `addList` (Wordfinch's own pages only). Installing or
+  removing broadcasts `languagesChanged`: content scripts re-detect the page and
+  reload videos. Progress: `catalogueProgress` extension messages.
+- Content scripts detect only installed languages; a video whose subtitles are in
+  a language without a dictionary gets the state `noDictionary` (toolbar note).
+- `setup.html` (first install, toolbar, settings) and the settings section share
+  `src/ui/Catalogue.svelte`. Downloads ask for the sources' site access first
+  (`permissions.request`, inside the click).
+- Tests: the harness installs `tests/fixtures/pages/packs/zh/dict.tsv.gz`
+  (built by `pnpm data`) into each fresh browser; `catalogue.test.ts` starts
+  without one and installs from stand-in sources (`__catalogueBase`).

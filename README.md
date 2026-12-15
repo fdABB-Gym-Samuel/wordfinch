@@ -15,6 +15,15 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
 
 ## What it does
 
+- **Setup guide:** opens when Wordfinch is installed (and from the toolbar):
+  add a dictionary, mark the words you already know, connect Anki, and the rest.
+- **Dictionaries and word lists:** Wordfinch ships without language data.
+  A catalogue (settings, and the setup guide) downloads a language's dictionary
+  from its sources and builds it in the browser; Chinese: CC-CEDICT with jieba's
+  word counts (about 7 MB, once). Word lists (HSK 2.0 levels 1–6, HSK 3.0
+  levels 1–9) mark their words known or to learn. Firefox may ask to let
+  Wordfinch reach www.mdbg.net, which doesn't allow downloads from other sites.
+
 - **Underlines** each word by status: unknown (red), learning (yellow),
   tracked (mauve); known and ignored words aren't underlined. Colours and
   which statuses show are settings. Every word has its own underline, like
@@ -266,10 +275,12 @@ A language pack implements `LanguagePack` (`src/core/types.ts`):
 - `readingOf(key)` (optional) gives a reading for ruby and reading colours
   (`cls` 1–5 picks one of the five reading colours).
 
-Register it in `src/packs/registry.ts`, add a cheap detector (does this text look
-like the language?) to `src/packs/detect.ts`, and put any data it needs in
-`public/packs/<id>/` (built by a script like `scripts/build-zh-data.ts`).
-Nothing else needs to change.
+Register it in `src/packs/registry.ts` (its data comes from the installed
+dictionary, `DictionaryStore`), add a cheap detector (does this text look like
+the language?) to `src/packs/detect.ts`, and add its dictionary to the catalogue
+(`src/catalogue/catalogue.ts`: where its sources are) with a builder in
+`src/catalogue/install.ts` (sources' texts → the pack's file). Word lists for it
+go in the catalogue too. Nothing else needs to change.
 
 ## Data and licences
 
@@ -277,4 +288,7 @@ Nothing else needs to change.
 - Word frequencies for splitting Chinese text: [jieba](https://github.com/fxsjy/jieba)'s
   `dict.txt`, MIT.
 
-Both are vendored in `data/` (see `data/SOURCES.md`).
+Wordfinch downloads them from their sources when you install the dictionary;
+snapshots are vendored in `data/` for the tests only (see `data/SOURCES.md`).
+- HSK word lists: [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary), MIT,
+  downloaded when you add a list.

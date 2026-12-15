@@ -6,6 +6,7 @@
   import { LANGUAGES } from "../packs/detect";
   import AnkiSettings from "./AnkiSettings.svelte";
   import AiSettings from "./AiSettings.svelte";
+  import Catalogue from "./Catalogue.svelte";
   import VideoSettings from "./VideoSettings.svelte";
 
   let settings = $state<Settings | null>(null);
@@ -93,6 +94,14 @@
 {#if settings}
 <main data-loaded>
   <h1>Wordfinch settings</h1>
+  <p class="muted">New here? The <a href="/setup.html" data-open-setup>setup guide</a> walks through everything.</p>
+
+  <section data-dictionaries>
+    <h2>Dictionaries and word lists</h2>
+    <p class="muted">Wordfinch needs a dictionary for each language it reads. They're downloaded from their sources,
+      not shipped with Wordfinch. Word lists mark many words at once (your own list: “Import a word list” below).</p>
+    <Catalogue />
+  </section>
 
   <section>
     <h2>Underlines</h2>

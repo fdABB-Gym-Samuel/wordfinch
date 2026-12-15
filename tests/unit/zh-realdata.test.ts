@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { ZhDictionary } from "../../src/packs/zh/dictionary";
 import { segmentZh } from "../../src/packs/zh/segment";
 
-const file = resolve(import.meta.dirname, "../../public/packs/zh/dict.tsv.gz");
+const file = resolve(import.meta.dirname, "../fixtures/pages/packs/zh/dict.tsv.gz");
 
 test.skipIf(!existsSync(file))("real dictionary segments everyday sentences", () => {
   const t0 = performance.now();

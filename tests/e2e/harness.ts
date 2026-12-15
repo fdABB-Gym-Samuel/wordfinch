@@ -170,7 +170,7 @@ async function nativeHost(name: BrowserName, dir: string, helperData: string): P
     : manifest({ allowed_origins: ["chrome-extension://aajfjahoceomhabkoicfdbecgfeclnmo/"] }));
 }
 
-export async function launch(name: BrowserName, server: FixtureServer, host: HostOptions = {}): Promise<Launched> {
+export async function launch(name: BrowserName, server: FixtureServer, host: HostOptions = {}, opts: { dictionary?: boolean } = {}): Promise<Launched> {
   const { mkdtemp, mkdir } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const dir = await mkdtemp(resolve(tmpdir(), `wordfinch-e2e-${name}-`));
@@ -236,6 +236,12 @@ export async function launch(name: BrowserName, server: FixtureServer, host: Hos
     const reply = await extPage.evaluate((r) => ((globalThis as any).browser ?? (globalThis as any).chrome).runtime.sendMessage(r), req as never);
     return reply as T;
   };
+  // Wordfinch ships without dictionaries: install the test one (built by scripts/build-zh-data.ts), as the
+  // catalogue would. Tests of the catalogue itself use launch(..., { dictionary: false }).
+  if (opts.dictionary !== false) {
+    const r = await bg<{ error?: string } | null>({ type: "__preinstall", id: "zh-cedict", lang: "zh", url: server.url("packs/zh/dict.tsv.gz") });
+    if (r?.error) throw new Error(`couldn't install the test dictionary: ${r.error}`);
+  }
   return {
     browser, name, open, bg,
     extensionPage: openExtensionPage,

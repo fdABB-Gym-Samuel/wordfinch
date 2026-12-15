@@ -1,4 +1,6 @@
 import type { AnkiStatus } from "./anki-sync";
+import type { CatalogueItem } from "../catalogue/catalogue";
+import type { Installed } from "../catalogue/store";
 import type { Score } from "./score";
 import type { StatusExport } from "./statuses";
 import type { Entry, ReadingSegment, Status, Token } from "./types";
@@ -20,6 +22,11 @@ export type Request =
   | { type: "explain"; lang: string; word: string; sentence: string; reading?: string; meanings?: string[] }
   | { type: "setAiKey"; key: string }
   | { type: "aiKeyStatus" }
+  | { type: "catalogue" }
+  | { type: "installedLanguages" }
+  | { type: "installDictionary"; id: string }
+  | { type: "removeDictionary"; id: string }
+  | { type: "addList"; id: string; status: Status }
   | { type: "ankiStatus" }
   | { type: "ankiSync" }
   | { type: "ankiLogin"; username: string; password: string; endpoint?: string }
@@ -43,6 +50,11 @@ export type ResponseOf<R extends Request> =
   : R extends { type: "explain" } ? string
   : R extends { type: "setAiKey" } ? null
   : R extends { type: "aiKeyStatus" } ? { set: boolean; hint: string }
+  : R extends { type: "catalogue" } ? { items: CatalogueItem[]; installed: Record<string, Installed> }
+  : R extends { type: "installedLanguages" } ? string[]
+  : R extends { type: "installDictionary" } ? { entries: number }
+  : R extends { type: "removeDictionary" } ? null
+  : R extends { type: "addList" } ? number
   : never;
 
 /** Messages to content scripts. */
@@ -51,12 +63,13 @@ export type TabMessage =
   | { type: "collectUnknown" }
   | { type: "getScore" }
   | { type: "getVideo" }
-  | { type: "mtProgress"; loaded: number; total: number };
+  | { type: "mtProgress"; loaded: number; total: number }
+  | { type: "languagesChanged" };
 
 export type TabResponseOf<M extends TabMessage> =
   M extends { type: "collectUnknown" } ? { lang: string; keys: string[] } | null
   : M extends { type: "getScore" } ? Score | null
-  : M extends { type: "getVideo" } ? { state: "loading" | "none" | "shown" | null } | null
+  : M extends { type: "getVideo" } ? { state: "loading" | "none" | "noDictionary" | "shown" | null } | null
   : null;
 
 function unwrap<T>(reply: unknown): T {

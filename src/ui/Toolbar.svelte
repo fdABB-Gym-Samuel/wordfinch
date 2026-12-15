@@ -17,6 +17,8 @@
   let loaded = $state(false);
   let anki = $state<AnkiStatus | null>(null);
   let video = $state<{ state: string | null } | null>(null);
+  /** Languages with a dictionary installed (none: point to the setup guide). */
+  let installed = $state<string[] | null>(null);
   const ANKI_TEXT: Record<string, string> = {
     noHelper: "helper not installed", loggedOut: "not logged in", syncing: "syncing…", offline: "offline",
     fullSyncRequired: "needs a choice (see settings)", error: "error (see settings)",
@@ -32,6 +34,7 @@
   const enabled = $derived(!!settings && !settings.disabledSites.includes(host));
 
   onMount(async () => {
+    installed = await send({ type: "installedLanguages" }).catch(() => null);
     const q = new URLSearchParams(location.search).get("tab");
     tabId = q ? Number(q) : ((await browser.tabs.query({ active: true, currentWindow: true }))[0]?.id ?? null);
     settings = await loadSettings();
@@ -76,12 +79,19 @@
 </script>
 
 <main data-loaded={loaded ? "" : undefined}>
+  {#if installed && !installed.length}
+    <p class="setup" data-setup-note>Wordfinch has no dictionary yet, so it can't read any language.
+      <a href="/setup.html" target="_blank" data-open-setup>Set up Wordfinch</a></p>
+  {/if}
   <div class="score" data-score>
     <span class="big">{score && score.percent !== null ? `${score.percent}%` : "—"}</span>
     <span class="muted">understood</span>
   </div>
   {#if video?.state === "none"}
-    <p class="muted" data-video-note>This video has no Chinese subtitles, so Wordfinch leaves it alone.</p>
+    <p class="muted" data-video-note>This video has no subtitles in a language you learn, so Wordfinch leaves it alone.</p>
+  {:else if video?.state === "noDictionary"}
+    <p class="muted" data-video-note>This video's subtitles are in a language whose dictionary isn't installed.
+      <a href="/setup.html" target="_blank">Add it</a></p>
   {/if}
   <p data-unknown class="muted">
     {#if score && score.total}{score.unknownUnique} unknown words on this page{:else}No text in a supported language here.{/if}
@@ -104,11 +114,13 @@
       <button class="mini" title="Sync with Anki now" disabled={anki.state === "syncing" || anki.state === "noHelper"} onclick={syncAnki}>↻</button></p>
   {/if}
   <p><a href="#options" onclick={(e) => { e.preventDefault(); browser.runtime.openOptionsPage(); }}>Settings</a>
-    · <a href="/player.html" target="_blank" data-open-player>Watch a video file</a></p>
+    · <a href="/player.html" target="_blank" data-open-player>Watch a video file</a>
+    · <a href="/setup.html" target="_blank">Setup guide</a></p>
 </main>
 
 <style>
   main { width: 300px; padding: 14px 16px; }
+  .setup { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--wordfinch-surface0); }
   .score { display: flex; align-items: baseline; gap: 8px; }
   .big { font-size: 34px; font-weight: 600; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }

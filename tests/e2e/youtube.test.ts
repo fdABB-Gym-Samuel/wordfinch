@@ -275,7 +275,7 @@ forEachBrowser((name) => {
     const tabId = await relay<number>(page, { type: "__tabId" });
     const tb = await ctx.extensionPage(`popup.html?tab=${tabId}`);
     await tb.waitForSelector("[data-score]");
-    await eventually(async () => /no Chinese subtitles/i.test(await tb.evaluate(() => document.body.innerText)), 3000, "notice");
+    await eventually(async () => /no subtitles in a language you learn/i.test(await tb.evaluate(() => document.body.innerText)), 3000, "notice");
     await tb.close();
   });
 

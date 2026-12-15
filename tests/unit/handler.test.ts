@@ -166,3 +166,26 @@ test("explanations go to the AI; its key is set and read only from Wordfinch's o
 test("without AI explanations wired up: an error", async () => {
   expect(await make()({ type: "explain", lang: "zh", word: "a", sentence: "a" }, {})).toEqual({ error: expect.stringMatching(/explanations/i) });
 });
+
+test("the catalogue: dictionaries installed and removed only from Wordfinch's own pages; lists mark their words", async () => {
+  const installed: Record<string, { id: string; lang: string; entries: number }> = {};
+  const h = createHandler({
+    getPack: async () => fakePack(), store: () => StatusStore.open(db), setBadge: () => {}, broadcast: (m) => broadcasts.push(m),
+    catalogue: {
+      installed: async () => ({ ...installed }),
+      install: async (id) => { installed.xx = { id, lang: "xx", entries: 3 }; return { entries: 3 }; },
+      remove: async (id) => { if (installed.xx?.id === id) delete installed.xx; },
+      listWords: async () => ({ lang: "xx", words: ["Foo", "bar"] }),
+    },
+  });
+  expect(await h({ type: "installDictionary", id: "xx-dict" }, { tabId: 1 })).toEqual({ error: expect.stringMatching(/only available/) });
+  expect(await h({ type: "installDictionary", id: "xx-dict" }, PAGE)).toEqual({ entries: 3 });
+  expect(broadcasts).toContainEqual({ type: "languagesChanged" });
+  expect(await h({ type: "installedLanguages" }, { tabId: 1 })).toEqual(["xx"]);
+  expect((await h({ type: "catalogue" }, PAGE) as { installed: object }).installed).toMatchObject({ xx: { id: "xx-dict" } });
+  expect(await h({ type: "addList", id: "some-list", status: "known" }, { tabId: 1 })).toEqual({ error: expect.stringMatching(/only available/) });
+  expect(await h({ type: "addList", id: "some-list", status: "known" }, PAGE)).toBe(2);
+  expect(await h({ type: "listStatus", lang: "xx", status: "known" }, PAGE)).toEqual(expect.arrayContaining(["foo", "bar"]));
+  expect(await h({ type: "removeDictionary", id: "xx-dict" }, PAGE)).toBeNull();
+  expect(await h({ type: "installedLanguages" }, {})).toEqual([]);
+});

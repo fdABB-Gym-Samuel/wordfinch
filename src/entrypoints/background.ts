@@ -6,7 +6,9 @@ import { loadSettings, MOCHA, saveSettings } from "../core/settings";
 import { StatusStore } from "../core/statuses";
 import type { LanguagePack } from "../core/types";
 import { LANGUAGES } from "../packs/detect";
-import { getPack } from "../packs/registry";
+import { dictionaries, forgetPack, getPack } from "../packs/registry";
+import { CATALOGUE, listWords, type DictionaryItem, type ListItem } from "../catalogue/catalogue";
+import { installDictionary } from "../catalogue/install";
 import { sources, WorkerHost } from "../mt/host";
 import { explain as explainWithClaude, type ExplainInput } from "../core/ai";
 
@@ -96,6 +98,45 @@ export default defineBackground(() => {
     });
   }
 
+  // The catalogue: dictionaries and word lists, downloaded from their sources when asked
+  const item = <K extends "dictionary" | "list">(id: string, kind: K) => {
+    const it = CATALOGUE.find((i) => i.id === id && i.kind === kind);
+    if (!it) throw new Error(`nothing called ${id} in the catalogue`);
+    return it as K extends "dictionary" ? DictionaryItem : ListItem;
+  };
+  /** Test builds: sources come from a stand-in server (base/catalogue/<host>/<path>). */
+  const sourceUrl = async (url: string) => {
+    if (import.meta.env.MODE !== "test") return url;
+    const { __catalogueBase } = await browser.storage.local.get("__catalogueBase");
+    if (typeof __catalogueBase !== "string") return url;
+    const u = new URL(url);
+    return `${__catalogueBase}/catalogue/${u.host}${u.pathname}`;
+  };
+  const catalogue = {
+    installed: () => dictionaries.installed(),
+    async install(id: string) {
+      const it = item(id, "dictionary");
+      const urls = new Map(await Promise.all(it.sources.map(async (s) => [s.url, await sourceUrl(s.url)] as const)));
+      const r = await installDictionary(it, dictionaries, {
+        rewrite: (u) => urls.get(u) ?? u,
+        progress: (done) => { browser.runtime.sendMessage({ type: "catalogueProgress", id, done }).catch(() => {}); },
+      });
+      forgetPack(it.lang);
+      return r;
+    },
+    async remove(id: string) {
+      const it = item(id, "dictionary");
+      if ((await dictionaries.installed())[it.lang]?.id === id) await dictionaries.remove(it.lang);
+      forgetPack(it.lang);
+    },
+    async listWords(id: string) {
+      const it = item(id, "list");
+      const res = await fetch(await sourceUrl(it.url));
+      if (!res.ok) throw new Error(`couldn't download ${it.group} ${it.name} (${res.status})`);
+      return { lang: it.lang, words: listWords(it, await res.text()) };
+    },
+  };
+
   const handler = createHandler({
     getPack: pack,
     store,
@@ -108,6 +149,7 @@ export default defineBackground(() => {
     anki,
     translate,
     explain,
+    catalogue,
     aiKey: {
       get: async () => String((await browser.storage.local.get("aiKey")).aiKey ?? ""),
       set: (key) => (key ? browser.storage.local.set({ aiKey: key }) : browser.storage.local.remove("aiKey")),
@@ -121,7 +163,11 @@ export default defineBackground(() => {
     else await browser.alarms.clear(ALARM);
   }
   browser.runtime.onStartup.addListener(() => { schedule(); anki.sync(); });
-  browser.runtime.onInstalled.addListener(() => { schedule(); });
+  browser.runtime.onInstalled.addListener(({ reason }) => {
+    schedule();
+    // first install: the setup guide (dictionary, word lists, Anki, …); not in test builds
+    if (reason === "install" && import.meta.env.MODE !== "test") void browser.tabs.create({ url: browser.runtime.getURL("/setup.html") });
+  });
   browser.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) anki.sync(); });
   browser.storage.onChanged.addListener(async (changes, area) => {
     if (!(area === "local" && "settings" in changes) && area !== "managed") return;
@@ -176,6 +222,17 @@ function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number
       return Promise.resolve(null);
     case "__collectUnknown":
       return tabId === undefined ? Promise.resolve(null) : browser.tabs.sendMessage(tabId, { type: "collectUnknown" });
+    case "__catalogueBase":   // a stand-in for the catalogue's sources
+      return (req.value === null ? browser.storage.local.remove("__catalogueBase") : browser.storage.local.set({ __catalogueBase: req.value })).then(() => null);
+    case "__preinstall": {   // the test dictionary, ready-built (tests that aren't about installing start with it)
+      return (async () => {
+        const res = await fetch(String(req.url));
+        const text = await new Response(res.body!.pipeThrough(new DecompressionStream("gzip"))).text();
+        await dictionaries.save({ id: String(req.id), lang: String(req.lang), entries: text.split("\n").length - 1 }, text);
+        forgetPack(String(req.lang));
+        return null;
+      })();
+    }
     case "__aiBase":   // a stand-in for Claude's API
       return (req.value === null ? browser.storage.local.remove("__aiBase") : browser.storage.local.set({ __aiBase: req.value })).then(() => null);
     case "__mtBase":

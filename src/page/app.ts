@@ -1,7 +1,7 @@
 // Wordfinch on a page: the word layer and popup, plus subtitles when the page is a video site.
 // Started by the content script on web pages, and by Wordfinch's own player page (local files).
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
-import type { TabMessage } from "../core/messages";
+import { send, type TabMessage } from "../core/messages";
 import { loadSettings } from "../core/settings";
 import { detectLanguage } from "../packs/detect";
 import { VideoController } from "../video/controller";
@@ -17,6 +17,8 @@ const WATCH_CHARS = 50_000;
  *  background's messages as extension messages (with the tab they're for) instead of tab messages. */
 export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | null, opts: { tabId?: number } = {}): Promise<void> {
   let settings = await loadSettings();
+  // only languages whose dictionary is installed (from the catalogue)
+  let installed = await send({ type: "installedLanguages" }).catch(() => [] as string[]);
 
   let controller: PageController | null = null;
   let popup: PopupController | null = null;
@@ -34,7 +36,10 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
   // video sites: Wordfinch's own subtitles (they're page text, so the reader above handles their words)
   let video: VideoController | null = null;
   if (site) {
-    video = new VideoController(settings, site, { startPage: start, preset: (node, tokens) => controller?.preset(node, tokens) });
+    video = new VideoController(settings, site, {
+      startPage: start, preset: (node, tokens) => controller?.preset(node, tokens),
+      hasLanguage: (lang) => installed.includes(lang),
+    });
     video.start();
   }
 
@@ -49,6 +54,16 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
         return undefined;
       case "collectUnknown":
         return Promise.resolve(controller ? { lang: controller.lang, keys: controller.allKeys("unknown") } : null);
+      case "languagesChanged":   // a dictionary was installed or removed
+        void send({ type: "installedLanguages" }).then((langs) => {
+          installed = langs;
+          video?.reload();
+          if (!controller) {
+            const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE), installed);
+            if (lang) start(lang);
+          }
+        }).catch(() => {});
+        return undefined;
       case "mtProgress":
         video?.onTranslateProgress(m.loaded, m.total);
         return undefined;
@@ -68,19 +83,19 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
     video?.updateSettings(settings);
   });
 
-  const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE));
+  const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE), installed);
   if (lang) start(lang);
-  else watchForLanguage(start);
+  else watchForLanguage(start, () => installed);
 }
 
 /** Pages that get their text later (apps, infinite scroll): look at added text for a while. */
-function watchForLanguage(start: (lang: string) => void) {
+function watchForLanguage(start: (lang: string) => void, installed: () => string[]) {
   let seen = 0;
   const mo = new MutationObserver((records) => {
     let text = "";
     for (const r of records) for (const n of r.addedNodes) text += n.textContent ?? "";
     seen += text.length;
-    const lang = text ? detectLanguage(text) : null;
+    const lang = text ? detectLanguage(text, installed()) : null;
     if (lang) { mo.disconnect(); start(lang); }
     else if (seen > WATCH_CHARS) mo.disconnect();
   });

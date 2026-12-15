@@ -2,6 +2,7 @@ node_modules/
 .output/
 .wxt/
 public/packs/
+tests/fixtures/pages/packs/
 .superpowers/
 result
 dist/

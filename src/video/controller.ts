@@ -74,6 +74,8 @@ export interface VideoHooks {
   startPage(lang: string): void;
   /** Give the page reader a subtitle line's analysis ahead of time (so words and pinyin show at once). */
   preset?(node: Text, tokens: AnalyzedToken[]): void;
+  /** Whether the language's dictionary is installed (without it, the site's own subtitles stay). */
+  hasLanguage?(lang: string): boolean;
 }
 
 export class VideoController {
@@ -107,7 +109,7 @@ export class VideoController {
   lang: string | null = null;
   videoId: string | null = null;
   /** For the toolbar: null off a watch page, "loading", "none" (no subtitles Wordfinch can use), "shown". */
-  state: "loading" | "none" | "shown" | null = null;
+  state: "loading" | "none" | "noDictionary" | "shown" | null = null;
   private recording = false;
   /** Wordfinch's subtitles hidden for this video (h, or the transcript's button); back on the next video. */
   private hidden = false;
@@ -135,6 +137,11 @@ export class VideoController {
     this.abort.abort();
     this.teardown();
     this.site.destroy?.();
+  }
+
+  /** Load again (a dictionary was installed or removed). */
+  reload(): void {
+    void this.load(true);
   }
 
   updateSettings(settings: Settings): void {
@@ -398,6 +405,11 @@ export class VideoController {
     });
     if (stale()) return;
     if (!got || !got.lines.length) { this.state = "none"; return; }   // nothing usable: the site's own subtitles stay
+    if (this.hooks.hasLanguage && !this.hooks.hasLanguage(got.lang)) {
+      this.log(`subtitles in ${got.lang}, but its dictionary isn't installed (Wordfinch's settings → Dictionaries and word lists)`);
+      this.state = "noDictionary";
+      return;
+    }
 
     const viaEngine = !got.translation.length && !!tl && this.settings.video.engine && !belongs(got.trackLang, tl);
     this.lines = got.lines;

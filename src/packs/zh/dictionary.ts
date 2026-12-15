@@ -78,10 +78,3 @@ export class ZhDictionary {
   }
 }
 
-/** Fetch and decompress the shipped dictionary file. */
-export async function loadZhDictionary(url: string): Promise<ZhDictionary> {
-  const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`could not load the Chinese dictionary (${res.status})`);
-  const text = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text();
-  return ZhDictionary.fromTsv(text);
-}

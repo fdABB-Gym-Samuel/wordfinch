@@ -3,9 +3,9 @@ import { detectZh } from "./zh/detect";
 
 const DETECTORS: [string, (text: string) => boolean][] = [["zh", detectZh]];
 
-/** The id of the first language pack whose detector matches, or null. */
-export function detectLanguage(text: string): string | null {
-  for (const [id, detect] of DETECTORS) if (detect(text)) return id;
+/** The id of the first language pack whose detector matches (among those given: the installed ones), or null. */
+export function detectLanguage(text: string, among?: string[]): string | null {
+  for (const [id, detect] of DETECTORS) if ((!among || among.includes(id)) && detect(text)) return id;
   return null;
 }
 

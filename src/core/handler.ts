@@ -1,5 +1,7 @@
 import type { ExplainInput } from "./ai";
 import type { AnkiSync } from "./anki-sync";
+import { CATALOGUE } from "../catalogue/catalogue";
+import type { Installed } from "../catalogue/store";
 import type { AnalyzedToken, Request, TabMessage } from "./messages";
 import type { StatusStore } from "./statuses";
 import type { LanguagePack, Status } from "./types";
@@ -17,18 +19,30 @@ export interface HandlerDeps {
   explain?(input: ExplainInput): Promise<string>;
   /** Where the user's Claude API key is kept (never handed to pages). */
   aiKey?: { get(): Promise<string>; set(key: string): Promise<void> };
+  /** Dictionaries and word lists downloaded on request (src/catalogue). */
+  catalogue?: {
+    installed(): Promise<Record<string, Installed>>;
+    install(id: string): Promise<{ entries: number }>;
+    remove(id: string): Promise<void>;
+    listWords(id: string): Promise<{ lang: string; words: string[] }>;
+  };
 }
 
 /** Who sent a request: the tab (for content scripts), and whether it was one of wordfinch's own pages. */
 export interface Sender { tabId?: number; extensionPage?: boolean }
 
-const ADMIN = new Set(["ankiLogin", "ankiLogout", "ankiResolve", "exportStatuses", "importStatuses", "setAiKey", "aiKeyStatus"]);
+const ADMIN = new Set(["ankiLogin", "ankiLogout", "ankiResolve", "exportStatuses", "importStatuses", "setAiKey", "aiKeyStatus",
+  "installDictionary", "removeDictionary", "addList"]);
 
 /** The background's request handler. Never rejects: errors become { error } replies. */
 export function createHandler(deps: HandlerDeps) {
   let store: Promise<StatusStore> | null = null;
   const db = () => (store ??= deps.store().catch((e) => { store = null; throw e; }));
   const stats = { analyze: 0 };
+  const catalogue = () => {
+    if (!deps.catalogue) throw new Error("the catalogue isn't available here");
+    return deps.catalogue;
+  };
   const anki = () => {
     if (!deps.anki) throw new Error("Anki isn't available here");
     return deps.anki;
@@ -56,6 +70,27 @@ export function createHandler(deps: HandlerDeps) {
           const segments = readings.get(t.key);
           return segments ? { ...t, status: statuses.get(t.key)!, segments } : { ...t, status: statuses.get(t.key)! };
         }));
+      }
+      case "catalogue":
+        return { items: CATALOGUE, installed: deps.catalogue ? await deps.catalogue.installed() : {} };
+      case "installedLanguages":
+        return deps.catalogue ? Object.keys(await deps.catalogue.installed()) : [];
+      case "installDictionary": {
+        const r = await catalogue().install(req.id);
+        deps.broadcast({ type: "languagesChanged" });
+        return r;
+      }
+      case "removeDictionary":
+        await catalogue().remove(req.id);
+        deps.broadcast({ type: "languagesChanged" });
+        return null;
+      case "addList": {
+        const { lang, words } = await catalogue().listWords(req.id);
+        const pack = await deps.getPack(lang);
+        const changes: Record<string, Status> = {};
+        for (const w of words) changes[pack.normalize(w)] = req.status;
+        await setStatus(lang, changes);
+        return Object.keys(changes).length;
       }
       case "explain": {
         if (!deps.explain) throw new Error("AI explanations aren't available here");
