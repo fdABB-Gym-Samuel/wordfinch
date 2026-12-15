@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { browserConsent, FOR_AI } from "../core/data-consent";
   import { send } from "../core/messages";
   import type { Settings } from "../core/settings";
 
@@ -39,7 +40,12 @@
   <p class="muted">An “Explain” button in the word popup (<kbd>x</kbd>) asks Claude what the word means in its sentence.
     It uses your own Anthropic API key and is billed to it. Only the word, its sentence and the dictionary's entry are sent.</p>
   <label class="row"><input type="checkbox" data-setting="ai.enabled" checked={settings.ai.enabled}
-    disabled={locked("ai.enabled")} onchange={(e) => save("ai.enabled", (e.currentTarget as HTMLInputElement).checked)} />
+    disabled={locked("ai.enabled")} onchange={async (e) => {
+      const box = e.currentTarget as HTMLInputElement;
+      // Firefox asks whether page text may go to Anthropic; no means it stays off
+      if (box.checked && !(await browserConsent().ask(FOR_AI))) { box.checked = false; return; }
+      await save("ai.enabled", box.checked);
+    }} />
     Explain words with Claude {@render lock("ai.enabled")}</label>
   <label class="row">Model
     <select data-setting="ai.model" value={settings.ai.model} disabled={locked("ai.model")}

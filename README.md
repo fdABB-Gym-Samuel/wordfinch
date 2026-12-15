@@ -3,7 +3,8 @@
 A browser extension for Firefox and Chromium that turns the pages you read into
 study material. Every word in the language you're learning is underlined by
 how well you know it, a popup shows its dictionary entry, and each page gets a
-comprehension score. No account, no server: everything stays in your browser.
+comprehension score. No account, no server: everything stays in your browser
+(see the [privacy policy](docs/PRIVACY.md) for the optional features that send data).
 
 Languages: Bulgarian, Catalan, Chinese, Czech, Danish, Dutch, Estonian,
 Finnish, French, German, Greek, Italian, Japanese, Norwegian, Polish,

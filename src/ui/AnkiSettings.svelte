@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { AnkiStatus } from "../core/anki-sync";
+  import { browserConsent, FOR_ANKIWEB } from "../core/data-consent";
   import { send } from "../core/messages";
   import type { Settings } from "../core/settings";
   import { LANGUAGES } from "../packs/detect";
@@ -64,6 +65,8 @@
   }
   const sync = () => act(() => send({ type: "ankiSync" }));
   const login = () => act(async () => {
+    // Firefox asks whether the login and cards may go to AnkiWeb (asked right in the click)
+    if (!(await browserConsent().ask(FOR_ANKIWEB))) return (await send({ type: "ankiStatus" }));
     const s = await send({ type: "ankiLogin", username, password, endpoint: endpoint.trim() || undefined });
     if (s.state !== "loggedOut") password = "";   // keep it after a failed attempt, to fix a typo
     return s;

@@ -57,8 +57,17 @@ that id (keep the old one for a while for existing unpacked installs).
   listed add-on; because the code is bundled and minified, also upload
   `wordfinch-<version>-sources.zip` and give these build steps: Node 22 and pnpm,
   `pnpm install --frozen-lockfile && pnpm build`, output in `.output/firefox-mv3`.
-  Point out to reviewers that native messaging is only used for the optional Anki
-  helper, and that `<all_urls>` is needed to read any page.
+  Privacy policy: paste `docs/PRIVACY.md` (or link it). Notes for reviewers:
+  - native messaging is only for the optional Anki helper; `<all_urls>` is needed to
+    read any page;
+  - data collection is "none" by default; `websiteContent` and `authenticationInfo`
+    are optional and asked for when AI explanations are turned on (page text →
+    Anthropic) or when logging in to AnkiWeb through the helper;
+  - the three `innerHTML` warnings from `web-ext lint` are Svelte's runtime inserting
+    its compiled, fixed templates; Wordfinch's own code never sets `innerHTML`.
+  Check before submitting: `pnpm build && web-ext lint -s .output/firefox-mv3`
+  (0 errors expected). Android: leave it unticked for now (no native messaging
+  there, and Wordfinch isn't tested on Android).
 - **Chrome Web Store**: a one-time US$5 developer registration (not a signing
   fee). Submit `wordfinch-<version>-chrome.zip`. Permission justifications:
   `nativeMessaging` (optional Anki helper), `offscreen` (in-browser translation

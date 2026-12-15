@@ -1,5 +1,6 @@
 import { AnkiLink, type NativePort } from "../core/anki-link";
 import { createAnkiConnect } from "../core/anki-connect";
+import { browserConsent, FOR_AI, FOR_ANKIWEB, NO_CONSENT_AI, NO_CONSENT_ANKIWEB } from "../core/data-consent";
 import { createAnkiSync, type AnkiLinkLike, type AnkiStatus } from "../core/anki-sync";
 import { createHandler } from "../core/handler";
 import type { Request, TabMessage } from "../core/messages";
@@ -37,6 +38,7 @@ export default defineBackground(() => {
     browser.runtime.sendMessage(msg).catch(() => {});   // Wordfinch's own pages (the video file player)
   };
 
+  const consent = browserConsent();   // Firefox's data collection permissions
   const link = new AnkiLink(() => {
     const port = browser.runtime.connectNative("wordfinch") as unknown as NativePort;
     // Chromium reports why a native port closed only through runtime.lastError, during onDisconnect.
@@ -62,6 +64,12 @@ export default defineBackground(() => {
   const ankiVia: AnkiLinkLike = {
     async request<T>(cmd: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<T> {
       const via = (await loadSettings()).anki.via;
+      // The helper sends the login and cards to AnkiWeb: only with Firefox's permission. Without it
+      // the settings show the login form, whose button asks.
+      if (via === "helper" && ["login", "sync", "resolveFullSync"].includes(cmd) && !(await consent.has(FOR_ANKIWEB))) {
+        if (cmd === "login") throw new Error(NO_CONSENT_ANKIWEB);
+        return { status: "loggedOut", message: NO_CONSENT_ANKIWEB, fullSync: null, lastSync: null } as T;
+      }
       return (via === "ankiconnect" ? ankiConnect : link).request<T>(cmd, args, timeoutMs);
     },
     close: () => link.close(),
@@ -112,6 +120,7 @@ export default defineBackground(() => {
   async function explain(input: ExplainInput): Promise<string> {
     const settings = await loadSettings();
     if (!settings.ai.enabled) throw new Error("AI explanations are off: turn them on in Wordfinch's settings.");
+    if (!(await consent.has(FOR_AI))) throw new Error(NO_CONSENT_AI);
     const { aiKey, __aiBase } = await browser.storage.local.get(["aiKey", "__aiBase"]);
     return explainWithClaude(input, {
       apiKey: String(aiKey ?? ""), model: settings.ai.model,
