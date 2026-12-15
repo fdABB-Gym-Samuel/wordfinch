@@ -66,6 +66,13 @@ export class YouTubeBridge {
     });
   }
 
+  /** Record the video's audio from start to end (seconds) in the page; WebM/Opus as base64. */
+  async record(start: number, end: number): Promise<string> {
+    const d = await this.ask("record", { start, end }, (end - start) * 1000 + 20_000);
+    if (d.error) throw new Error(str(d.error));
+    return str(d.data);
+  }
+
   /** Fetch a subtitle URL from the page (with the player's token in it). */
   async fetch(url: string): Promise<string> {
     const d = await this.ask("fetch", { url }, 15_000);

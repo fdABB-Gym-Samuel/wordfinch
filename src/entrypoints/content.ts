@@ -31,6 +31,7 @@ export default defineContentScript({
       popup = new PopupController(ctx, controller, settings);
       popup.onOpen = (el) => youtube?.onPopupOpen(el);
       popup.onClose = () => youtube?.onPopupClose();
+      popup.cardExtras = async (el) => (youtube ? youtube.cardFor(el) : null);
       popup.start().catch((e) => console.warn("glean: popup failed to start", e));
     };
 

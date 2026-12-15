@@ -135,6 +135,10 @@
       <label for="known">Known from an interval of (days)</label>
       <input id="known" type="number" min="1" data-setting="anki.knownInterval" value={settings.anki.knownInterval} disabled={locked("anki.knownInterval")}
         onchange={(e) => save("anki.knownInterval", Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value))))} />
+      <label for="media">Sync media</label>
+      <span><input id="media" type="checkbox" data-setting="anki.syncMedia" checked={settings.anki.syncMedia} disabled={locked("anki.syncMedia")}
+        onchange={(e) => save("anki.syncMedia", (e.currentTarget as HTMLInputElement).checked)} />
+        <span class="muted small">screenshots and audio in cards reach AnkiWeb; your decks' audio and images are downloaded too</span></span>
       <label for="every">Sync every (minutes)</label>
       <input id="every" type="number" min="1" data-setting="anki.syncMinutes" value={settings.anki.syncMinutes} disabled={locked("anki.syncMinutes")}
         onchange={(e) => save("anki.syncMinutes", Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value))))} />

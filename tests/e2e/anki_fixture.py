@@ -83,6 +83,13 @@ def server(base, port):
     runpy.run_module("anki.syncserver", run_name="__main__")
 
 
+def media(path, name):
+    """Print a media file's size and its first 12 bytes (hex)."""
+    data = open(f"{path}/collection.media/{name}", "rb").read()
+    print(json.dumps({"size": len(data), "head": data[:12].hex()}))
+
+
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:]
-    {"seed": seed, "upload": upload, "notes": notes, "server-notes": server_notes, "server": server}[cmd](*args)
+    {"seed": seed, "upload": upload, "notes": notes, "server-notes": server_notes, "server": server, "media": media}[cmd](*args)
+

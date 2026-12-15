@@ -7,6 +7,7 @@ import { saveSettings, type Settings } from "../core/settings";
 import type { Status } from "../core/types";
 import { LANGUAGES } from "../packs/detect";
 import { YouTubeBridge, subtitleUrl, type Track } from "./bridge";
+import { screenshot } from "./capture";
 import { lineAt, parseJson3, type Line } from "./json3";
 
 /** Pack bcp47 → does a YouTube language code belong to it? ("zh" matches zh, zh-Hans, zh-TW, …) */
@@ -193,6 +194,24 @@ export class YouTubeController {
     if (lang !== this.lang || !this.tokens.length) return;
     for (const t of this.tokens.flat()) if (t.key !== null && t.key in changes) t.status = changes[t.key];
     this.showScore();
+  }
+
+  /** What a card saved from the subtitle line gets: the line, its translation, a link to the moment,
+   *  a screenshot and the line's audio (recorded by playing the line again). Null when el isn't a subtitle word. */
+  async cardFor(el: Element | null): Promise<{ sentence: string; translation: string; url: string; title: string;
+    media: { field: string; name: string; data: string }[] } | null> {
+    if (!this.video || !this.contains(el) || this.current < 0) return null;
+    const line = this.lines[this.current];
+    const mid = (line.start + line.end) / 2;
+    const tr = this.translation.find((t) => t.start <= mid && mid < t.end);
+    const url = new URL(location.href);
+    url.searchParams.set("t", `${Math.floor(line.start)}s`);
+    const media: { field: string; name: string; data: string }[] = [];
+    const stem = `glean-${this.videoId ?? "video"}-${Math.round(line.start * 1000)}`;
+    try { media.push({ field: "Screenshot", name: `${stem}.webp`, data: await screenshot(this.video) }); } catch (e) { console.warn(`glean: no screenshot: ${e}`); }
+    this.pausedByPopup = false;   // the recording plays the line; afterwards it's put back as it was
+    try { media.push({ field: "Audio", name: `${stem}.webm`, data: await this.bridge.record(line.start, line.end) }); } catch (e) { console.warn(`glean: no audio: ${e}`); }
+    return { sentence: line.text, translation: tr?.text ?? "", url: url.href, title: this.title, media };
   }
 
   /** Whether an element is part of glean's subtitles. */

@@ -82,7 +82,9 @@ class Server:
         auth.forget()
         return None
 
-    def cmd_configure(self, noteTypes: list | None = None, knownInterval: int | None = None):
+    def cmd_configure(self, noteTypes: list | None = None, knownInterval: int | None = None, syncMedia: bool | None = None):
+        if syncMedia is not None:
+            self.syncer.sync_media = bool(syncMedia)
         if noteTypes is not None:
             if not all(isinstance(m, dict) and isinstance(m.get("noteType"), str) and isinstance(m.get("field"), str) for m in noteTypes):
                 raise ValueError("noteTypes: expected [{noteType, field, lang}]")

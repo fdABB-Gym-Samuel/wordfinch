@@ -21,7 +21,8 @@ export type Request =
   | { type: "ankiLogin"; username: string; password: string; endpoint?: string }
   | { type: "ankiLogout" }
   | { type: "ankiResolve"; direction: "upload" | "download" }
-  | { type: "saveCard"; lang: string; word: string; sentence: string; url: string; title?: string };
+  | { type: "saveCard"; lang: string; word: string; sentence: string; url: string; title?: string; translation?: string;
+      media?: { field: string; name: string; data: string }[] };
 
 export type ResponseOf<R extends Request> =
   R extends { type: "analyze" } ? AnalyzedToken[][]

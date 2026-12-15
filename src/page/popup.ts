@@ -33,6 +33,9 @@ export class PopupController {
   /** Called when the popup opens on a word element (null for a selection) and when it closes. */
   onOpen: (el: Element | null) => void = () => {};
   onClose: () => void = () => {};
+  /** Extra card content for the word the popup is on (e.g. a video's line, screenshot and audio). */
+  cardExtras: (el: Element | null) => Promise<{ sentence: string; translation: string; url: string; title: string;
+    media: { field: string; name: string; data: string }[] } | null> = async () => null;
 
   constructor(private ctx: ContentScriptContext, private page: PageController, private settings: Settings) {
     this.state.onStatus = (s) => this.setStatus(s);
@@ -183,12 +186,21 @@ export class PopupController {
     this.onOpen(this.lastEl);
   }
 
-  private saveCard() {
+  private async saveCard() {
     if (!this.state.open || this.state.saved) return;
     this.state.saved = "Saving…";
-    send({ type: "saveCard", lang: this.page.lang, word: this.state.surface, sentence: this.state.sentence, url: location.href, title: document.title })
-      .then(() => { this.state.saved = "Saved. It goes to Anki with the next sync."; this.state.status = "learning"; })
-      .catch((e) => { this.state.saved = `Couldn't save: ${e instanceof Error ? e.message : e}`; });
+    try {
+      const extras = await this.cardExtras(this.lastEl).catch(() => null);
+      await send({
+        type: "saveCard", lang: this.page.lang, word: this.state.surface,
+        sentence: extras?.sentence ?? this.state.sentence, translation: extras?.translation,
+        url: extras?.url ?? location.href, title: extras?.title ?? document.title, media: extras?.media,
+      });
+      this.state.saved = "Saved. It goes to Anki with the next sync.";
+      this.state.status = "learning";
+    } catch (e) {
+      this.state.saved = `Couldn't save: ${e instanceof Error ? e.message : e}`;
+    }
   }
 
   private setStatus(status: Status) {

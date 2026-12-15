@@ -92,7 +92,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
   }
 
   const configure = async (settings: Settings) =>
-    deps.link.request("configure", { noteTypes: settings.anki.noteTypes, knownInterval: settings.anki.knownInterval });
+    deps.link.request("configure", { noteTypes: settings.anki.noteTypes, knownInterval: settings.anki.knownInterval, syncMedia: settings.anki.syncMedia });
 
   async function applyStatuses(store: StatusStore) {
     // manual statuses from other browsers (newer ones win)

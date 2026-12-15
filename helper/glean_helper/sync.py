@@ -59,14 +59,15 @@ class Syncer:
 
     def __init__(self):
         self.pending: str | None = None
+        # media goes both ways in Anki: on, cards' screenshots and audio reach AnkiWeb, and the decks' media comes down
+        self.sync_media = False
 
     @_errors
     def sync(self, col: Collection) -> dict:
         auth = authmod.load()
         if auth is None:
             return _result("loggedOut", LOGIN_HINT)
-        # media isn't needed yet (cards have none); mirroring a whole media library would cost GBs
-        out = col.sync_collection(auth, sync_media=False)
+        out = col.sync_collection(auth, sync_media=self.sync_media)
         auth = _remember_endpoint(auth, out)
         if out.required == R.FULL_DOWNLOAD:
             _full(col, auth, out.server_media_usn, upload=False)

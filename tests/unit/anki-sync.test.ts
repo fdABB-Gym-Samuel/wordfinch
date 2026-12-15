@@ -111,6 +111,7 @@ test("statuses from Anki are applied and broadcast", async () => {
   expect(await store.get("zh", ["学习", "中文"])).toEqual(new Map([["学习", "known"], ["中文", "learning"]]));
   expect(broadcasts).toContainEqual({ type: "statusesChanged", lang: "zh", changes: { 学习: "known", 中文: "learning" } });
   expect(h.calls.map((c) => c.cmd)).toEqual(["configure", "putManual", "sync", "getManual", "wordStatuses"]);
+  expect(h.calls[0].args).toEqual({ noteTypes: [], knownInterval: 21, syncMedia: true });
 });
 
 test("big replies are read page by page", async () => {

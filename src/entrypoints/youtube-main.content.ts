@@ -4,6 +4,8 @@
 // tracks. It talks to glean's content script with window.postMessage (tagged "glean-yt").
 //
 // Kept tiny on purpose: everything it hands over is treated as untrusted data on the other side.
+import { recordAudio } from "../youtube/capture";
+
 const IN = "glean-yt";
 const OUT = "glean-yt-main";
 
@@ -66,6 +68,15 @@ export default defineContentScript({
           p?.setOption?.("captions", "track", { languageCode: lang });
         }
         post({ type: "enabled", id });
+      } else if (type === "record") {
+        // the line's audio, recorded here: Firefox doesn't let an extension's MediaRecorder record the page's video
+        try {
+          const video = document.querySelector<HTMLVideoElement>("#movie_player video");
+          if (!video) throw new Error("no video");
+          post({ type: "recorded", id, data: await recordAudio(video, Number(e.data.start), Number(e.data.end)) });
+        } catch (err) {
+          post({ type: "recorded", id, error: String(err) });
+        }
       } else if (type === "fetch") {
         // a variant of a subtitle URL the player made (other format, translation): from the page, like the player
         try {

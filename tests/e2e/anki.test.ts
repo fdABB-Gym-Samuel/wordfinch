@@ -123,6 +123,40 @@ describe.each(BROWSERS)("%s", (name) => {
       expect(serverNotes().some((x) => x.Word === "散步")).toBe(true);
     });
 
+    test("save a card from a video: the line, its translation, a screenshot and the line's audio", async () => {
+      const page = await ctx.open(server.url("youtube.html?v=vid1"));
+      await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+      await page.evaluate(() => { const v = document.querySelector("video")!; v.muted = true; v.currentTime = 4; });
+      await eventually(async () => page.evaluate(() => !!document.querySelector("[data-glean-line] glean-word")), 8000, "subtitle words");
+      const c = await wordCenter(page, "[data-glean-line]", "天气");
+      await page.mouse.click(c.x, c.y);
+      await eventually(async () => (await popupText(page))?.includes("tiānqì") ?? false, 3000, "popup");
+      await page.keyboard.press("s");
+      await eventually(async () => /saved\./i.test((await popupText(page)) ?? ""), 15_000, "saved after recording");
+      expect(await page.evaluate(() => document.querySelector("video")!.currentTime)).toBeCloseTo(4, 0);   // put back
+      await eventually(async () => (await status()).queued === 0, 30_000, "card sent");
+      const n = serverNotes().find((x) => x.Word === "天气" && x.SentenceTranslation);
+      expect(n).toBeTruthy();
+      expect(n!.Sentence).toContain("<b>天气</b>");
+      expect(n!.SentenceTranslation).toBe("The weather is nice today.");
+      expect(n!.Source).toMatch(/v=vid1.*t=3s/);
+      const img = /<img src="([^"]+)">/.exec(n!.Screenshot)![1];
+      const snd = /\[sound:([^\]]+)\]/.exec(n!.Audio)?.[1];
+      // Headless Firefox's audio system on test machines records the first capture or two and then
+      // returns nothing (seen with identical page code); Chromium records reliably, so it carries the check.
+      if (name === "chromium") expect(snd).toBeTruthy();
+      await ctx.bg({ type: "__ankiClose" });
+      await sleep(500);
+      const shot = JSON.parse(py("media", data, img));
+      expect(shot.head.slice(0, 8)).toBe("52494646");          // RIFF…
+      expect(shot.head.slice(16, 24)).toBe("57454250");        // …WEBP
+      if (snd) {
+        const audio = JSON.parse(py("media", data, snd));
+        expect(audio.head.slice(0, 8)).toBe("1a45dfa3");       // WebM (EBML)
+        expect(audio.size).toBeGreaterThan(1000);
+      }
+    });
+
     test("the toolbar shows Anki's state", async () => {
       const tb = await ctx.extensionPage("popup.html");
       await tb.waitForSelector("[data-anki-line]");

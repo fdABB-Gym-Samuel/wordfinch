@@ -104,4 +104,7 @@ def test_media_is_not_synced(server, monkeypatch):
     from glean_helper import paths
     paths.auth_path().write_text(json.dumps({"hkey": "x", "endpoint": "http://127.0.0.1:9/"}))
     sync(server)
-    assert seen["media"] is False
+    assert seen["media"] is False                     # off unless the extension says so
+    call(server, "configure", syncMedia=True)
+    sync(server)
+    assert seen["media"] is True
