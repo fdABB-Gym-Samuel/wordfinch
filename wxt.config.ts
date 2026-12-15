@@ -6,6 +6,8 @@ export default defineConfig({
   manifest: ({ browser }) => ({
     name: "Wordfinch",
     description: "Learn languages from the web you read",
+    // the toolbar button; 16 px is the plain finch (the letters behind it turn to noise that small)
+    action: { default_icon: Object.fromEntries([16, 32, 48, 96, 128].map((s) => [s, `icon/${s}.png`])) },
     permissions: browser === "firefox"
       ? ["storage", "unlimitedStorage", "nativeMessaging", "alarms"]
       : ["storage", "unlimitedStorage", "nativeMessaging", "alarms", "offscreen"],
