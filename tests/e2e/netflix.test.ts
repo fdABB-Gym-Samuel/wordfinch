@@ -35,6 +35,24 @@ forEachBrowser((name) => {
     expect(await page.evaluate(() => (window as unknown as { __profiles: string[] }).__profiles)).toContain("webvtt-lssdh-ios8");
   });
 
+  for (const via of ["fetch", "xhr"]) {
+    test(`a manifest the player reads with ${via === "fetch" ? "Response.json()" : "an XHR JSON response"} is found too`, async () => {
+      const page = await ctx.open(server.url(`netflix.html?watch=81&via=${via}`));
+      opened.push(page);
+      await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+      await seek(page, 1);
+      await lineShown(page, "我想你们在家里学习中文。");
+    });
+  }
+
+  test("a manifest with another movie id than the URL's is used when it's the one that just came", async () => {
+    const page = await ctx.open(server.url("netflix.html?watch=81&mid=9081"));
+    opened.push(page);
+    await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+    await seek(page, 1);
+    await lineShown(page, "我想你们在家里学习中文。");
+  });
+
   test("the transcript floats in the player, folded; its times and the keys seek through Netflix's player", async () => {
     const page = await watch(81);
     await seek(page, 1);

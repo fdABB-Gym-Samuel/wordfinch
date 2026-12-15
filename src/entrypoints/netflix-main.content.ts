@@ -1,5 +1,5 @@
 // Runs in Netflix's page world. Netflix's subtitle track list only exists in the playback manifest
-// its player parses, so this keeps the manifests it sees (JSON.parse), asks for WebVTT copies of
+// its player reads, so this keeps the manifests it sees (JSON.parse, Response.json, XHR), asks for WebVTT copies of
 // the text tracks (JSON.stringify of the manifest request), downloads a track like the player does,
 // and seeks through Netflix's player (setting the video's time directly crashes it).
 // Talks to Wordfinch's content script through src/video/page-channel.ts (tag "wordfinch-nflx").
@@ -10,19 +10,47 @@ export default defineContentScript({
   world: "MAIN",
   runAt: "document_start",
   main() {
-    const manifests = new Map<string, unknown>();   // movie id → its timedtexttracks
-    const parse = JSON.parse;
-    JSON.parse = function (text: string, reviver?: (this: unknown, key: string, value: unknown) => unknown) {
-      const value = parse.call(JSON, text, reviver);
+    // movie id → its timedtexttracks and when it came. The player may read its manifest with
+    // JSON.parse, Response.json() or an XHR with responseType "json": all three are watched.
+    const manifests = new Map<string, { tracks: unknown; at: number }>();
+    const seen = { manifests: 0 };
+    const consider = (value: unknown) => {
       try {
-        const r = (value?.result ?? value) as { movieId?: unknown; timedtexttracks?: unknown } | undefined;
-        if (r && Array.isArray(r.timedtexttracks) && r.movieId !== undefined) {
-          manifests.set(String(r.movieId), r.timedtexttracks);
+        const v = value as { result?: unknown } | null;
+        const r = (v && typeof v === "object" && "result" in v ? v.result : v) as { movieId?: unknown; timedtexttracks?: unknown } | undefined;
+        if (r && Array.isArray(r.timedtexttracks)) {
+          seen.manifests++;
+          const id = String(r.movieId ?? "");
+          manifests.delete(id);   // newest last
+          manifests.set(id, { tracks: r.timedtexttracks, at: Date.now() });
           if (manifests.size > 10) manifests.delete(manifests.keys().next().value!);
         }
       } catch { /* not a manifest */ }
+    };
+    const parse = JSON.parse;
+    JSON.parse = function (text: string, reviver?: (this: unknown, key: string, value: unknown) => unknown) {
+      const value = parse.call(JSON, text, reviver);
+      consider(value);
       return value;
     } as typeof JSON.parse;
+    const json = Response.prototype.json;
+    Response.prototype.json = async function (this: Response) {
+      const value = await json.call(this);
+      consider(value);
+      return value;
+    };
+    const response = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, "response");
+    if (response?.get) {
+      const get = response.get;
+      Object.defineProperty(XMLHttpRequest.prototype, "response", {
+        ...response,
+        get(this: XMLHttpRequest) {
+          const value = get.call(this);
+          if (this.responseType === "json" && this.readyState === 4) consider(value);
+          return value;
+        },
+      });
+    }
     const stringify = JSON.stringify;
     JSON.stringify = function (value: unknown, ...rest: unknown[]) {
       try {   // a manifest request: also ask for WebVTT text tracks (easy to read, and to download)
@@ -43,8 +71,14 @@ export default defineContentScript({
 
     servePage("wordfinch-nflx", {
       async tracks(d) {
-        const t = manifests.get(String(d.movieId));
-        return t ? { tracks: t, title: document.title.replace(/\s*\|\s*Netflix$/, "") } : { pending: true };
+        // this video's manifest; else (the URL may name the show, not the episode) the newest one
+        // that came after Wordfinch started looking for this video
+        const exact = manifests.get(String(d.movieId));
+        const newest = [...manifests.entries()].at(-1);
+        const use = exact ?? (newest && newest[1].at >= Number(d.since) ? newest[1] : undefined);
+        const title = document.title.replace(/\s*\|\s*Netflix$/, "");
+        if (use) return { tracks: use.tracks, title, matched: !!exact, movieId: exact ? String(d.movieId) : newest![0] };
+        return { pending: true, seen: seen.manifests, ids: [...manifests.keys()] };
       },
       async subtitle(d) {
         const url = new URL(String(d.url), location.href);

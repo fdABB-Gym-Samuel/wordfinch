@@ -47,17 +47,27 @@ export class NetflixSite implements VideoSite {
 
   async load({ wanted, stale, translation: tl, languages, log }: LoadContext): Promise<Loaded | null> {
     let info: Record<string, unknown> | null = null;
+    let last: Record<string, unknown> | null = null;
+    const since = Date.now();   // only a manifest that comes after this (an older one is the previous episode's)
     for (let i = 0; i < 75 && !stale(); i++) {   // the player loads its manifest as playback starts
-      const d = await this.page.ask("tracks", { movieId: wanted }).catch(() => null);
-      if (d && !d.pending) { info = d; break; }
+      const d: Record<string, unknown> = await this.page.ask("tracks", { movieId: wanted, since }).catch((e) => ({ error: String(e) }));
+      if (d && !d.pending && !d.error) { info = d; break; }
+      last = d;
       await new Promise((r) => setTimeout(r, 200));
     }
     if (stale()) return null;
-    if (!info) { log("no subtitle list from the player"); return null; }
+    if (!info) {
+      // for a bug report: did the page script run, did it see any manifest at all?
+      log(last?.error ? `the page script didn't answer (${last.error})`
+        : `no subtitle list from the player for ${wanted} (manifests seen: ${Number(last?.seen ?? 0)}${
+          Array.isArray(last?.ids) && last.ids.length ? `, for ${last.ids.join(", ")}` : ""})`);
+      return null;
+    }
+    if (!info.matched) log(`using the newest manifest (${str(info.movieId)}), not one for ${wanted}`);
     const tracks = netflixTracks(info.tracks);
     log(`tracks: ${tracks.map((t) => `${t.language} (${t.kind}, ${t.format})`).join(", ") || "none"}`);
     const pick = pickNetflix(tracks, tl, languages);
-    if (!pick) return null;
+    if (!pick) { log(`no text track in an installed language (${languages.join(", ")})`); return null; }
     const lines = await this.file(pick.track);
     if (stale()) return null;
     const translation = pick.translation ? await this.file(pick.translation).catch(() => []) : [];

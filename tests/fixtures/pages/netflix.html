@@ -22,11 +22,23 @@
     83: [track("en", "netflix/en-81.vtt", "webvtt-lssdh-ios8")],
   };
   window.__profiles = [];
-  // like Netflix's player: it sends a manifest request (JSON.stringify) and parses the answer (JSON.parse)
+  // like Netflix's player: it sends a manifest request (JSON.stringify) and parses the answer, by
+  // ?via=json (JSON.parse, default), fetch (Response.json) or xhr (responseType "json"); ?mid=… gives
+  // the manifest another movie id than the URL's (as when the URL names the show, not the episode)
+  const q = new URLSearchParams(location.search);
   const loadManifest = (id) => setTimeout(() => {
     const req = { params: { profiles: ["playready-h264mpl30-dash", "imsc1.1", "dfxp-ls-sdh"], viewableId: id } };
     window.__profiles = JSON.parse(JSON.stringify(req)).params.profiles;
-    JSON.parse(JSON.stringify({ result: { movieId: id, timedtexttracks: MOVIES[id] } }));
+    const body = JSON.stringify({ result: { movieId: Number(q.get("mid") || id), timedtexttracks: MOVIES[id] } });
+    const via = q.get("via") || "json";
+    if (via === "fetch") void new Response(body).json();
+    else if (via === "xhr") {
+      const x = new XMLHttpRequest();
+      x.open("GET", URL.createObjectURL(new Blob([body], { type: "application/json" })));
+      x.responseType = "json";
+      x.onload = () => { window.__xhrResult = x.response; };
+      x.send();
+    } else JSON.parse(body);
   }, 300);
   loadManifest(Number(new URLSearchParams(location.search).get("watch") || 81));
   // Netflix's player API: seeking goes through it (setting currentTime directly crashes the real player)
