@@ -3,7 +3,7 @@ name = "wordfinch-helper"
 dynamic = ["version"]
 description = "Anki for the Wordfinch browser extension (native messaging host with its own AnkiWeb-synced collection)"
 requires-python = ">=3.10"
-license = "MIT"
+license = "Unlicense"
 # The same Anki as nixpkgs, which the tests run against.
 dependencies = ["anki==26.09.4"]
 

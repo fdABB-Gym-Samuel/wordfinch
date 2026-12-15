@@ -365,6 +365,10 @@ go in the catalogue too. Nothing else needs to change.
 
 ## Data and licences
 
+Wordfinch's code is public domain ([The Unlicense](LICENSE)), except Mozilla's
+translation driver, `public/translator/bergamot-translator.js`, which stays under
+the MPL 2.0. The language data has its own licences, below.
+
 Wordfinch ships no language data; it downloads each source when you install a
 dictionary or add a word list. Snapshots of the Chinese sources are vendored
 in `data/` for the tests only (see `data/SOURCES.md`).

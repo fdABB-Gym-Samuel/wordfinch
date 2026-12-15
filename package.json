@@ -2,6 +2,7 @@
   "name": "wordfinch",
   "version": "0.1.0",
   "private": true,
+  "license": "Unlicense",
   "type": "module",
   "scripts": {
     "data": "node scripts/build-zh-data.ts",
