@@ -30,6 +30,7 @@ export default defineBackground(() => {
     browser.tabs.query({}).then((tabs) => {
       for (const t of tabs) if (t.id !== undefined) browser.tabs.sendMessage(t.id, msg).catch(() => {});
     });
+    browser.runtime.sendMessage(msg).catch(() => {});   // Wordfinch's own pages (the video file player)
   };
 
   const link = new AnkiLink(() => {
@@ -57,7 +58,9 @@ export default defineBackground(() => {
   } }).offscreen;
   let offscreenReady: Promise<void> | null = null;
   const tellTab = (tabId: number | undefined, loaded: number, total: number) => {
-    if (tabId !== undefined) browser.tabs.sendMessage(tabId, { type: "mtProgress", loaded, total }).catch(() => {});
+    if (tabId === undefined) return;
+    browser.tabs.sendMessage(tabId, { type: "mtProgress", loaded, total }).catch(() => {});
+    browser.runtime.sendMessage({ type: "mtProgress", loaded, total, tabId }).catch(() => {});   // the player page
   };
   async function translate(from: string, to: string, texts: string[], tabId?: number): Promise<string[]> {
     const src = await sources();

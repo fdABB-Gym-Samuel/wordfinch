@@ -51,6 +51,10 @@ const STYLE = `
 [data-wordfinch-transcript] .wordfinch-tr { grid-column: 2; font-size: 13px; opacity: .75; line-height: 1.4; }
 [data-wordfinch-transcript] .wordfinch-tr:empty { display: none; }
 [data-wordfinch-transcript] [data-wordfinch-status] { padding: 4px 12px; font-size: 12px; opacity: .8; }
+/* sites without a column for it: the transcript floats in the player's corner, folded at first */
+[data-wordfinch-float] { position: absolute; top: 12px; right: 12px; z-index: 62; width: min(360px, 42%); max-height: 70%; overflow: auto;
+  background: rgba(20, 20, 24, .9); border-radius: 12px; }
+[data-wordfinch-float] [data-wordfinch-transcript] { margin: 0; }
 [data-wordfinch-toast] { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 61; pointer-events: none;
   background: rgba(8, 8, 8, .8); color: #fff; padding: 4px 12px; border-radius: 6px; font: 14px sans-serif; }
 `;
@@ -92,6 +96,8 @@ export class VideoController {
   private lastT = -1;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private panel: HTMLElement | null = null;
+  /** The floating transcript's place (sites without a column). */
+  private floatHost: HTMLElement | null = null;
   private items: HTMLElement[] = [];
   /** Every line's words with their statuses, for the video's score. */
   private tokens: AnalyzedToken[][] = [];
@@ -477,7 +483,18 @@ export class VideoController {
   /** Sites build their pages with scripts, sometimes after the player: wait for the transcript's place (up to 20 s). */
   private async placeTranscript() {
     const gen = this.generation;
-    if (!this.site.transcriptHost) return;
+    if (!this.site.transcriptHost) {
+      const player = this.box?.parentElement;
+      if (!player) return;
+      const host = document.createElement("div");
+      host.dataset.wordfinchFloat = "";
+      // clicks here are Wordfinch's, not the player's (which would pause)
+      for (const type of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup"]) host.addEventListener(type, (e) => e.stopPropagation());
+      player.append(host);
+      this.floatHost = host;
+      this.buildTranscript(host, true);
+      return;
+    }
     for (let i = 0; i < 100 && gen === this.generation; i++) {
       const column = this.site.transcriptHost();
       if (column && column.isConnected) { this.buildTranscript(column); return; }
@@ -487,9 +504,10 @@ export class VideoController {
   }
 
   /** The transcript in the page's column: every line, its time (click to go there), and the video's score. */
-  private buildTranscript(column: HTMLElement) {
+  private buildTranscript(column: HTMLElement, folded = false) {
     const panel = document.createElement("section");
     panel.dataset.wordfinchTranscript = "";
+    panel.toggleAttribute("data-collapsed", folded);
     const header = document.createElement("header");
     const score = document.createElement("span");
     score.dataset.wordfinchScore = "";
@@ -497,7 +515,7 @@ export class VideoController {
     score.textContent = "wordfinch";
     const toggle = document.createElement("button");
     toggle.dataset.wordfinchUi = "";
-    toggle.textContent = "Hide transcript";
+    toggle.textContent = folded ? "Show transcript" : "Hide transcript";
     toggle.addEventListener("click", () => {
       const collapsed = panel.toggleAttribute("data-collapsed");
       toggle.textContent = collapsed ? "Show transcript" : "Hide transcript";
@@ -587,8 +605,9 @@ export class VideoController {
     const t = this.video.currentTime;
     const prev = this.lastT;
     this.lastT = t;
-    // auto-pause: playing (not seeking) across a line's end stops there, once; playing on continues
-    if (this.settings.video.autoPause && !this.recording && !this.video.paused && prev >= 0 && t > prev && t - prev < 1) {
+    // auto-pause: playing (not seeking: seeks reset lastT) across a line's end stops there, once; playing on
+    // continues. Up to 3 s between checks counts as playing (a busy machine can be slow to repaint).
+    if (this.settings.video.autoPause && !this.recording && !this.video.paused && prev >= 0 && t > prev && t - prev < 3) {
       const k = this.lines.findIndex((l) => prev < l.end - 0.08 && l.end - 0.08 <= t);
       if (k >= 0 && k !== this.autoPaused) {
         this.autoPaused = k;
@@ -625,6 +644,8 @@ export class VideoController {
     this.themeObserver = null;
     this.panel?.remove();
     this.panel = null;
+    this.floatHost?.remove();
+    this.floatHost = null;
     this.items = [];
     this.tokens = [];
     this.style?.remove();

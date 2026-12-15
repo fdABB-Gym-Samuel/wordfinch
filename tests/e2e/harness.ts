@@ -93,7 +93,8 @@ export async function startFixtureServer(): Promise<FixtureServer> {
           .end(body.subarray(start, end + 1));
         return;
       }
-      res.writeHead(200, { "content-type": type, "accept-ranges": "bytes" }).end(body);
+      // any origin may read fixtures (the player page, an extension page, fetches video and subtitle files)
+      res.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "access-control-allow-origin": "*" }).end(body);
     } catch { res.writeHead(404).end(); }
   });
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));

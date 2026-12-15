@@ -153,6 +153,31 @@ describe.each(BROWSERS)("%s", (name) => {
       expect(audio.size).toBeGreaterThan(1000);
     });
 
+    test("save a card from a video file: screenshot and audio too, no link", async () => {
+      await ctx.bg({ type: "__saveSettings", patch: { video: { engine: false } } });
+      const page = await ctx.extensionPage("player.html");
+      await page.evaluate(async (urls) => {   // dropped on the player page
+        const dt = new DataTransfer();
+        for (const u of urls) dt.items.add(new File([await (await fetch(u)).blob()], u.split("/").pop()!));
+        dispatchEvent(new DragEvent("drop", { dataTransfer: dt, cancelable: true }));
+      }, ["media/test.webm", "local/movie.zh.srt", "local/movie.en.vtt"].map((f) => server.url(f)));
+      await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+      await page.evaluate(() => { const v = document.querySelector("video")!; v.muted = true; v.currentTime = 4; });
+      await eventually(async () => page.evaluate(() => !!document.querySelector("[data-wordfinch-line] wordfinch-word")), 8000, "subtitle words");
+      const c = await wordCenter(page, "[data-wordfinch-line]", "天气");
+      await page.mouse.click(c.x, c.y);
+      await eventually(async () => (await popupText(page))?.includes("tiānqì") ?? false, 3000, "popup");
+      await page.keyboard.press("s");
+      await eventually(async () => /saved\./i.test((await popupText(page)) ?? ""), 15_000, "saved after recording");
+      await eventually(async () => (await status()).queued === 0, 30_000, "card sent");
+      // (the YouTube test saved the same word and line: this card is the one without a link)
+      const n = serverNotes().find((x) => x.Word === "天气" && x.SentenceTranslation === "The weather is nice today." && x.Source === "");
+      expect(n).toBeTruthy();
+      expect(n!.Screenshot).toMatch(/<img src=/);
+      expect(n!.Audio).toMatch(/\[sound:/);
+      await ctx.bg({ type: "__saveSettings", patch: { video: { engine: true } } });
+    });
+
     test("the toolbar shows Anki's state", async () => {
       const tb = await ctx.extensionPage("popup.html");
       await tb.waitForSelector("[data-anki-line]");

@@ -103,7 +103,8 @@
     <p class="anki muted" data-anki-line>Anki: {ankiText}
       <button class="mini" title="Sync with Anki now" disabled={anki.state === "syncing" || anki.state === "noHelper"} onclick={syncAnki}>↻</button></p>
   {/if}
-  <p><a href="#options" onclick={(e) => { e.preventDefault(); browser.runtime.openOptionsPage(); }}>Settings</a></p>
+  <p><a href="#options" onclick={(e) => { e.preventDefault(); browser.runtime.openOptionsPage(); }}>Settings</a>
+    · <a href="/player.html" target="_blank" data-open-player>Watch a video file</a></p>
 </main>
 
 <style>

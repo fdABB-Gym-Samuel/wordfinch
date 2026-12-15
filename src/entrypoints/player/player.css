@@ -1,0 +1,13 @@
+:root { color-scheme: dark; --bg: #1e1e2e; --fg: #cdd6f4; --muted: #a6adc8; --line: #45475a; }
+body { margin: 0; padding: 20px 28px; background: var(--bg); color: var(--fg); font: 15px/1.5 sans-serif; }
+h1 { margin: 0 0 4px; font-size: 22px; }
+.muted { color: var(--muted); }
+.picks { display: flex; flex-wrap: wrap; gap: 18px; margin: 10px 0; }
+.picks label { display: flex; flex-direction: column; gap: 4px; }
+[data-player-status]:empty { display: none; }
+[data-player-status] { color: #f9e2af; }
+main { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+#stage { position: relative; flex: 999 1 640px; min-width: 0; background: #000; border-radius: 8px; overflow: hidden; }
+#stage video { display: block; width: 100%; max-height: 78vh; }
+#side { flex: 1 1 340px; min-width: 0; }
+body.dragging { outline: 3px dashed #89b4fa; outline-offset: -8px; }

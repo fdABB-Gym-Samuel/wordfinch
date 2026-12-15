@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Wordfinch player</title>
+  <meta name="manifest.open_in_tab" content="true" />
+  <link rel="stylesheet" href="./player.css" />
+</head>
+<body>
+  <header>
+    <h1>Wordfinch player</h1>
+    <p class="muted">Watch a video file from your computer with Wordfinch's subtitles. Pick the video and its subtitle
+      file (SRT, WebVTT or ASS), or drop them here. Nothing is uploaded.</p>
+    <div class="picks">
+      <label>Video <input type="file" data-pick="video" accept="video/*,audio/*,.mkv" /></label>
+      <label>Subtitles <input type="file" data-pick="subtitles" accept=".srt,.vtt,.ass,.ssa,text/*" /></label>
+      <label>Translation <span class="muted">(optional)</span> <input type="file" data-pick="translation" accept=".srt,.vtt,.ass,.ssa,text/*" /></label>
+    </div>
+    <p data-player-status role="status"></p>
+  </header>
+  <main>
+    <div id="stage"><video controls playsinline></video></div>
+    <aside id="side"></aside>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

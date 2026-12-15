@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Test Show | Netflix</title>
+<style>
+  body { margin: 0; background: #000; }
+  .watch-video { position: relative; width: 800px; height: 450px; }
+  .watch-video video { width: 100%; height: 100%; }
+  .player-timedtext { position: absolute; bottom: 40px; width: 100%; text-align: center; color: #fff; }
+</style></head>
+<body>
+<!-- Stands in for Netflix's player: the parts Wordfinch uses. ?watch=81 (Chinese + English), 82 (Chinese only), 83 (English only) -->
+<div class="watch-video" data-wordfinch-fake="netflix"><div class="watch-video--player-view">
+  <video src="media/test.webm" playsinline></video>
+  <div class="player-timedtext"><span>NETFLIX OWN SUBTITLE</span></div>
+</div></div>
+<script>
+  const video = document.querySelector("video");
+  const track = (language, file, profile, extra = {}) => ({ language, rawTrackType: "subtitles", isNoneTrack: false, isForcedNarrative: false,
+    ttDownloadables: { [profile]: profile.startsWith("webvtt") ? { downloadUrls: { 1: file } } : { urls: [{ url: file }] } }, ...extra });
+  const MOVIES = {
+    81: [track("zh-Hans", "netflix/zh-81.xml", "imsc1.1"), track("en", "netflix/en-81.vtt", "webvtt-lssdh-ios8"),
+      track("zh-Hans", "netflix/zh-82.xml", "imsc1.1", { isForcedNarrative: true }), { language: "off", isNoneTrack: true, ttDownloadables: {} }],
+    82: [track("zh-Hans", "netflix/zh-82.xml", "dfxp-ls-sdh")],
+    83: [track("en", "netflix/en-81.vtt", "webvtt-lssdh-ios8")],
+  };
+  window.__profiles = [];
+  // like Netflix's player: it sends a manifest request (JSON.stringify) and parses the answer (JSON.parse)
+  const loadManifest = (id) => setTimeout(() => {
+    const req = { params: { profiles: ["playready-h264mpl30-dash", "imsc1.1", "dfxp-ls-sdh"], viewableId: id } };
+    window.__profiles = JSON.parse(JSON.stringify(req)).params.profiles;
+    JSON.parse(JSON.stringify({ result: { movieId: id, timedtexttracks: MOVIES[id] } }));
+  }, 300);
+  loadManifest(Number(new URLSearchParams(location.search).get("watch") || 81));
+  // Netflix's player API: seeking goes through it (setting currentTime directly crashes the real player)
+  window.__seeks = [];
+  window.netflix = { appContext: { state: { playerApp: { getAPI: () => ({ videoPlayer: {
+    getAllPlayerSessionIds: () => ["watch-1"],
+    getVideoPlayerBySessionId: () => ({ seek: (ms) => { window.__seeks.push(ms); video.currentTime = ms / 1000; } }),
+  } }) } } } };
+  // the next episode: a new URL without a page load, then its manifest
+  window.__episode = (id) => { history.pushState(null, "", `?watch=${id}`); loadManifest(id); };
+  document.querySelector(".watch-video").addEventListener("click", () => { if (video.paused) video.play(); else video.pause(); });
+</script>
+</body></html>

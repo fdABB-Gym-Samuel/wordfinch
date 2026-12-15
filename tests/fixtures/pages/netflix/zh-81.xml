@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ttp:tickRate="10000000">
+<body><div>
+<p begin="5000000t" end="30000000t" xml:id="subtitle0"><span>我想你们在家里学习中文。</span></p>
+<p begin="30000000t" end="60000000t" xml:id="subtitle1">今天天气很好。</p>
+</div></body></tt>

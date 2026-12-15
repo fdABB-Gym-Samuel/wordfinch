@@ -1,0 +1,68 @@
+// Netflix: text tracks from the playback manifest, via the page-world script
+// (src/entrypoints/netflix-main.content.ts). Its video is DRM-protected: cards get text only.
+import { PageChannel } from "../../video/page-channel";
+import { parseSubtitles } from "../../video/subfile";
+import type { LoadContext, Loaded, VideoSite } from "../../video/site";
+import { parseTtml } from "../../video/ttml";
+import { netflixTracks, pickNetflix, type NetflixTrack } from "./tracks";
+
+const fake = () => import.meta.env.MODE === "test" && !!document.querySelector("[data-wordfinch-fake='netflix']");
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+export class NetflixSite implements VideoSite {
+  id = "netflix" as const;
+  name = "Netflix";
+  css = ".player-timedtext { display: none !important; }";
+  screenshot = false;   // DRM: frames and sound can't be captured
+  private page = new PageChannel("wordfinch-nflx");
+
+  static here(): boolean {
+    return location.hostname === "www.netflix.com" || fake();
+  }
+
+  current(): string | null {
+    return /^\/watch\/(\d+)/.exec(location.pathname)?.[1] ?? (fake() ? new URLSearchParams(location.search).get("watch") : null);
+  }
+
+  watch(on: { changed(): void; leaving(): void }, signal: AbortSignal): void {
+    // the next episode comes without a page load
+    let last = this.current();
+    const poll = setInterval(() => { const now = this.current(); if (now !== last) { last = now; on.changed(); } }, 400);
+    signal.addEventListener("abort", () => clearInterval(poll));
+  }
+
+  player() {
+    return document.querySelector<HTMLElement>(".watch-video--player-view") ?? document.querySelector<HTMLElement>("[data-uia='player']")
+      ?? document.querySelector<HTMLElement>(".watch-video");
+  }
+  video() { return this.player()?.querySelector("video") ?? null; }
+  seek(t: number) { void this.page.ask("seek", { t }).catch((e) => console.warn(`wordfinch (Netflix): couldn't seek: ${e}`)); }
+  link(t: number) { return `https://www.netflix.com/watch/${this.current() ?? ""}?t=${Math.floor(t)}`; }
+  destroy() { this.page.destroy(); }
+
+  private async file(track: NetflixTrack) {
+    const body = str((await this.page.ask("subtitle", { url: track.url }, 15_000)).body);
+    return track.format === "webvtt" ? parseSubtitles(body) : parseTtml(body);
+  }
+
+  async load({ wanted, stale, translation: tl, log }: LoadContext): Promise<Loaded | null> {
+    let info: Record<string, unknown> | null = null;
+    for (let i = 0; i < 75 && !stale(); i++) {   // the player loads its manifest as playback starts
+      const d = await this.page.ask("tracks", { movieId: wanted }).catch(() => null);
+      if (d && !d.pending) { info = d; break; }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    if (stale()) return null;
+    if (!info) { log("no subtitle list from the player"); return null; }
+    const tracks = netflixTracks(info.tracks);
+    log(`tracks: ${tracks.map((t) => `${t.language} (${t.kind}, ${t.format})`).join(", ") || "none"}`);
+    const pick = pickNetflix(tracks, tl);
+    if (!pick) return null;
+    const lines = await this.file(pick.track);
+    if (stale()) return null;
+    const translation = pick.translation ? await this.file(pick.translation).catch(() => []) : [];
+    if (stale()) return null;
+    log(`${lines.length} lines`);
+    return { lines, translation, lang: pick.lang, trackLang: pick.track.language, videoId: wanted, title: str(info.title) };
+  }
+}

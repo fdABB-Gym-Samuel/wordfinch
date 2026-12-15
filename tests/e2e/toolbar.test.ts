@@ -28,6 +28,16 @@ forEachBrowser((name) => {
   };
   const text = (p: Page, sel: string) => p.$eval(sel, (e) => (e as HTMLElement).innerText);
 
+  test("links to the player for video files", async () => {
+    const page = await ready();
+    const tb = await toolbarFor(page);
+    const href = await tb.$eval("[data-open-player]", (a) => (a as HTMLAnchorElement).href);
+    expect(href).toMatch(/^(chrome|moz)-extension:\/\/[^/]+\/player\.html$/);
+    const player = await ctx.extensionPage("player.html");
+    expect(await player.$$eval("input[data-pick]", (els) => els.length)).toBe(3);
+    await player.close();
+  });
+
   test("shows the page's score", async () => {
     await ctx.bg({ type: "setStatus", lang: "zh", changes: { 我: "known" } });
     const page = await ready();
