@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { AnkiLink, type NativePort } from "../../src/core/anki-link";
+import { AnkiLink, HELPER_FORBIDDEN, type NativePort } from "../../src/core/anki-link";
 
 /** A fake native port: replies through `answer`, can be disconnected. */
 function fakePort(answer: (msg: { id: number; cmd: string; args: unknown }) => unknown) {
@@ -95,4 +95,12 @@ test("closes when idle, never while a request is pending", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("a helper that doesn't allow this extension id is a helper to update, not a missing one", async () => {
+  let port: ReturnType<typeof fakePort> | null = null;
+  const link = new AnkiLink(() => (port = fakePort(() => undefined)));
+  const pending = link.request("version");
+  port!.drop("Access to the specified native messaging host is forbidden.");
+  await expect(pending).rejects.toThrow(HELPER_FORBIDDEN);
 });

@@ -11,7 +11,10 @@ export interface NativePort {
 
 interface Pending { resolve(v: unknown): void; reject(e: Error): void; timer: ReturnType<typeof setTimeout> }
 
-const NOT_INSTALLED = /not found|no such native application|access to the specified native messaging host is forbidden/i;
+const NOT_INSTALLED = /not found|no such native application/i;
+/** The helper is there but doesn't list this extension's id (e.g. a store copy and an older helper). */
+const FORBIDDEN = /forbidden/i;
+export const HELPER_FORBIDDEN = "this wordfinch-helper doesn't know this copy of Wordfinch; please update it";
 
 /** Requests to the helper over one native port, reconnecting on the next request after it goes away. */
 export class AnkiLink {
@@ -74,7 +77,7 @@ export class AnkiLink {
       if (this.port !== port) return;
       this.port = null;
       const why = port.error?.message ?? "";
-      this.fail(NOT_INSTALLED.test(why) ? "helper not installed" : why || "the helper stopped");
+      this.fail(NOT_INSTALLED.test(why) ? "helper not installed" : FORBIDDEN.test(why) ? HELPER_FORBIDDEN : why || "the helper stopped");
     });
     return port;
   }

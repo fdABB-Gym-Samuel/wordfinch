@@ -144,3 +144,43 @@ def test_helper_version_matches_the_extension():
     from wordfinch_helper import __version__
     package = json.loads((Path(__file__).parent.parent.parent / "package.json").read_text())
     assert __version__ == package["version"]
+
+
+def test_a_folder_build_is_registered_where_it_is(tmp_path):
+    """Windows ships a folder (installed by its setup program): nothing is copied, the manifests point at it."""
+    exe = tmp_path / "Local/wordfinch/helper/wordfinch-helper.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"MZ")
+    reg = FakeRegistry()
+    p = install.plan("win32", tmp_path, {"LOCALAPPDATA": str(tmp_path / "Local")}, program=exe)
+    install.place_program(p, frozen=True, python="unused", onedir=True)
+    install.apply(p, registry=reg)
+    assert p.target == exe
+    assert _manifest(tmp_path / "Local/wordfinch/wordfinch-chromium.json")["path"] == str(exe)
+    assert not (tmp_path / "Local/wordfinch/wordfinch-helper.exe").exists()
+
+
+def test_a_failed_copy_leaves_nothing_behind(tmp_path, monkeypatch):
+    exe = tmp_path / "dl/wordfinch-helper"
+    exe.parent.mkdir()
+    exe.write_bytes(b"bin")
+    p = install.plan("linux", tmp_path / "home", {}, program=exe)
+
+    def busy(*_):
+        raise PermissionError("in use")
+    monkeypatch.setattr(install.os, "replace", busy)
+    with pytest.raises(PermissionError):
+        install.place_program(p, frozen=True, python="unused")
+    assert list(p.target.parent.iterdir()) == []
+
+
+def test_librewolf_on_macos_and_windows_and_chrome_always(tmp_path):
+    support = tmp_path / "Library/Application Support"
+    (support / "BraveSoftware/Brave-Browser").mkdir(parents=True)
+    p = install.plan("darwin", tmp_path, {}, program=Path("/p"))
+    files = {str(m[2].relative_to(support)) for m in p.manifests}
+    assert "LibreWolf/NativeMessagingHosts/wordfinch.json" in files
+    assert "Google/Chrome/NativeMessagingHosts/wordfinch.json" in files      # not installed yet, but may be later
+    assert "BraveSoftware/Brave-Browser/NativeMessagingHosts/wordfinch.json" in files
+    win = install.plan("win32", tmp_path, {"LOCALAPPDATA": str(tmp_path / "L")}, program=Path("/p.exe"))
+    assert any(k == r"Software\LibreWolf\NativeMessagingHosts\wordfinch" for k, _ in win.keys)

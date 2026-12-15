@@ -56,6 +56,8 @@ test("word statuses: guessed Word fields (any language), configured note types, 
   await link.request("configure", { noteTypes: [{ noteType: "Spanish", field: "Front", lang: "es" }], knownInterval: 21 });
   const r = await link.request("wordStatuses", { offset: 0, limit: 5000 });
   expect(r).toEqual({ words: { "": { chat: "known", chien: "learning", oiseau: "learning" }, es: { perro: "known" } }, next: null });
+  // without cardsInfo, which makes Anki render every card's question and answer
+  expect(anki.state.calls).not.toContain("cardsInfo");
 });
 
 test("addNote: creates the note type and deck once, stores media, bolds the word, adds each card once", async () => {
@@ -80,6 +82,14 @@ test("addNote: creates the note type and deck once, stores media, bolds the word
   const r2 = await link.request<{ duplicate: boolean }>("addNote", { deck: "Spanish::wordfinch", fields, media: [], cardId: "uid-2" });
   expect(r2.duplicate).toBe(true);
   expect(anki.state.calls.filter((a) => a === "createModel")).toHaveLength(1);
+});
+
+test("Anki that doesn't answer (a dialog open, busy) times out instead of hanging the sync", async () => {
+  const hang = (_u: unknown, init?: RequestInit) => new Promise<Response>((_, reject) =>
+    init?.signal?.addEventListener("abort", () => reject(new DOMException("timed out", "TimeoutError"))));
+  const link = createAnkiConnect({ url: async () => "http://127.0.0.1:8765", fetch: hang as typeof fetch, timeoutMs: 50,
+    added: { get: async () => undefined, set: async () => {} } });
+  await expect(link.request("wordStatuses", {})).rejects.toThrow(/didn't answer/);
 });
 
 test("the helper's commands that need AnkiWeb aren't there", async () => {

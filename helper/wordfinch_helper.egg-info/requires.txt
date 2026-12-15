@@ -1,7 +1,0 @@
-anki==26.09.4
-
-[build]
-pyinstaller>=6.11
-
-[test]
-pytest

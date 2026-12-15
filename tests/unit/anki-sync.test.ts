@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
+import { HELPER_FORBIDDEN } from "../../src/core/anki-link";
 import { createAnkiSync } from "../../src/core/anki-sync";
 import type { TabMessage } from "../../src/core/messages";
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from "../../src/core/settings";
@@ -238,4 +239,9 @@ test("logging in with an old helper says so instead of 'logged out'", async () =
   const h = fakeHelper({ version: new Error("unknown command 'version'") });
   expect((await make(h).login("u", "p")).state).toBe("oldHelper");
   expect(h.calls.some((c) => c.cmd === "login")).toBe(false);
+});
+
+test("a helper that doesn't know this copy of Wordfinch asks for an update", async () => {
+  const h = fakeHelper({ version: new Error(HELPER_FORBIDDEN) });
+  expect((await make(h).sync()).state).toBe("oldHelper");
 });

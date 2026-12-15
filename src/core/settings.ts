@@ -91,6 +91,8 @@ const ENUMS: Record<string, readonly string[]> = {
   "anki.via": ["helper", "ankiconnect"],
 };
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
+/** AnkiConnect runs on this computer; cards (sentences, screenshots, audio) are never sent elsewhere. */
+const LOCAL_URL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?(\/[^@\s]*)?$/;
 const isColorPath = (p: string) => p.startsWith("theme.colors.") || p.startsWith("statusColors.") || p === "readings.classColors";
 const nullable = (p: string) => p.startsWith("statusColors.");
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -119,6 +121,10 @@ function mergeValue(base: unknown, value: unknown, path: string, errors: string[
       && value.x >= 0 && value.x <= 1 && value.y >= 0 && value.y <= 1;
     if (!ok) { errors.push(`${path}: expected { x, y } between 0 and 1, or null`); return base; }
     return { x: value.x, y: value.y };
+  }
+  if (path === "anki.ankiConnectUrl" && (typeof value !== "string" || !LOCAL_URL.test(value))) {
+    errors.push(`${path}: expected an http:// address on this computer (127.0.0.1, localhost or [::1])`);
+    return base;
   }
   if ((path === "anki.syncMinutes" || path === "anki.knownInterval")
       && (typeof value !== "number" || !Number.isInteger(value) || value < 1)) {

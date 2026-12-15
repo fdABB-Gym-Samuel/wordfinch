@@ -10,17 +10,19 @@ import type { AnkiLinkLike } from "./anki-sync";
 export const ANKI_CLOSED = "Anki isn't open (or the AnkiConnect add-on isn't installed in it)";
 export const ANKICONNECT_URL = "http://127.0.0.1:8765";
 const GUESSED_FIELDS = ["Word", "Hanzi", "Simplified"];
-const CHUNK = 500;   // cards per cardsInfo request
+const CHUNK = 500;   // notes per notesInfo request
 
 export interface AnkiConnectDeps {
   url(): Promise<string>;
   fetch: typeof fetch;
+  /** How long Anki may take per request (default a minute; asking permission waits for the user, 3 minutes). */
+  timeoutMs?: number;
   /** Card uid → note id, kept between restarts so a card is never added twice. */
   added: { get(uid: string): Promise<number | undefined>; set(uid: string, noteId: number): Promise<void> };
 }
 
 interface NoteTypeMapping { noteType: string; field: string; lang?: string }
-interface CardInfo { type: number; queue: number; interval: number; fields: Record<string, { value: string }> }
+interface NoteInfo { noteId?: number; fields?: Record<string, { value: string }> }
 
 export function createAnkiConnect(deps: AnkiConnectDeps): AnkiLinkLike {
   let noteTypes: NoteTypeMapping[] = [];
@@ -28,9 +30,13 @@ export function createAnkiConnect(deps: AnkiConnectDeps): AnkiLinkLike {
 
   async function call<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
     let res: Response;
+    const ms = deps.timeoutMs ?? (action === "requestPermission" ? 180_000 : 60_000);
     try {
-      res = await deps.fetch(await deps.url(), { method: "POST", body: JSON.stringify({ action, version: 6, params }) });
-    } catch {
+      res = await deps.fetch(await deps.url(), { method: "POST", body: JSON.stringify({ action, version: 6, params }), signal: AbortSignal.timeout(ms) });
+    } catch (e) {
+      if (e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError")) {
+        throw new Error("Anki didn't answer in time (is a window open in Anki?)");
+      }
       throw new Error(ANKI_CLOSED);
     }
     if (res.status === 403) throw new Error("Anki didn't allow Wordfinch: press “Sync now” and allow it in the window Anki shows");
@@ -50,14 +56,20 @@ export function createAnkiConnect(deps: AnkiConnectDeps): AnkiLinkLike {
       const field = configured?.field ?? GUESSED_FIELDS.find((f) => names.includes(f));
       if (!field) continue;
       const lang = configured?.lang ?? "";   // "": whichever installed language has the word
-      const ids = await call<number[]>("findCards", { query: `"note:${quote(model)}" -is:new` });
+      // Note searches and notesInfo, not cardsInfo: AnkiConnect runs on Anki's main thread, and
+      // cardsInfo renders every card. Same rules as the helper: known if a card is in review with
+      // an interval of knownInterval days or more; learning if a card was studied and isn't suspended.
+      const note = `"note:${quote(model)}"`;
+      const known = new Set(await call<number[]>("findNotes", { query: `${note} is:review prop:ivl>=${knownInterval}` }));
+      const studied = await call<number[]>("findNotes", { query: `${note} -is:new -is:suspended` });
+      const ids = [...new Set([...known, ...studied])];
       const best: Record<string, "known" | "learning"> = {};
       for (let i = 0; i < ids.length; i += CHUNK) {
-        for (const c of await call<CardInfo[]>("cardsInfo", { cards: ids.slice(i, i + CHUNK) })) {
-          const word = cleanField(c.fields[field]?.value ?? "");
-          if (!word) continue;
-          if (c.type === 2 && c.interval >= knownInterval) best[word] = "known";
-          else if (c.type !== 0 && c.queue !== -1 && best[word] !== "known") best[word] = "learning";
+        for (const n of await call<NoteInfo[]>("notesInfo", { notes: ids.slice(i, i + CHUNK) })) {
+          const word = cleanField(n.fields?.[field]?.value ?? "");
+          if (!word || n.noteId === undefined) continue;
+          if (known.has(n.noteId)) best[word] = "known";
+          else if (best[word] !== "known") best[word] = "learning";
         }
       }
       if (Object.keys(best).length) Object.assign((out[lang] ??= {}), best);

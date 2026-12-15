@@ -271,16 +271,18 @@ the [latest release](https://github.com/fdABB-Gym-Samuel/wordfinch/releases/late
 
 | System | File |
 |---|---|
-| Windows (also on ARM) | `wordfinch-helper-windows-x64.exe` |
+| Windows (also on ARM) | `wordfinch-helper-windows-x64.exe` (a setup program) |
 | macOS, Apple Silicon / Intel | `wordfinch-helper-macos-arm64.zip` / `-macos-x64.zip` |
 | Linux x86-64 / ARM64 | `wordfinch-helper-linux-x64` / `-linux-arm64` |
 
-Each is one self-contained program (Python and Anki's library inside, about
-30 MB). Opened once, it copies itself to a fixed place and registers itself with
-Firefox, LibreWolf, Chrome, Chromium, Edge, Brave and Vivaldi, for your user only
-(no administrator rights). Wordfinch isn't paid-signed, so:
+Each is self-contained (Python and Anki's library inside, about 30 MB). On macOS
+and Linux it's one program: opened once, it copies itself to a fixed place. On
+Windows it's a setup program. Either way it registers itself with Firefox,
+LibreWolf, Chrome, Chromium, Edge, Brave and Vivaldi, for your user only (no
+administrator rights). Wordfinch isn't paid-signed, so:
 
-- **Windows:** SmartScreen says "Windows protected your PC": *More info* → *Run anyway*.
+- **Windows:** SmartScreen says "Windows protected your PC": *More info* → *Run anyway*,
+  then *Install*. Uninstall it under *Settings → Apps*.
 - **macOS:** unzip, double-click `wordfinch-helper.command`; macOS refuses to check
   the developer. *System Settings → Privacy & Security → Open Anyway*.
 - **Linux:** `chmod +x wordfinch-helper-linux-x64 && ./wordfinch-helper-linux-x64 install`.
@@ -290,12 +292,12 @@ Where it goes, and where your collection is kept:
 
 | | Program | Collection and sync key |
 |---|---|---|
-| Windows | `%LOCALAPPDATA%\wordfinch\wordfinch-helper.exe` | `%LOCALAPPDATA%\wordfinch` |
+| Windows | `%LOCALAPPDATA%\wordfinch\helper\wordfinch-helper.exe` | `%LOCALAPPDATA%\wordfinch` |
 | macOS | `~/Library/Application Support/wordfinch/bin/wordfinch-helper` | `~/Library/Application Support/wordfinch` |
 | Linux | `~/.local/bin/wordfinch-helper` | `~/.local/share/wordfinch` |
 
-`wordfinch-helper uninstall` removes the program and its registrations; the
-collection stays. A newer Wordfinch that needs a newer helper says so in its
+`wordfinch-helper uninstall` (on Windows: *Settings → Apps*) removes the program
+and its registrations; the collection stays. A newer Wordfinch that needs a newer helper says so in its
 settings; open the new download the same way.
 
 **With Nix (Home Manager):**

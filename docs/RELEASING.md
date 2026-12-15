@@ -6,8 +6,14 @@ GitHub Actions does the building (free on public repositories):
   and the helper's tests on Linux, macOS and Windows.
 - **Release** (`.github/workflows/release.yml`), on a `v*` tag: wordfinch-helper for
   Linux (x64, arm64), macOS (arm64, x64) and Windows (x64), each smoke-tested (started
-  as a browser starts it, then installed and uninstalled), plus the store zips and
-  `SHA256SUMS`, in a **draft** GitHub release.
+  as a browser starts it, then installed and uninstalled; on Windows also the setup
+  program, silently), plus the store zips and `SHA256SUMS`, in a **draft** GitHub release.
+  Linux and macOS get a one-file program; Windows a folder build in an Inno Setup
+  installer (`helper/windows/installer.iss`), because a one-file program unpacks itself
+  to a temp folder on every start, which antivirus scanners slow down and distrust.
+
+Publish the first release before submitting to the stores: until then the
+settings' download button finds nothing.
 
 ## Cutting a release
 

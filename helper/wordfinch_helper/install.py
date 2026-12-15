@@ -23,6 +23,7 @@ DESCRIPTION = "wordfinch: Anki for the wordfinch browser extension"
 # Chromium-family browsers: their config folder (relative to the platform's base).
 LINUX_CHROMIUM = [("Google Chrome", "google-chrome"), ("Chromium", "chromium"), ("Brave", "BraveSoftware/Brave-Browser"),
                   ("Microsoft Edge", "microsoft-edge"), ("Vivaldi", "vivaldi")]
+MAC_FIREFOX = [("Firefox", "Mozilla/NativeMessagingHosts"), ("LibreWolf", "LibreWolf/NativeMessagingHosts")]
 MAC_CHROMIUM = [("Google Chrome", "Google/Chrome"), ("Chromium", "Chromium"), ("Brave", "BraveSoftware/Brave-Browser"),
                 ("Microsoft Edge", "Microsoft Edge"), ("Vivaldi", "Vivaldi")]
 LINUX_FIREFOX = [("Firefox", ".mozilla/native-messaging-hosts"), ("LibreWolf", ".librewolf/native-messaging-hosts")]
@@ -30,7 +31,8 @@ LINUX_FIREFOX = [("Firefox", ".mozilla/native-messaging-hosts"), ("LibreWolf", "
 WIN_KEYS = [("Firefox", "firefox", r"Software\Mozilla\NativeMessagingHosts\wordfinch"),
             ("Google Chrome, Brave, Vivaldi", "chromium", r"Software\Google\Chrome\NativeMessagingHosts\wordfinch"),
             ("Microsoft Edge", "chromium", r"Software\Microsoft\Edge\NativeMessagingHosts\wordfinch"),
-            ("Chromium", "chromium", r"Software\Chromium\NativeMessagingHosts\wordfinch")]
+            ("Chromium", "chromium", r"Software\Chromium\NativeMessagingHosts\wordfinch"),
+            ("LibreWolf", "firefox", r"Software\LibreWolf\NativeMessagingHosts\wordfinch")]
 
 
 @dataclass
@@ -61,7 +63,8 @@ def plan(platform: str, home: Path, env: dict, program: Path) -> Plan:
     if platform == "darwin":
         support = home / "Library" / "Application Support"
         p = Plan(platform, program, support / "wordfinch" / "bin" / "wordfinch-helper")
-        p.manifests.append(("Firefox", "firefox", support / "Mozilla/NativeMessagingHosts/wordfinch.json"))
+        for browser, folder in MAC_FIREFOX:
+            p.manifests.append((browser, "firefox", support / folder / "wordfinch.json"))
         browsers = MAC_CHROMIUM
         root = support
     else:
@@ -71,25 +74,33 @@ def plan(platform: str, home: Path, env: dict, program: Path) -> Plan:
                 p.manifests.append((browser, "firefox", home / folder / "wordfinch.json"))
         browsers = LINUX_CHROMIUM
         root = Path(env.get("XDG_CONFIG_HOME") or home / ".config")
-    found = [(b, f) for b, f in browsers if (root / f).is_dir()] or browsers[:2]   # none yet: Chrome and Chromium
+    # Chrome and Chromium always (they may be installed later), the others where they are
+    found = [(b, f) for i, (b, f) in enumerate(browsers) if i < 2 or (root / f).is_dir()]
     for browser, folder in found:
         p.manifests.append((browser, "chromium", root / folder / "NativeMessagingHosts" / "wordfinch.json"))
     return p
 
 
-def place_program(p: Plan, frozen: bool, python: str) -> None:
-    """Put the program at p.target: a copy of the built binary, or a launcher for this Python."""
+def place_program(p: Plan, frozen: bool, python: str, onedir: bool = False) -> None:
+    """Put the program at p.target: a copy of the one-file binary, or a launcher for this Python.
+    A folder build (Windows, put in place by its setup program) is registered where it is."""
+    if frozen and onedir:
+        p.target = p.program
+        return
     p.target.parent.mkdir(parents=True, exist_ok=True)
     if frozen:
         if p.program.resolve() != p.target.resolve():
             tmp = p.target.with_name(p.target.name + ".new")
-            shutil.copyfile(p.program, tmp)
-            os.replace(tmp, p.target)
+            try:
+                shutil.copyfile(p.program, tmp)
+                os.replace(tmp, p.target)
+            finally:
+                tmp.unlink(missing_ok=True)
     else:
         source = str(Path(__file__).resolve().parent.parent)
         if p.platform == "win32":
             p.target = p.target.with_suffix(".bat")
-            p.target.write_text(f'@echo off\r\nset "PYTHONPATH={source};%PYTHONPATH%"\r\n"{python}" -m wordfinch_helper %*\r\n')
+            p.target.write_text(f'@echo off\r\nset "PYTHONPATH={source};%PYTHONPATH%"\r\n"{python}" -m wordfinch_helper %*\r\n', newline="")
         else:
             p.target.write_text("#!/bin/sh\n"
                                 f"export PYTHONPATH=\"{source}${{PYTHONPATH:+:$PYTHONPATH}}\"   # the browser starts this without your shell\n"
@@ -120,7 +131,7 @@ def remove(p: Plan, registry) -> None:
     for key, _ in p.keys:
         registry.delete(key)
     for target in (p.target, p.target.with_suffix(".bat")):
-        if target.exists() and target.resolve() != Path(sys.executable).resolve():
+        if target.exists() and target.resolve() != Path(sys.executable).resolve() and target != p.program:
             target.unlink()
 
 
@@ -143,14 +154,22 @@ class WindowsRegistry:
 def run(uninstall: bool = False) -> int:
     """`wordfinch-helper install` / `uninstall` for this user."""
     frozen = bool(getattr(sys, "frozen", False))
+    # PyInstaller: a folder build unpacks next to the program (_internal), a one-file build to a temp folder
+    onedir = frozen and Path(getattr(sys, "_MEIPASS", "")).parent == Path(sys.executable).parent
     p = plan(sys.platform, Path.home(), dict(os.environ), Path(sys.executable if frozen else __file__))
+    if onedir:
+        p.target = p.program
     registry = WindowsRegistry() if sys.platform == "win32" else None
     if uninstall:
-        remove(p, registry)
+        try:
+            remove(p, registry)
+        except PermissionError:
+            print(f"Couldn't remove {p.target}: it's running. Close your browsers and try again.", file=sys.stderr)
+            return 1
         print("wordfinch-helper removed. Your collection and AnkiWeb login are kept in", data_dir_for(sys.platform, Path.home(), dict(os.environ)))
         return 0
     try:
-        place_program(p, frozen, sys.executable)
+        place_program(p, frozen, sys.executable, onedir=onedir)
     except PermissionError:
         print(f"Couldn't replace {p.target}: it's running. Close your browsers and try again.", file=sys.stderr)
         return 1

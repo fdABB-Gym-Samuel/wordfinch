@@ -22,12 +22,14 @@
   {/if}
   {#if dl}
     <p><a class="button primary" href={dl.url} data-helper-link>Download wordfinch-helper for {dl.os === "macos" ? "macOS" : dl.os === "windows" ? "Windows" : "Linux"}</a>
-      <span class="muted small">{dl.file}, about 30 MB</span></p>
+      <span class="muted small">{dl.file}, about 30 MB ·
+        <a href="{REPOSITORY}/releases" target="_blank" rel="noreferrer">all downloads</a></span></p>
     <ol>
       {#if dl.os === "windows"}
-        <li>Open the downloaded file. Windows warns that it's from an unknown publisher (Wordfinch is free and
-          not paid-signed): click <em>More info</em>, then <em>Run anyway</em>.</li>
-        <li>A window lists the browsers it set itself up for. Press Enter to close it. You can delete the download.</li>
+        <li>Open the downloaded setup program. Windows warns that it's from an unknown publisher (Wordfinch is free
+          and not paid-signed): click <em>More info</em>, then <em>Run anyway</em>.</li>
+        <li>Click <em>Install</em>. It installs for you only (no administrator rights) and sets itself up for your
+          browsers; remove it under <em>Settings → Apps</em>. You can delete the download.</li>
       {:else if dl.os === "macos"}
         <li>Open the downloaded zip (Safari unzips it for you) and double-click <code>wordfinch-helper.command</code>.</li>
         <li>macOS says it can't check the developer (Wordfinch is free and not paid-signed). Click <em>Done</em>, open

@@ -50,6 +50,15 @@ test("anki settings defaults and validation", () => {
   expect(mergeSettings(DEFAULT_SETTINGS, { anki: { noteTypes: [{ noteType: "V", field: "W" }] } }).settings.anki.noteTypes[0].lang).toBe("");
   expect(mergeSettings(DEFAULT_SETTINGS, { anki: { via: "ankiconnect" } }).settings.anki.via).toBe("ankiconnect");
   expect(mergeSettings(DEFAULT_SETTINGS, { anki: { via: "anki" } }).errors).toHaveLength(1);
+  // AnkiConnect only on this computer: cards (sentences, screenshots, audio) never go elsewhere
+  for (const ok of ["http://127.0.0.1:8765", "http://localhost:8766/", "http://[::1]:8765", "http://127.0.0.1:41234/__ankiconnect"]) {
+    expect(mergeSettings(DEFAULT_SETTINGS, { anki: { ankiConnectUrl: ok } }).errors).toEqual([]);
+  }
+  for (const bad of ["http://example.com:8765", "https://127.0.0.1.evil.com/", "http://127.0.0.1@evil.com/", "file:///x"]) {
+    const r = mergeSettings(DEFAULT_SETTINGS, { anki: { ankiConnectUrl: bad } });
+    expect(r.errors).toHaveLength(1);
+    expect(r.settings.anki.ankiConnectUrl).toBe("http://127.0.0.1:8765");
+  }
 });
 
 test("video settings defaults and validation", () => {

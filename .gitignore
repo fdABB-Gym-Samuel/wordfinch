@@ -7,3 +7,6 @@ tests/fixtures/pages/packs/
 result
 dist/
 __pycache__/
+*.egg-info/
+helper/build/
+helper/out/

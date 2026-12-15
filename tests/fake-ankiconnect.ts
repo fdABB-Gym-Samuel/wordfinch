@@ -15,6 +15,7 @@ export function fakeAnkiConnect(opts: { models?: Record<string, string[]>; cards
   const state = { running: true, allow: opts.allow ?? true, requireKey: opts.requireKey ?? false, permissionRequests: 0, calls: [] as string[] };
   let nextId = 1;
 
+  const wrap = (f: Record<string, string>) => Object.fromEntries(Object.entries(f).map(([k, v], order) => [k, { value: v, order }]));
   const noteQuery = (q: string) => /"note:((?:\\.|[^"\\])*)"/.exec(q)?.[1].replace(/\\(.)/g, "$1");
 
   function act(action: string, p: Record<string, unknown>): unknown {
@@ -55,11 +56,25 @@ export function fakeAnkiConnect(opts: { models?: Record<string, string[]>; cards
       case "findNotes": {
         const q = p.query as string;
         const model = noteQuery(q);
+        // studied cards' notes (each fake card is its own note): Anki's card searches
+        const ivl = /prop:ivl>=(\d+)/.exec(q);
+        if (q.includes("is:review") || q.includes("-is:new")) {
+          return cards.filter((c) => c.model === model
+            && (!q.includes("is:review") || c.type === 2)
+            && (!ivl || c.interval >= Number(ivl[1]))
+            && (!q.includes("-is:new") || c.type !== 0)
+            && (!q.includes("-is:suspended") || c.queue !== -1)).map((c) => c.id);
+        }
         const word = /"Word:((?:\\.|[^"\\])*)"/.exec(q)?.[1].replace(/\\(.)/g, "$1");
         return notes.filter((n) => n.model === model && (word === undefined || n.fields.Word === word)).map((n) => n.id);
       }
       case "notesInfo":
-        return (p.notes as number[]).map((id) => notes.find((n) => n.id === id)).map((n) => (n ? { noteId: n.id, modelName: n.model } : {}));
+        return (p.notes as number[]).map((id) => {
+          const n = notes.find((x) => x.id === id);
+          if (n) return { noteId: n.id, modelName: n.model, fields: wrap(n.fields) };
+          const c = cards.find((x) => x.id === id);
+          return c ? { noteId: c.id, modelName: c.model, fields: wrap(c.fields) } : {};
+        });
       case "addNote": {
         const n = p.note as { deckName: string; modelName: string; fields: Record<string, string>; tags?: string[] };
         const m = models.get(n.modelName);

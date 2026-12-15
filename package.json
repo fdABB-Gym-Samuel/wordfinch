@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.9.0",
   "scripts": {
     "data": "node scripts/build-zh-data.ts",
     "build": "wxt build -b firefox --mv3 && wxt build -b chrome",
