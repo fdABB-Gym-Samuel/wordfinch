@@ -39,7 +39,14 @@
   // The player's caption state, like YouTube's (glean must put it back as it found it).
   window.__captions = null;
   player.loadModule = (m) => { if (m === "captions" && !window.__captions) window.__captions = {}; };
-  player.unloadModule = (m) => { if (m === "captions") window.__captions = null; };
+  // Like the real player: switching captions off cancels caption downloads still running.
+  const inFlight = new Set();
+  player.unloadModule = (m) => {
+    if (m !== "captions") return;
+    window.__captions = null;
+    for (const x of inFlight) x.abort();
+    inFlight.clear();
+  };
   player.getOption = (mod, opt) => (mod === "captions" && opt === "track" ? (window.__captions || {}) : undefined);
   // Like the real player: choosing a track downloads it, with a token only the player has.
   player.setOption = (mod, opt, val) => {
@@ -51,9 +58,15 @@
     const tl = val.translationLanguage && val.translationLanguage.languageCode;
     const url = t.baseUrl + "&fmt=json3&pot=PLAYER-TOKEN" + (tl ? "&tlang=" + tl + "&from=player" : "");
     window.__requests.push(url);
-    const xhr = new XMLHttpRequest();   // the real player uses XHR
-    xhr.open("GET", url);
-    xhr.send();
+    // the real player loads its caption module first: the download starts a little later
+    setTimeout(() => {
+      if (!window.__captions) return;   // switched off meanwhile
+      const xhr = new XMLHttpRequest();   // the real player uses XHR
+      xhr.open("GET", url);
+      inFlight.add(xhr);
+      xhr.addEventListener("loadend", () => inFlight.delete(xhr));
+      xhr.send();
+    }, 400);
   };
   // Like YouTube's in-page navigation to another video (mobile YouTube doesn't fire yt-navigate-finish).
   window.__navigate = (v, opts = {}) => {
@@ -78,6 +91,8 @@
   }
   // Like YouTube: clicking the player toggles playback.
   player.addEventListener("click", () => { if (video.paused) video.play(); else video.pause(); });
+  // Like YouTube: the first video is announced as a navigation too, a moment after the page loads.
+  setTimeout(() => document.dispatchEvent(new CustomEvent("yt-navigate-finish")), 1500);
   // Like an in-stream ad: same <video>, the player gets "ad-showing".
   window.__ad = (on) => player.classList.toggle("ad-showing", on);
 </script>

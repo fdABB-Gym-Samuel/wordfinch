@@ -79,7 +79,8 @@ export default defineContentScript({
           }
           p?.loadModule?.("captions");
           // a translation too is asked of the player: YouTube refuses translation requests from anywhere else
-          p?.setOption?.("captions", "track", tl ? { languageCode: lang, translationLanguage: { languageCode: tl } } : { languageCode: lang });
+          const languageName = tl ? (new Intl.DisplayNames(["en"], { type: "language" }).of(tl) ?? tl) : "";
+          p?.setOption?.("captions", "track", tl ? { languageCode: lang, translationLanguage: { languageCode: tl, languageName } } : { languageCode: lang });
         }
         post({ type: "enabled", id });
       } else if (type === "restore") {

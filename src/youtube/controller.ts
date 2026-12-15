@@ -143,7 +143,7 @@ export class YouTubeController {
     const old = this.settings;
     this.settings = settings;
     if (old.youtube.enabled !== settings.youtube.enabled || old.youtube.translation !== settings.youtube.translation) {
-      void this.load();
+      void this.load(true);
       return;
     }
     this.place();
@@ -344,11 +344,14 @@ export class YouTubeController {
     return location.pathname === "/watch";
   }
 
-  private async load(): Promise<void> {
+  /** Load glean's subtitles for the video in the URL. A second call for the same video does nothing
+   *  (YouTube announces the first video as a navigation too) unless forced (settings changed). */
+  private async load(force = false): Promise<void> {
+    const wanted = new URLSearchParams(location.search).get("v");
+    if (!force && wanted === this.watched && this.state !== null) return;
     const gen = ++this.generation;
     const stale = () => gen !== this.generation;
     this.teardown();
-    const wanted = new URLSearchParams(location.search).get("v");
     if (wanted !== this.watched) this.hidden = false;   // hiding is for one video
     this.watched = wanted;
     if (!this.settings.youtube.enabled || !this.onWatchPage()) return;
@@ -394,17 +397,20 @@ export class YouTubeController {
       if (tl && !belongs(pick.track.languageCode, tl)) {
         // also through the player: YouTube answers translation requests from anything else with a "Sorry" page
         const own = info.tracks.find((t) => belongs(t.languageCode, tl) && t.kind !== "asr");
+        log(`asking the player for the translation (${tl}, ${own ? "the video's own track" : "YouTube's translation"})`);
         let why = "";
         const got = await (own ? this.bridge.enable(own.languageCode, info.videoId, undefined, 6000)
           : this.bridge.enable(pick.track.languageCode, info.videoId, tl, 6000)).catch((e) => { why = String(e); return null; });
-        if (stale()) return;
+        if (stale()) { log("translation: dropped (another video or reload took over)"); return; }
         translation = got ? parseJson3(got.body) : [];
         log(`translation (${tl}, ${own ? "the video's own track" : "YouTube's translation"}): ${translation.length
           ? `${translation.length} lines`
           : `none (${why || (got?.body ? `unreadable: ${JSON.stringify(got.body.slice(0, 160))}` : "empty")})`}`);
       }
     } finally {
-      await this.bridge.restore();   // YouTube's own captions back as the user had them
+      // YouTube's own captions back as the user had them; not by a load that was taken over (it would
+      // switch captions off under the newer load and cancel its downloads)
+      if (!stale()) await this.bridge.restore();
     }
 
     this.lines = lines;
