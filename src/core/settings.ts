@@ -172,9 +172,17 @@ export async function loadSettings(): Promise<Settings> {
   return r.settings;
 }
 
-/** The parts of the settings set by policy (shown locked in the options page). */
-export function loadManagedSettings(): Promise<Record<string, unknown>> {
-  return managed();
+/** The parts of the settings set by policy (shown locked in the options page), with today's names. */
+export async function loadManagedSettings(): Promise<Record<string, unknown>> {
+  return renamed(await managed()) as Record<string, unknown>;
+}
+
+/** Whether a setting's path (e.g. "video.translationMode") is set by policy, given loadManagedSettings(). */
+export function lockedBy(policy: Record<string, unknown>): (path: string) => boolean {
+  const flatten = (obj: unknown, prefix = ""): string[] =>
+    isObj(obj) ? Object.entries(obj).flatMap(([k, v]) => flatten(v, prefix ? `${prefix}.${k}` : k)) : prefix ? [prefix] : [];
+  const paths = flatten(policy);
+  return (path) => paths.some((p) => p === path || path.startsWith(p + ".") || p.startsWith(path + "."));
 }
 
 /** Merge a patch into the locally stored settings. */

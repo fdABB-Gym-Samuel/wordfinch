@@ -15,7 +15,7 @@ function time(s: string): number {
 /** SRT and WebVTT: blocks with a "start --> end" line, the text after it. */
 function parseCues(text: string): Line[] {
   const lines: Line[] = [];
-  for (const block of text.split(/\n{2,}/)) {
+  for (const block of text.split(/\n[ \t]*\n/)) {
     const rows = block.split("\n");
     const at = rows.findIndex((r) => r.includes("-->"));
     if (at < 0) continue;

@@ -66,4 +66,17 @@ forEachBrowser((name) => {
     await eventually(async () => /language/i.test(await page.evaluate(() => document.querySelector("[data-player-status]")?.textContent ?? "")), 5000, "message");
     expect(await subs(page)).toBeNull();
   });
+
+  test("a new video starts afresh: the last video's translation file doesn't stay", async () => {
+    const page = await ctx.extensionPage("player.html");
+    opened.push(page);
+    await drop(page, "media/test.webm", "local/movie.zh.srt", "local/movie.en.vtt");
+    await watched(page);
+    await drop(page, "media/test.webm", "local/movie.zh.srt");   // the next episode, no translation file for it
+    await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 8000, "line");
+    await new Promise((r) => setTimeout(r, 500));
+    expect((await subs(page))?.translation).toBe("");
+  });
 });

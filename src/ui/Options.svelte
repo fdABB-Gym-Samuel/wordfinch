@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { send } from "../core/messages";
-  import { loadManagedSettings, loadSettings, MOCHA, saveSettings, type CatppuccinColor, type Settings } from "../core/settings";
+  import { lockedBy, loadManagedSettings, loadSettings, MOCHA, saveSettings, type CatppuccinColor, type Settings } from "../core/settings";
   import { STATUSES, type Status } from "../core/types";
   import { LANGUAGES } from "../packs/detect";
   import AnkiSettings from "./AnkiSettings.svelte";
@@ -9,7 +9,7 @@
   import VideoSettings from "./VideoSettings.svelte";
 
   let settings = $state<Settings | null>(null);
-  let managed = $state<string[]>([]);
+  let managed = $state<(path: string) => boolean>(() => false);
   let exportLink = $state<{ href: string; name: string } | null>(null);
   let importMode = $state<"merge" | "replace">("merge");
   let importResult = $state("");
@@ -22,15 +22,11 @@
   const COLORS = Object.keys(MOCHA) as CatppuccinColor[];
   const STATUS_LABEL: Record<Status, string> = { unknown: "Unknown", learning: "Learning", known: "Known", tracked: "Tracked", ignored: "Ignored" };
 
-  function flatten(obj: unknown, prefix = ""): string[] {
-    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return prefix ? [prefix] : [];
-    return Object.entries(obj).flatMap(([k, v]) => flatten(v, prefix ? `${prefix}.${k}` : k));
-  }
-  const locked = (path: string) => managed.some((p) => p === path || path.startsWith(p + ".") || p.startsWith(path + "."));
+  const locked = (path: string) => managed(path);
 
   async function reload() {
     settings = await loadSettings();
-    managed = flatten(await loadManagedSettings());
+    managed = lockedBy(await loadManagedSettings());
   }
   onMount(() => {
     reload();

@@ -72,4 +72,22 @@ forEachBrowser((name) => {
     await page.keyboard.press("x");
     await eventually(async () => /no API key/i.test((await inPopup(page, "[data-explanation]")) ?? ""), 5000, "message");
   });
+
+  test("a page's script clicking the popup's buttons does nothing (no paid call, no status change)", async () => {
+    await ctx.bg({ type: "setAiKey", key: "sk-ant-test-123" });
+    await ctx.bg({ type: "__saveSettings", patch: { ai: { enabled: true } } });
+    const before = (await last())?.count ?? 0;
+    const page = await popupOn("天气");
+    await page.evaluate(() => {
+      const host = Array.from(document.querySelectorAll("*")).find((e) => e.shadowRoot?.querySelector("[data-headword]"))!;
+      (host.shadowRoot!.querySelector("[data-explain]") as HTMLButtonElement).click();
+      (host.shadowRoot!.querySelector("[data-status='known']") as HTMLButtonElement).click();
+      (host.shadowRoot!.querySelector("[data-save]") as HTMLButtonElement).click();
+    });
+    await new Promise((r) => setTimeout(r, 1500));
+    expect((await last())?.count ?? 0).toBe(before);
+    expect(await inPopup(page, "[data-explanation]")).toBeNull();
+    expect(await inPopup(page, "[data-saved]")).toBeNull();
+    expect(await ctx.bg({ type: "listStatus", lang: "zh", status: "known" })).not.toContain("天气");
+  });
 });

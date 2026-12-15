@@ -36,3 +36,8 @@ test("not subtitles: nothing", () => {
   expect(parseSubtitles("hello world")).toEqual([]);
   expect(parseSubtitles("")).toEqual([]);
 });
+
+test("SRT: a 'blank' line holding spaces still separates cues", () => {
+  const srt = "1\n00:00:01,000 --> 00:00:02,000\n一\n   \n2\n00:00:02,000 --> 00:00:03,000\n二\n";
+  expect(parseSubtitles(srt)).toEqual([{ start: 1, end: 2, text: "一" }, { start: 2, end: 3, text: "二" }]);
+});

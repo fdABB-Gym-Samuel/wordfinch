@@ -85,4 +85,12 @@ forEachBrowser((name) => {
     expect(await opts.$eval("body", (e) => (e as HTMLElement).innerText)).toContain("set by your system configuration");
     expect(await opts.$eval("[data-setting='readings.colors']", (e) => (e as HTMLSelectElement).disabled)).toBe(false);
   });
+
+  test("a policy written before other video sites (\"youtube\") locks the video setting", async () => {
+    await ctx.bg({ type: "__managedStub", value: { youtube: { translation: "de" } } });
+    const opts = await options();
+    await opts.waitForSelector("[data-setting='video.translation']");
+    await eventually(async () => opts.$eval("[data-setting='video.translation']", (e) => (e as HTMLSelectElement).disabled), 3000, "locked");
+    expect(await opts.$eval("[data-setting='video.translation']", (e) => (e as HTMLSelectElement).value)).toBe("de");
+  });
 });

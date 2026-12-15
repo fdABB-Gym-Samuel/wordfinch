@@ -415,4 +415,19 @@ forEachBrowser((name) => {
     expect(await page.evaluate(() => (window as unknown as { __firstLook: unknown }).__firstLook)).toEqual({ words: true, rt: true });
     await ctx.bg({ type: "__saveSettings", patch: { readings: { ruby: "off" } } });
   });
+
+  test("a key doesn't change a setting your system configuration locks", async () => {
+    await ctx.bg({ type: "__managedStub", value: { video: { translationMode: "blurred" } } });
+    try {
+      const page = await ready("vid1", 1);
+      const mode = () => page.evaluate(() => (document.querySelector("[data-wordfinch-subs]") as HTMLElement).dataset.mode);
+      await eventually(async () => (await mode()) === "blurred", 3000, "the policy's mode");
+      await page.keyboard.press("e");
+      await eventually(async () => /system configuration/i.test(await page.evaluate(() => document.querySelector("[data-wordfinch-toast]")?.textContent ?? "")), 2000, "says why");
+      await new Promise((r) => setTimeout(r, 800));
+      expect(await mode()).toBe("blurred");
+    } finally {
+      await ctx.bg({ type: "__managedStub", value: null });
+    }
+  });
 });

@@ -35,7 +35,7 @@ export default defineContentScript({
     };
 
     const state = () => (window as unknown as { __INITIAL_STATE__?: {
-      bvid?: string; aid?: number; cid?: number; p?: number; videoData?: { title?: string; pages?: { cid?: number; page?: number }[] };
+      bvid?: string; aid?: number; cid?: number; p?: number; videoData?: { bvid?: string; title?: string; pages?: { cid?: number; page?: number }[] };
     } }).__INITIAL_STATE__;
 
     servePage("wordfinch-bili", {
@@ -43,9 +43,12 @@ export default defineContentScript({
       async tracks(d) {
         const s = state();
         const p = Number(d.p) || 1;
-        const cid = s?.videoData?.pages?.find((x) => x.page === p)?.cid ?? s?.cid;
-        const hit = [...seen].reverse().find((x) => (cid ? x.cid === cid : x.bvid === d.bvid));
-        if (hit) return { cid: hit.cid, title: s?.videoData?.title ?? "", tracks: hit.tracks };
+        const bvid = String(d.bvid ?? "");
+        // the page's state may still describe the last video (it changes after the URL): only its own counts
+        const current = s && (s.bvid ?? s.videoData?.bvid) === bvid ? s : undefined;
+        const cid = current?.videoData?.pages?.find((x) => x.page === p)?.cid ?? (current?.p === p ? current?.cid : undefined);
+        const hit = [...seen].reverse().find((x) => (!x.bvid || x.bvid === bvid) && (cid ? x.cid === cid : x.bvid === bvid));
+        if (hit) return { cid: hit.cid, title: current?.videoData?.title ?? "", tracks: hit.tracks };
         return { pending: true };
       },
       /** A subtitle file (on Bilibili's subtitle server, like the player fetches it). */

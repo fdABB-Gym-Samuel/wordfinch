@@ -73,4 +73,20 @@ forEachBrowser((name) => {
       await ctx.bg({ type: "__saveSettings", patch: { video: { sites: { bilibili: true } } } });
     }
   });
+
+  test("another video (URL first, page state later): its own subtitles, never the last video's", async () => {
+    const page = await watch("bv=BV1test&p=1");
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 10_000, "first video");
+    await page.evaluate(() => (window as unknown as { __video(bv: string): void }).__video("BV2test"));
+    // while the page state still describes the first video, nothing of it is shown again
+    const seen: (string | null)[] = [];
+    for (let i = 0; i < 12; i++) {
+      seen.push((await subs(page))?.line ?? null);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    expect(seen.slice(3)).not.toContain("我想你们在家里学习中文。");
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "发展中国家的经济正在快速增长。", 10_000, "second video");
+  });
 });

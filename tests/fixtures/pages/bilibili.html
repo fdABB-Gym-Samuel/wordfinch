@@ -19,7 +19,8 @@
   // ?bv=BV1test (parts 1 and 2, cids 11 and 12) or ?bv=BVnone (cid 13, no subtitles); ?p= the part
   const q = new URLSearchParams(location.search);
   const bvid = q.get("bv") || "BV1test";
-  const cids = bvid === "BV1test" ? [11, 12] : [13];
+  const CIDS = { BV1test: [11, 12], BV2test: [21], BVnone: [13] };
+  const cids = CIDS[bvid] || [13];
   const partOf = () => Number(new URLSearchParams(location.search).get("p") || 1);
   window.__INITIAL_STATE__ = { bvid, aid: 1, p: partOf(), cid: cids[partOf() - 1],
     videoData: { bvid, title: "测试视频", pages: cids.map((cid, i) => ({ cid, page: i + 1, part: "P" + (i + 1) })) } };
@@ -31,6 +32,15 @@
     history.pushState(null, "", `?bv=${bvid}&p=${p}`);
     Object.assign(window.__INITIAL_STATE__, { p, cid: cids[p - 1] });
     setTimeout(ask, 300);
+  };
+  // another video without a page load: the URL changes first, Bilibili's page state only later
+  window.__video = (bv) => {
+    history.pushState(null, "", `?bv=${bv}&p=1`);
+    setTimeout(() => {
+      Object.assign(window.__INITIAL_STATE__, { bvid: bv, p: 1, cid: CIDS[bv][0],
+        videoData: { bvid: bv, title: "另一个视频", pages: CIDS[bv].map((cid, i) => ({ cid, page: i + 1 })) } });
+      fetch(`/x/player/wbi/v2?aid=2&cid=${CIDS[bv][0]}&bvid=${bv}&w_rid=x`);
+    }, 1200);
   };
   document.querySelector("video").addEventListener("click", (e) => { const v = e.target; if (v.paused) v.play(); else v.pause(); });
 </script>

@@ -14,11 +14,18 @@ const isSubtitle = (f: File) => /\.(srt|vtt|ass|ssa)$/i.test(f.name);
 let videoUrl: string | null = null;
 
 function use(files: Partial<LocalFiles>) {
-  if (files.video) {
+  const newVideo = files.video;
+  if (newVideo) {
+    // another video: its own subtitle files (those of the last one don't belong to it). Subtitles
+    // picked before the first video are kept: they're for it.
+    if (videoUrl) files = { subtitles: null, translation: null, ...files };
+    for (const input of document.querySelectorAll<HTMLInputElement>("input[data-pick='subtitles'], input[data-pick='translation']")) {
+      if (files[input.dataset.pick as keyof LocalFiles] === null) input.value = "";
+    }
     if (videoUrl) URL.revokeObjectURL(videoUrl);
-    videoUrl = URL.createObjectURL(files.video);
+    videoUrl = URL.createObjectURL(newVideo);
     video.src = videoUrl;
-    document.title = `${files.video.name} · Wordfinch player`;
+    document.title = `${newVideo.name} · Wordfinch player`;
   }
   site.setFiles(files);
 }

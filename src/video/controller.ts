@@ -3,7 +3,7 @@
 // popup works on it), and keeps it in step with the video. Sites: src/sites/.
 import { send, type AnalyzedToken } from "../core/messages";
 import { computeScore, type Score } from "../core/score";
-import { saveSettings, type Settings } from "../core/settings";
+import { loadManagedSettings, lockedBy, saveSettings, type Settings } from "../core/settings";
 import type { Status } from "../core/types";
 import { screenshot } from "./capture";
 import { lineAt, type Line } from "./lines";
@@ -121,6 +121,7 @@ export class VideoController {
   private log(msg: string) { console.info(`wordfinch (${this.site.name}): ${msg}`); }
 
   start(): void {
+    void this.refreshLocks();
     addEventListener("keydown", (e) => this.onKey(e), { capture: true, signal: this.abort.signal });
     this.site.watch({
       changed: () => { void this.load(); },
@@ -140,6 +141,7 @@ export class VideoController {
     const old = this.settings;
     // changes made here (keys, dragging) stay until the stored settings have them: the stored ones can
     // lag behind (two quick presses of e) and would undo them for a moment
+    void this.refreshLocks();
     for (const [k, v] of Object.entries(this.mine)) {
       if (JSON.stringify(settings.video[k as keyof Settings["video"]]) === JSON.stringify(v)) delete this.mine[k as keyof Settings["video"]];
     }
@@ -156,11 +158,30 @@ export class VideoController {
     }
   }
 
-  /** Change a video setting here (now) and save it. */
-  private change(patch: Partial<Settings["video"]>, save = true) {
+  /** Change a video setting here (now) and save it. Not one the system configuration sets: then it
+   *  says so and returns false. */
+  private change(patch: Partial<Settings["video"]>, save = true): boolean {
+    if (Object.keys(patch).some((k) => this.locked(`video.${k}`))) {
+      this.toast("Set by your system configuration");
+      return false;
+    }
     Object.assign(this.mine, patch);
     this.settings = { ...this.settings, video: { ...this.settings.video, ...patch } };
     if (save) void saveSettings({ video: patch });
+    return true;
+  }
+
+  /** The translation line showing at t (lines are sorted: a binary search, as long files have many). */
+  private translationAt(t: number): Line | undefined {
+    return this.translation[lineAt(this.translation, t)];
+  }
+
+  /** Paths the system configuration sets (keys and dragging leave them alone). */
+  private locked: (path: string) => boolean = () => false;
+  private async refreshLocks() {
+    this.locked = lockedBy(await loadManagedSettings().catch(() => ({})));
+    // a change made here earlier doesn't hold against a setting the system configuration now sets
+    for (const k of Object.keys(this.mine)) if (this.locked(`video.${k}`)) delete this.mine[k as keyof Settings["video"]];
   }
 
   /** Wordfinch's subtitles are on for this site. */
@@ -197,8 +218,7 @@ export class VideoController {
         break;
       case "q": {
         const on = !this.settings.video.autoPause;
-        this.change({ autoPause: on });
-        this.toast(on ? "Pause after each line: on" : "Pause after each line: off");
+        if (this.change({ autoPause: on })) this.toast(on ? "Pause after each line: on" : "Pause after each line: off");
         break;
       }
       case "h":
@@ -207,7 +227,7 @@ export class VideoController {
         break;
       case "e": {
         const next = MODES[(MODES.indexOf(this.settings.video.translationMode) + 1) % MODES.length];
-        this.change({ translationMode: next });
+        if (!this.change({ translationMode: next })) break;
         if (this.box) this.box.dataset.mode = next;
         this.toast(`Translation: ${next}`);
         break;
@@ -252,6 +272,7 @@ export class VideoController {
   private makeDraggable(grip: HTMLElement, player: HTMLElement) {
     grip.addEventListener("pointerdown", (e) => {
       if (!this.box || e.button !== 0) return;
+      if (this.locked("video.position")) { this.toast("Set by your system configuration"); return; }
       e.preventDefault();
       grip.setPointerCapture(e.pointerId);
       grip.dataset.dragging = "";
@@ -266,15 +287,18 @@ export class VideoController {
         this.change({ position: at(ev) }, false);
         this.place();
       };
+      // a drag the browser cancels (lost capture) ends like a drop, so the place is saved either way
       const up = (ev: PointerEvent) => {
         grip.removeEventListener("pointermove", move);
         grip.removeEventListener("pointerup", up);
+        grip.removeEventListener("pointercancel", up);
         delete grip.dataset.dragging;
         move(ev);
         void saveSettings({ video: { position: this.settings.video.position } });
       };
       grip.addEventListener("pointermove", move);
       grip.addEventListener("pointerup", up);
+      grip.addEventListener("pointercancel", up);
     });
   }
 
@@ -321,7 +345,7 @@ export class VideoController {
     if (!this.video || !this.contains(el) || this.current < 0) return null;
     const line = this.lines[this.current];
     const mid = (line.start + line.end) / 2;
-    const tr = this.translation.find((t) => t.start <= mid && mid < t.end);
+    const tr = this.translationAt(mid);
     const translation = this.settings.video.translationMode === "hidden" ? "" : tr?.text ?? "";   // only a shown translation
     const media: { field: string; name: string; data: string }[] = [];
     const stem = `wordfinch-${this.videoId ?? "video"}-${Math.round(line.start * 1000)}`;
@@ -542,7 +566,7 @@ export class VideoController {
       text.textContent = line.text;
       li.append(time, text);
       const mid = (line.start + line.end) / 2;
-      const tr = this.translation.find((t) => t.start <= mid && mid < t.end);
+      const tr = this.translationAt(mid);
       const t = document.createElement("span");   // also filled in later (in-browser translation)
       t.className = "wordfinch-tr";
       t.dataset.wordfinchUi = "";
@@ -630,7 +654,7 @@ export class VideoController {
     const first = this.lineEl.firstChild;
     if (line && first instanceof Text && this.tokens[i]) this.hooks.preset?.(first, this.tokens[i]);
     const mid = line ? (line.start + line.end) / 2 : -1;
-    const tr = line ? this.translation.find((t) => t.start <= mid && mid < t.end) : undefined;
+    const tr = line ? this.translationAt(mid) : undefined;
     this.trEl.textContent = tr ? tr.text : "";
     this.markCurrent();
   }

@@ -81,8 +81,8 @@
     {#if popup.explanation}<p class="explanation" data-explanation>{popup.explanation}</p>{/if}
     <div class="save">
       {#if popup.saved}<span data-saved>{popup.saved}</span>
-      {:else}<button data-save onclick={() => popup.onSave()}>Save card <kbd>s</kbd></button>{/if}
-      {#if popup.ai && !popup.explanation}<button data-explain class="explain" onclick={() => popup.onExplain()}>Explain <kbd>x</kbd></button>{/if}
+      {:else}<button data-save onclick={(e) => e.isTrusted && popup.onSave()}>Save card <kbd>s</kbd></button>{/if}
+      {#if popup.ai && !popup.explanation}<button data-explain class="explain" onclick={(e) => e.isTrusted && popup.onExplain()}>Explain <kbd>x</kbd></button>{/if}
     </div>
     <div class="statuses">
       {#each BUTTONS as b}
@@ -90,7 +90,7 @@
           data-status={b.status}
           class:current={popup.status === b.status}
           style="--current: {popup.status === b.status ? 1 : 0}; --c: var(--wordfinch-status-{b.status})"
-          onclick={() => popup.onStatus(b.status)}
+          onclick={(e) => e.isTrusted && popup.onStatus(b.status)}
         >{b.label} <kbd>{b.key}</kbd></button>
       {/each}
     </div>

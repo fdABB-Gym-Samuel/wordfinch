@@ -222,7 +222,8 @@ export class PopupController {
   /** Ask Claude what the word means in this sentence (the background has the key). */
   private async explain() {
     if (!this.state.open || this.state.explanation) return;
-    const key = this.state.key;
+    const key = this.state.key, sentence = this.state.sentence;
+    const here = () => this.state.open && this.state.key === key && this.state.sentence === sentence;
     const first = this.state.entries[0];
     this.state.explanation = "Asking Claude…";
     try {
@@ -230,9 +231,9 @@ export class PopupController {
         type: "explain", lang: this.page.lang, word: this.state.surface, sentence: this.state.sentence,
         reading: first?.reading || undefined, meanings: first?.senses.slice(0, 8),
       });
-      if (this.state.key === key) this.state.explanation = text;
+      if (here()) this.state.explanation = text;
     } catch (e) {
-      if (this.state.key === key) this.state.explanation = e instanceof Error ? e.message : String(e);
+      if (here()) this.state.explanation = e instanceof Error ? e.message : String(e);
     }
   }
 

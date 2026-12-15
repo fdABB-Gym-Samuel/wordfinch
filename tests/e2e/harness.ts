@@ -69,7 +69,7 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       const cid = u.searchParams.get("cid") ?? "";
       const sub = (lan: string, file: string) => ({ id: 1, lan, lan_doc: lan, subtitle_url: `//${req.headers.host}/bilibili/${file}` });
       const subtitles = cid === "11" ? [sub("zh-CN", "zh-11.json"), sub("en-US", "en-11.json")]
-        : cid === "12" ? [sub("ai-zh", "zh-12.json")] : [];
+        : cid === "12" || cid === "21" ? [sub("ai-zh", "zh-12.json")] : [];
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ code: 0, data: {
         aid: 1, bvid: u.searchParams.get("bvid") ?? "BV1test", cid: Number(cid), subtitle: { allow_submit: false, subtitles } } }));
       return;
