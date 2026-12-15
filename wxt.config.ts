@@ -21,8 +21,9 @@ export default defineConfig({
     host_permissions: ["<all_urls>"],
     storage: browser === "firefox" ? undefined : { managed_schema: "managed-schema.json" },
     browser_specific_settings: browser === "firefox"
-      ? { gecko_android: { strict_min_version: "142.0" },   // data_collection_permissions arrived there in 142
-          gecko: { id: "wordfinch@fdabb-gym-samuel", strict_min_version: "140.0", data_collection_permissions: {
+      // No gecko_android: that would mark Wordfinch as made for Firefox for Android on AMO, where it
+      // isn't tested (and the Anki helper can't run). web-ext lint then warns about Android's minimum version.
+      ? { gecko: { id: "wordfinch@fdabb-gym-samuel", strict_min_version: "140.0", data_collection_permissions: {
         required: ["none"],
         // asked for when turned on: AI explanations (page text → Anthropic), the helper's AnkiWeb login and sync
         optional: ["websiteContent", "authenticationInfo"],

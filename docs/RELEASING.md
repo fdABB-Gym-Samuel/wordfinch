@@ -66,8 +66,11 @@ that id (keep the old one for a while for existing unpacked installs).
   - the three `innerHTML` warnings from `web-ext lint` are Svelte's runtime inserting
     its compiled, fixed templates; Wordfinch's own code never sets `innerHTML`.
   Check before submitting: `pnpm build && web-ext lint -s .output/firefox-mv3`
-  (0 errors expected). Android: leave it unticked for now (no native messaging
-  there, and Wordfinch isn't tested on Android).
+  (0 errors expected; 4 warnings: Svelte's three `innerHTML`, and Firefox for
+  Android's minimum version, which doesn't matter while Wordfinch isn't offered
+  for Android). Android: leave it unticked (no native messaging there, and
+  Wordfinch isn't tested on Android). The manifest has no `gecko_android` on
+  purpose: with it, AMO marks the add-on as Android-compatible and locks the box.
 - **Chrome Web Store**: a one-time US$5 developer registration (not a signing
   fee). Submit `wordfinch-<version>-chrome.zip`. Permission justifications:
   `nativeMessaging` (optional Anki helper), `offscreen` (in-browser translation
