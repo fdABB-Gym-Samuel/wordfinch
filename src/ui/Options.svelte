@@ -218,7 +218,10 @@
 
   <section>
     <h2>About</h2>
-    <p class="muted">Chinese dictionary: <a href="https://cc-cedict.org/">CC-CEDICT</a>, CC BY-SA 4.0. Word frequencies: <a href="https://github.com/fxsjy/jieba">jieba</a>, MIT.</p>
+    <p class="muted">Language data is downloaded from its sources when you install it:
+      dictionaries from <a href="https://www.wikdict.com/">WikDict</a> (CC BY-SA 4.0) and <a href="https://cc-cedict.org/">CC-CEDICT</a> (CC BY-SA 4.0) with <a href="https://github.com/fxsjy/jieba">jieba</a> (MIT);
+      inflected forms from <a href="https://github.com/michmech/lemmatization-lists">lemmatization-lists</a> (ODbL);
+      word lists from <a href="https://github.com/hermitdave/FrequencyWords">FrequencyWords</a> (CC BY-SA 4.0) and <a href="https://github.com/drkameleon/complete-hsk-vocabulary">complete-hsk-vocabulary</a> (MIT).</p>
   </section>
 </main>
 {/if}

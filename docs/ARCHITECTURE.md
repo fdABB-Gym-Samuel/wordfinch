@@ -127,7 +127,7 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   background page hosts the worker; in Chromium an offscreen document does
   (`src/entrypoints/offscreen`). Lines are translated in batches of 12.
 - Subtitle lines are analysed once up front (for the transcript and score); each
-  line is then drawn with its words and pinyin immediately (`PageController.preset`)
+  line is then drawn with its words and readings immediately (`PageController.preset`)
   instead of after an analyse round trip.
 - Test builds also run the page-world script on `127.0.0.1`, where
   `tests/fixtures/pages/youtube.html` stands in for YouTube (a fake
@@ -148,9 +148,10 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
 ## The Chinese pack
 
 - `scripts/build-zh-data.ts` turns the vendored CC-CEDICT and jieba snapshots
-  into `public/packs/zh/dict.tsv.gz` (one row per CEDICT entry with jieba's
-  frequency of its simplified form; first line `#total\t<n>`). The background
-  fetches and decompresses it on first use (well under a second).
+  into the pack's file (one row per CEDICT entry with jieba's frequency of its
+  simplified form; first line `#total\t<n>`). The catalogue builds the same
+  file in the browser from the sources (`buildZhTsv`); the script only makes
+  the tests' copy.
 - Segmentation (`segment.ts`) is jieba's method: within each run of Han
   characters, the split into dictionary words with the highest product of
   word probabilities. Keys are simplified forms.

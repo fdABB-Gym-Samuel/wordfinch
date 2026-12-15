@@ -5,10 +5,10 @@ study material. Every word in the language you're learning is underlined by
 how well you know it, a popup shows its dictionary entry, and each page gets a
 comprehension score. No account, no server: everything stays in your browser.
 
-Languages: Chinese (simplified and traditional, with pinyin), and Bulgarian,
-Catalan, Czech, Danish, Dutch, Estonian, Finnish, French, German, Greek, Italian,
-Japanese, Norwegian, Polish, Portuguese, Russian, Spanish, Swedish and Turkish,
-each read once its dictionary is installed. The core knows nothing about any
+Languages: Bulgarian, Catalan, Chinese, Czech, Danish, Dutch, Estonian,
+Finnish, French, German, Greek, Italian, Japanese, Norwegian, Polish,
+Portuguese, Russian, Spanish, Swedish and Turkish, each read once you install
+its dictionary. Nothing is installed by default. The core knows nothing about any
 language; a language is a *pack* (see [Adding a language](#adding-a-language)).
 
 Status: the page reader, Anki (your reviews decide which words you know; words
@@ -32,7 +32,6 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
 - **Which language a page is in:** only installed languages count. The page's
   own `lang` attribute first; else the script (kana for Japanese, Han
   characters for Chinese) or how many of a language's most common words it has.
-  Other languages (Japanese included) don't get pinyin-like readings yet.
 - **Inflected forms:** for Bulgarian, Catalan, Czech, German, Spanish, Estonian,
   French, Italian, Portuguese, Russian and Swedish, a table of forms
   ([lemmatization-lists](https://github.com/michmech/lemmatization-lists), ODbL)
@@ -47,15 +46,18 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
   which statuses show are settings. Every word has its own underline, like
   Migaku: words near the screen are wrapped in `<wordfinch-word>` elements. Nothing
   moves, links still work, and inputs and editors are never touched. If a site
-  changes or removes its text, Wordfinch follows. Pages without Chinese are left
-  completely alone.
+  changes or removes its text, Wordfinch follows. Pages in none of your installed
+  languages are left completely alone.
 - **Dictionary popup:** hold Shift and point at a word, or click a word that
-  isn't a link. It shows the word (and its traditional form), pinyin, how
-  common it is, every meaning, and the sentence it's in. Select text to look
+  isn't a link. It shows the word, every meaning, and the sentence it's in,
+  plus whatever else the language's dictionary has (for Chinese: the
+  traditional form, pinyin and how common the word is). Select text to look
   up a phrase. In the popup: `1` unknown, `2` learning, `3` known,
   `t` track, `i` ignore, `Esc` close.
-- **Reading aids:** pinyin above unknown or all words, and tone colours
-  (always or for the word under the pointer). Both off by default.
+- **Reading aids:** for languages whose pack has readings, the reading above
+  unknown or all words, and colours per syllable (always or for the word under
+  the pointer). Both off by default. So far only Chinese has them (pinyin and
+  tone colours); Japanese has no furigana yet.
 - **Toolbar button:** the page's comprehension score (share of words you know),
   how many unknown words it has, "mark remaining unknown as known" (with undo),
   and a switch to turn Wordfinch off for the site. The badge on the button shows
@@ -64,8 +66,10 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
   (a JSON file) and importing a word list (one word per line, or a column of a
   CSV/TSV file such as an Anki export).
 
-Words are stored by their simplified form, so a word you know in simplified is
-also known in traditional.
+Each language pack decides which form a word is stored under, so variants of
+a word share one status: the dictionary form for languages with inflected forms
+(knowing "comer" covers "comiendo"), the simplified form for Chinese (a word
+known in simplified is known in traditional).
 
 ## Install
 
@@ -100,7 +104,7 @@ page). Any key from the settings page works, with the names in
 
 ```nix
 programs.firefox.policies."3rdparty".Extensions."wordfinch@fdabb-gym-samuel" = {
-  theme.font = "Noto Sans CJK SC";
+  theme.font = "Noto Sans";
   readings = { ruby = "unknown"; colors = "hover"; };
   popup.hoverModifier = "Alt";
 };
@@ -130,8 +134,9 @@ On YouTube, Bilibili, Netflix and Crunchyroll, and for video files on your compu
 with subtitles in a language you learn gets Wordfinch's own subtitles in place
 of the site's. Each site can be switched off in the settings (Videos).
 
-On a video with Chinese subtitles (made by the uploader, or the site's
-automatic ones), Wordfinch replaces the site's subtitles with its own:
+On a video with subtitles in one of your installed languages (made by the
+uploader, or the site's automatic ones), Wordfinch replaces the site's
+subtitles with its own:
 
 - the line, with every word underlined and clickable like on any page (the
   video pauses while the popup is open), and a translation line below it
@@ -153,14 +158,14 @@ automatic ones), Wordfinch replaces the site's subtitles with its own:
 
 YouTube only hands out subtitle files to its own player (they need a token the
 player makes), so Wordfinch asks the player to load the track and reads what it
-downloads. Videos without Chinese subtitles are left alone.
+downloads. Videos without subtitles in an installed language are left alone.
 
 **Translations** come from the video's own subtitles in your language if it has
 them, else from YouTube's auto-translate (asked of the player). YouTube sometimes
 refuses that (HTTP 429); then Wordfinch translates the lines **in the browser** with
 Mozilla's translation engine, the one built into Firefox. The first time, it
-downloads the engine and the model for the language pair from Mozilla (about
-75 MB for Chinese → English), checks them against Mozilla's published checksums
+downloads the engine and the model for the language pair from Mozilla (a few tens of MB
+per language pair), checks them against Mozilla's published checksums
 and keeps them; after that it works offline, and nothing you watch leaves your
 computer. Turn it off in the settings (Videos → "translate in the browser").
 The engine's driver (`public/translator/bergamot-translator.js`) is Mozilla's,
@@ -189,8 +194,9 @@ Wordfinch reads the subtitle tracks from the play data Crunchyroll's player load
 for an episode, and shows its subtitles inside the player (Crunchyroll's own,
 drawn on a canvas, are hidden). Signs and songs placed on screen are left out.
 Like Netflix, Crunchyroll's video is copy-protected: cards are text only.
-Crunchyroll rarely has Chinese subtitles, so for now this mostly matters for
-languages Wordfinch will read later. Built and tested on a stand-in page, not on
+Its subtitles are mostly in English and the big European languages (Spanish,
+Portuguese, French, German, Italian, Russian), so it suits learners of those;
+Japanese is the audio, not the subtitles. Built and tested on a stand-in page, not on
 the live site.
 
 ### Video files on your computer
@@ -216,10 +222,9 @@ Sonnet 5.5 or Haiku 5.5.
 
 With Anki on, your reviews decide what's underlined, and **Save card** (in the
 popup, or `s`) adds a card. Wordfinch keeps **its own copy of your collection**,
-synced with AnkiWeb like any other device (your phone, desktop Anki, anki-bar).
+synced with AnkiWeb like any other device (your phone, desktop Anki).
 That copy is looked after by **wordfinch-helper**, a small program the browser
-starts when needed (native messaging). It doesn't depend on desktop Anki or
-anki-bar.
+starts when needed (native messaging). It doesn't need desktop Anki.
 
 - **Known:** one of the word's cards has an interval of 21 days or more
   (changeable). **Learning:** you've studied one of its cards and it isn't
@@ -227,11 +232,13 @@ anki-bar.
   turn hundreds of unseen words yellow.
 - Words you **track** or **ignore** keep that status whatever Anki says.
   Otherwise Anki's status wins over one you set by hand.
-- Wordfinch finds the word in note fields named `Word`, `Hanzi` or `Simplified`.
-  Other note types: name the field in the settings.
+- Wordfinch finds the word in a note field named `Word` (also `Hanzi` or
+  `Simplified`, common in Chinese decks). Other note types: name the field in
+  the settings.
 - Cards go to the deck `wordfinch` (changeable), note type `wordfinch`: the sentence on
-  the front, the word, pinyin and meaning on the back. A card saved while the
-  helper isn't running waits and is sent at the next sync.
+  the front, the word, its reading (if the language has one) and meaning on the
+  back. A card saved while the helper isn't running waits and is sent at the
+  next sync.
 - Your own statuses (tracked, ignored, …) are also stored in the collection, so
   they sync between browsers and survive reinstalling.
 - Sync runs when the browser starts, every 30 minutes, after saving a card, and
@@ -312,15 +319,15 @@ go in the catalogue too. Nothing else needs to change.
 
 ## Data and licences
 
-- Chinese dictionary: [CC-CEDICT](https://cc-cedict.org/), CC BY-SA 4.0.
-- Word frequencies for splitting Chinese text: [jieba](https://github.com/fxsjy/jieba)'s
-  `dict.txt`, MIT.
+Wordfinch ships no language data; it downloads each source when you install a
+dictionary or add a word list. Snapshots of the Chinese sources are vendored
+in `data/` for the tests only (see `data/SOURCES.md`).
 
-Wordfinch downloads them from their sources when you install the dictionary;
-snapshots are vendored in `data/` for the tests only (see `data/SOURCES.md`).
-- Other dictionaries: [WikDict](https://www.wikdict.com/) (from Wiktionary via DBnary), CC BY-SA 4.0,
-  downloaded when you install one.
+- Dictionaries: [WikDict](https://www.wikdict.com/) (from Wiktionary via
+  DBnary), CC BY-SA 4.0; for Chinese, [CC-CEDICT](https://cc-cedict.org/),
+  CC BY-SA 4.0, with [jieba](https://github.com/fxsjy/jieba)'s `dict.txt` (MIT)
+  for splitting sentences into words.
+- Inflected forms: [lemmatization-lists](https://github.com/michmech/lemmatization-lists), ODbL.
 - Most common words (word lists, and recognising a page's language):
   [FrequencyWords](https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0.
-- HSK word lists: [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary), MIT,
-  downloaded when you add a list.
+- HSK word lists: [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary), MIT.
