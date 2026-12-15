@@ -17,6 +17,7 @@
         fileset = nixpkgs.lib.fileset.unions [
           ./package.json ./pnpm-lock.yaml ./wxt.config.ts ./tsconfig.json ./vitest.config.ts
           ./src ./scripts ./data ./tests/unit ./tests/fixtures/mt ./public/managed-schema.json ./public/translator ./public/icon
+          ./tests/fake-ankiconnect.ts ./helper/wordfinch_helper/notes.py   # for the AnkiConnect unit tests
         ];
       };
 
@@ -110,8 +111,10 @@ assert r["ok"] and r["result"]["loggedIn"] is False, r
           nativeBuildInputs = [ (pythonFor pkgs (ps: [ ps.pytest ])) ];
         } ''
           export HOME=$TMPDIR
-          export PYTHONPATH=${ankiPath pkgs}:${./helper}
-          cd ${./helper}
+          # a copy with package.json beside it (a test checks the helper's version against it)
+          cp -r ${./helper} $TMPDIR/helper && cp ${./package.json} $TMPDIR/package.json && chmod -R u+w $TMPDIR/helper
+          export PYTHONPATH=${ankiPath pkgs}:$TMPDIR/helper
+          cd $TMPDIR/helper
           python3 -m pytest -q -p no:cacheprovider tests
           touch $out
         '';
