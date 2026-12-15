@@ -27,11 +27,11 @@ def _mappings(col: Collection, configured: list[dict]) -> list[tuple[int, int, s
         names = [f["name"] for f in model["flds"]]
         m = by_name.get(nt.name)
         if m and m.get("field") in names:
-            out.append((nt.id, names.index(m["field"]), m.get("lang", "zh")))
+            out.append((nt.id, names.index(m["field"]), m.get("lang") or ""))
             continue
         for guess in GUESSED_FIELDS:
             if guess in names:
-                out.append((nt.id, names.index(guess), "zh"))
+                out.append((nt.id, names.index(guess), ""))   # "": whichever installed language has the word
                 break
     return out
 

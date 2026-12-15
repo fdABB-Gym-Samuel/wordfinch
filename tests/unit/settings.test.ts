@@ -39,13 +39,17 @@ test("merging never mutates the base", () => {
 });
 
 test("anki settings defaults and validation", () => {
-  expect(DEFAULT_SETTINGS.anki).toEqual({ enabled: false, syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true });
+  expect(DEFAULT_SETTINGS.anki).toEqual({ enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true });
   const ok = mergeSettings(DEFAULT_SETTINGS, { anki: { noteTypes: [{ noteType: "HSK", field: "Hanzi", lang: "zh" }], knownInterval: 14 } });
   expect(ok.errors).toEqual([]);
   expect(ok.settings.anki.noteTypes).toEqual([{ noteType: "HSK", field: "Hanzi", lang: "zh" }]);
   const bad = mergeSettings(DEFAULT_SETTINGS, { anki: { noteTypes: [{ noteType: 3 }], syncMinutes: -1 } });
   expect(bad.errors).toHaveLength(2);
   expect(bad.settings.anki.syncMinutes).toBe(30);
+  // a note type without a language: its words go to whichever installed language has them
+  expect(mergeSettings(DEFAULT_SETTINGS, { anki: { noteTypes: [{ noteType: "V", field: "W" }] } }).settings.anki.noteTypes[0].lang).toBe("");
+  expect(mergeSettings(DEFAULT_SETTINGS, { anki: { via: "ankiconnect" } }).settings.anki.via).toBe("ankiconnect");
+  expect(mergeSettings(DEFAULT_SETTINGS, { anki: { via: "anki" } }).errors).toHaveLength(1);
 });
 
 test("video settings defaults and validation", () => {

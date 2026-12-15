@@ -1,5 +1,6 @@
 import { AnkiLink, type NativePort } from "../core/anki-link";
-import { createAnkiSync, type AnkiStatus } from "../core/anki-sync";
+import { createAnkiConnect } from "../core/anki-connect";
+import { createAnkiSync, type AnkiLinkLike, type AnkiStatus } from "../core/anki-sync";
 import { createHandler } from "../core/handler";
 import type { Request, TabMessage } from "../core/messages";
 import { loadSettings, MOCHA, saveSettings } from "../core/settings";
@@ -45,8 +46,28 @@ export default defineBackground(() => {
     return port;
   }, { idleMs: 30_000 });   // let the helper go when idle, so another browser can use the collection
   if (import.meta.env.MODE === "test") ankiLink = link;
+  // Or desktop Anki through AnkiConnect (no helper); which one, the settings say per request.
+  const ADDED = "ankiConnectAdded";
+  const ankiConnect = createAnkiConnect({
+    url: async () => (await loadSettings()).anki.ankiConnectUrl,
+    fetch: (input, init) => fetch(input, init),
+    added: {
+      get: async (uid) => ((await browser.storage.local.get(ADDED))[ADDED] as Record<string, number> | undefined)?.[uid],
+      set: async (uid, noteId) => {
+        const all = ((await browser.storage.local.get(ADDED))[ADDED] as Record<string, number> | undefined) ?? {};
+        await browser.storage.local.set({ [ADDED]: { ...all, [uid]: noteId } });
+      },
+    },
+  });
+  const ankiVia: AnkiLinkLike = {
+    async request<T>(cmd: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<T> {
+      const via = (await loadSettings()).anki.via;
+      return (via === "ankiconnect" ? ankiConnect : link).request<T>(cmd, args, timeoutMs);
+    },
+    close: () => link.close(),
+  };
   const anki = createAnkiSync({
-    link, store, settings: loadSettings, getPack: pack, broadcast, languages: LANGUAGES.map((l) => l.id),
+    link: ankiVia, store, settings: loadSettings, getPack: pack, broadcast, languages: LANGUAGES.map((l) => l.id),
     persist: (s) => { browser.storage.local.set({ ankiStatus: s }).catch(() => {}); },
     restore: async () => (await browser.storage.local.get("ankiStatus")).ankiStatus as AnkiStatus | undefined,
   });
@@ -180,10 +201,11 @@ export default defineBackground(() => {
   browser.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) anki.sync(); });
   browser.storage.onChanged.addListener(async (changes, area) => {
     if (!(area === "local" && "settings" in changes) && area !== "managed") return;
-    const before = (changes.settings?.oldValue as { anki?: { enabled?: boolean } } | undefined)?.anki?.enabled;
-    const after = (await loadSettings()).anki.enabled;
+    const old = (changes.settings?.oldValue as { anki?: { enabled?: boolean; via?: string } } | undefined)?.anki;
+    const now = (await loadSettings()).anki;
     await schedule();
-    if (after && !before) anki.sync();
+    // switched on, or switched between the helper and AnkiConnect
+    if (now.enabled && (!old?.enabled || (old.via ?? "helper") !== now.via)) anki.sync();
   });
 
   browser.runtime.onMessage.addListener((req: unknown, sender) => {

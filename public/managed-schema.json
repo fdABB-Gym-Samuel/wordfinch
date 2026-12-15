@@ -95,6 +95,13 @@
         "enabled": {
           "type": "boolean"
         },
+        "via": {
+          "type": "string",
+          "enum": ["helper", "ankiconnect"]
+        },
+        "ankiConnectUrl": {
+          "type": "string"
+        },
         "syncMinutes": {
           "type": "integer"
         },

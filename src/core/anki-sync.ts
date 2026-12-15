@@ -5,6 +5,7 @@
 // "ready" (so the copy matches AnkiWeb: never into an empty or diverged copy, which would
 // turn the next sync into a full-sync conflict), and they leave the queue only once a later
 // sync has sent them. Adding is idempotent per card (its uid), so re-sending is safe.
+import { ANKI_CLOSED } from "./anki-connect";
 import type { TabMessage } from "./messages";
 import type { Settings } from "./settings";
 import type { QueuedCard, StatusStore } from "./statuses";
@@ -84,6 +85,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
   function failure(e: unknown): Partial<AnkiStatus> {
     const message = e instanceof Error ? e.message : String(e);
     if (message === NO_HELPER) return { state: "noHelper", message: "wordfinch-helper isn't installed" };
+    if (message === ANKI_CLOSED) return { state: "offline", message: `${ANKI_CLOSED}; cards you save wait until it is` };
     if (message === OLD_HELPER || /unknown command 'version'/.test(message)) return { state: "oldHelper", message: OLD_HELPER };
     if (/in use by another wordfinch helper/.test(message)) {
       return { state: "error", message: "Wordfinch is using Anki in another browser; close it there or wait half a minute" };
@@ -124,10 +126,19 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
       for (const [lang, words] of Object.entries(page.words)) Object.assign((byLang[lang] ??= {}), words);
       offset = page.next;
     }
+    // Words from note types with no language (a guessed "Word" field): each installed language
+    // whose dictionary has the word gets it.
+    const anyLang = byLang[""] ?? {};
+    delete byLang[""];
     for (const lang of new Set([...deps.languages, ...Object.keys(byLang)])) {
       let pack: LanguagePack;
       try { pack = await deps.getPack(lang); } catch { continue; }   // no pack for that language
-      const words = byLang[lang] ?? {};
+      const words = { ...(byLang[lang] ?? {}) };
+      for (const [w, s] of Object.entries(anyLang)) {
+        const key = pack.normalize(w);
+        const has = pack.lookup(w).some((e) => e.headword === w || e.variants.includes(w) || pack.normalize(e.headword) === key);
+        if (has && words[w] !== "known") words[w] = s;
+      }
       pack.addWords?.(Object.keys(words));
       const keyed: Record<string, Status> = {};
       for (const [w, s] of Object.entries(words)) {
@@ -149,7 +160,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
         added.push(card);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (msg === NO_HELPER || /in use by another wordfinch helper/.test(msg)) throw e;
+        if (msg === NO_HELPER || msg === ANKI_CLOSED || /in use by another wordfinch helper/.test(msg)) throw e;
         console.warn("wordfinch: the helper didn't take a card; it stays queued", e);
       }
     }

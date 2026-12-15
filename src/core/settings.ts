@@ -26,6 +26,10 @@ export interface Settings {
   disabledSites: string[];
   anki: {
     enabled: boolean;
+    /** "helper": wordfinch-helper with its own AnkiWeb-synced copy; "ankiconnect": desktop Anki's AnkiConnect add-on. */
+    via: "helper" | "ankiconnect";
+    /** Where AnkiConnect listens. */
+    ankiConnectUrl: string;
     /** Minutes between automatic syncs. */
     syncMinutes: number;
     /** A card's interval (days) from which its word counts as known. */
@@ -72,7 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   skipCode: true,
   disabledSites: [],
-  anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true },
+  anki: { enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true },
   ai: { enabled: false, model: "claude-opus-5-5" },
   video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true }, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
 };
@@ -84,6 +88,7 @@ const ENUMS: Record<string, readonly string[]> = {
   "video.translationMode": ["shown", "blurred", "hidden"],
   "ai.model": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
   "video.showSubs": ["always", "unknown"],
+  "anki.via": ["helper", "ankiconnect"],
 };
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
 const isColorPath = (p: string) => p.startsWith("theme.colors.") || p.startsWith("statusColors.") || p === "readings.classColors";
@@ -106,7 +111,7 @@ function mergeValue(base: unknown, value: unknown, path: string, errors: string[
     const ok = Array.isArray(value) && value.every((m) => isObj(m) && typeof m.noteType === "string" && m.noteType
       && typeof m.field === "string" && m.field && (m.lang === undefined || typeof m.lang === "string"));
     if (!ok) { errors.push(`${path}: expected [{ noteType, field, lang }]`); return base; }
-    return (value as Record<string, string>[]).map((m) => ({ noteType: m.noteType, field: m.field, lang: m.lang ?? "zh" }));
+    return (value as Record<string, string>[]).map((m) => ({ noteType: m.noteType, field: m.field, lang: m.lang ?? "" }));
   }
   if (path === "video.position") {
     if (value === null) return null;

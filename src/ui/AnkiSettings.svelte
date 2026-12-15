@@ -82,7 +82,7 @@
     list[i][key] = value;
     save("anki.noteTypes", list.filter((m) => m.noteType && m.field));
   }
-  const addNoteType = () => save("anki.noteTypes", [...settings.anki.noteTypes, { noteType: "Note type", field: "Field", lang: "zh" }]);
+  const addNoteType = () => save("anki.noteTypes", [...settings.anki.noteTypes, { noteType: "Note type", field: "Field", lang: "" }]);
   const removeNoteType = (i: number) => save("anki.noteTypes", settings.anki.noteTypes.filter((_, j) => j !== i));
 </script>
 
