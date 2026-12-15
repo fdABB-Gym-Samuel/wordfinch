@@ -9,8 +9,8 @@ Chinese (simplified and traditional) is the first language. The core knows
 nothing about Chinese; a language is a *pack* (see [Adding a language](#adding-a-language)).
 
 Status: the page reader, Anki (your reviews decide which words you know; words
-you save become Anki cards) and YouTube are done. Next: other video sites
-(Bilibili, Netflix) and AI explanations.
+you save become Anki cards), videos (YouTube, Bilibili, Netflix and video files
+on your computer) and AI explanations are done.
 See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
 
 ## What it does
@@ -97,16 +97,21 @@ mode and *Load unpacked* `result/chromium` (or `.output/chrome-mv3`).
 Policies can force-install it and set its settings the same way as Firefox
 (`3rdparty.extensions.<id>`).
 
-## YouTube
+## Videos
 
-On a video with Chinese subtitles (made by the uploader, or YouTube's
-automatic ones), Wordfinch replaces YouTube's subtitles with its own:
+On YouTube, Bilibili and Netflix, and for video files on your computer, a video
+with subtitles in a language you learn gets Wordfinch's own subtitles in place
+of the site's. Each site can be switched off in the settings (Videos).
+
+On a video with Chinese subtitles (made by the uploader, or the site's
+automatic ones), Wordfinch replaces the site's subtitles with its own:
 
 - the line, with every word underlined and clickable like on any page (the
   video pauses while the popup is open), and a translation line below it
-  (English by default: the video's own English subtitles, else YouTube's
-  translation);
-- a **transcript** at the top of the right column: every line with its time
+  (English by default: the video's own English subtitles, else the site's
+  translation, else one made in the browser);
+- a **transcript** at the top of the right column (on Netflix, folded in the
+  player's corner): every line with its time
   (click to go there), the current one marked, and how much of the video you
   understand (also on the toolbar badge);
 - **keys** (not while typing): `a` previous line, `d` next line, `r` replay the
@@ -116,6 +121,8 @@ automatic ones), Wordfinch replaces YouTube's subtitles with its own:
   to record it, then puts the video back as it was);
 - settings: translation language and mode, pause after each line, show only
   lines with unknown words.
+
+### YouTube
 
 YouTube only hands out subtitle files to its own player (they need a token the
 player makes), so Wordfinch asks the player to load the track and reads what it
@@ -128,9 +135,45 @@ Mozilla's translation engine, the one built into Firefox. The first time, it
 downloads the engine and the model for the language pair from Mozilla (about
 75 MB for Chinese → English), checks them against Mozilla's published checksums
 and keeps them; after that it works offline, and nothing you watch leaves your
-computer. Turn it off in the settings (YouTube → "translate in the browser").
+computer. Turn it off in the settings (Videos → "translate in the browser").
 The engine's driver (`public/translator/bergamot-translator.js`) is Mozilla's,
-under the MPL 2.0.
+under the MPL 2.0. (This works on every site, also for video files.)
+
+### Bilibili
+
+Wordfinch uses the subtitle tracks Bilibili's player gets for the video: tracks
+made by people before Bilibili's AI ones (`ai-zh`), and a track in your
+translation language as the second line. Bilibili often shows AI subtitles only
+to logged-in users. Parts (`?p=2`) and the next video are followed without a
+page load.
+
+### Netflix
+
+Wordfinch reads the text tracks from the data Netflix's player loads when a show
+starts (and asks for them in WebVTT), and seeks through Netflix's own player.
+Netflix's video is copy-protected, so **cards from Netflix have no screenshot or
+audio**, only the line, its translation and a link. Built against how Netflix's
+player is known to work and tested on a stand-in page; not checked on the live
+site, which changes without notice.
+
+### Video files on your computer
+
+The toolbar's **Watch a video file** opens Wordfinch's player: pick (or drop) a
+video and its subtitle file (SRT, WebVTT or ASS/SSA), and optionally a second
+subtitle file as the translation. The subtitles' language is detected from
+their text. Everything stays in the browser; cards get a screenshot and the
+line's audio like on YouTube, and no link.
+
+## AI explanations
+
+Off by default. With it on (Settings → AI explanations) and your own Anthropic
+API key saved there, the word popup gets **Explain** (`x`): Claude says what the
+word means in that sentence, and how it's used when that helps. The request
+goes from Wordfinch's background straight to Anthropic, with the word, its
+sentence and the dictionary's entry, nothing else from the page. It's billed to
+your key. The key stays in this browser's extension storage, apart from the
+settings; web pages can't read or set it. Models: Claude Opus 5.5 (default),
+Sonnet 5.5 or Haiku 5.5.
 
 ## Anki
 

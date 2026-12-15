@@ -168,3 +168,34 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   requests (`__openPage`, `__saveSettings`, `__managedStub`, `__tabId`,
   `__score`). Firefox runs with `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` so tests can
   script extension pages.
+
+## Videos (phase 4)
+
+- `src/video/` is site-agnostic: `controller.ts` (overlay, transcript, keys,
+  cards, translation), `site.ts` (the `VideoSite` interface), `lines.ts`,
+  `subfile.ts` (SRT/WebVTT/ASS), `ttml.ts`, `capture.ts`, `page-channel.ts`
+  (content script ↔ page-world script).
+- `src/sites/<site>/` holds what one site needs: where its player is, how its
+  subtitle tracks are found and picked, when the video changes, where the
+  transcript goes. YouTube, Bilibili and Netflix each have a page-world script
+  (`src/entrypoints/<site>-main.content.ts`) because their track lists only exist
+  in the page: YouTube's player response, Bilibili's player API response
+  (signed by the page), Netflix's playback manifest (caught at `JSON.parse`;
+  WebVTT is added to the request's profiles at `JSON.stringify`).
+- Sites without a column get the transcript floating in the player, folded.
+  Netflix seeks through its player API (setting `currentTime` crashes it) and
+  has no card media (DRM).
+- Local files: `src/entrypoints/player/` is an extension page; it starts the
+  same reader as the content script (`src/page/app.ts`) with `LocalSite`.
+  Extension pages don't get tab messages, so the background also broadcasts as
+  extension messages (with the tab id where it matters).
+- Settings: `video` (was `youtube`; old stored and policy values are renamed
+  when read) with `video.sites` per site. Saves are queued; a change made with a
+  key stays until storage has it.
+
+## AI explanations
+
+- `src/core/ai.ts` calls the Messages API with the official SDK, from the
+  background only. Key: `storage.local.aiKey`, set through `setAiKey` (admin
+  route: extension pages only); `aiKeyStatus` tells only whether one is set and
+  its last three characters. Server-side fallback on refusals for Opus/Sonnet.

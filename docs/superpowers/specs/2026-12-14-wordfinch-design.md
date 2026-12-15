@@ -263,6 +263,13 @@ and later Anki settings.
 
 ## Phase 4: more
 
+As built (2026-12-15; plan `docs/superpowers/plans/2026-12-15-phase4-more.md`): the
+YouTube controller became a site-agnostic video controller with an adapter per
+site; Bilibili, Netflix and local files (an extension page; text-to-speech audio
+for Netflix cards was not built: Netflix cards are text only) were added, and AI
+explanations use the user's own key with Claude Opus 5.5 by default. The
+original notes:
+
 - Bilibili subtitles (CC subtitle JSON), Netflix (subtitle data intercepted
   from the player; DRM means no screenshot/audio — cards get text only or
   text-to-speech audio), local video files.
