@@ -149,6 +149,8 @@ forEachBrowser((name) => {
     await page.keyboard.press("e");
     await eventually(async () => (await mode()) === "hidden", 3000, "hidden");
     expect(await page.evaluate(() => (document.querySelector("[data-glean-translation]") as HTMLElement).checkVisibility())).toBe(false);
+    // let the saves land before the next test resets the settings
+    await eventually(async () => (await ctx.bg<{ youtube: { translationMode: string } }>({ type: "__getSettings" })).youtube.translationMode === "hidden", 3000, "saved");
   });
 
   test("keys do nothing while typing a comment", async () => {
