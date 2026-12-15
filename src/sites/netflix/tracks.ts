@@ -29,14 +29,14 @@ export function netflixTracks(raw: unknown): NetflixTrack[] {
 }
 
 /** A track in one of Wordfinch's languages (subtitles before closed captions), and one in the translation language. */
-export function pickNetflix(tracks: NetflixTrack[], translation: string):
+export function pickNetflix(tracks: NetflixTrack[], translation: string, languages: string[] = LANGUAGES.map((l) => l.id)):
     { track: NetflixTrack; lang: string; translation: NetflixTrack | null } | null {
   const best = (list: NetflixTrack[]) => list.find((t) => t.kind === "subtitles") ?? list[0];
-  for (const l of LANGUAGES) {
-    const track = best(tracks.filter((t) => belongs(t.language, l.id)));
+  for (const id of languages) {
+    const track = best(tracks.filter((t) => belongs(t.language, id)));
     if (!track) continue;
     const other = translation && !belongs(track.language, translation) ? best(tracks.filter((t) => belongs(t.language, translation))) : undefined;
-    return { track, lang: l.id, translation: other ?? null };
+    return { track, lang: id, translation: other ?? null };
   }
   return null;
 }

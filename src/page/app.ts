@@ -39,6 +39,7 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
     video = new VideoController(settings, site, {
       startPage: start, preset: (node, tokens) => controller?.preset(node, tokens),
       hasLanguage: (lang) => installed.includes(lang),
+      languages: () => installed,
     });
     video.start();
   }
@@ -59,7 +60,7 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
           installed = langs;
           video?.reload();
           if (!controller) {
-            const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE), installed);
+            const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE), installed, document.documentElement.lang);
             if (lang) start(lang);
           }
         }).catch(() => {});
@@ -83,7 +84,7 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
     video?.updateSettings(settings);
   });
 
-  const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE), installed);
+  const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE), installed, document.documentElement.lang);
   if (lang) start(lang);
   else watchForLanguage(start, () => installed);
 }
@@ -95,7 +96,7 @@ function watchForLanguage(start: (lang: string) => void, installed: () => string
     let text = "";
     for (const r of records) for (const n of r.addedNodes) text += n.textContent ?? "";
     seen += text.length;
-    const lang = text ? detectLanguage(text, installed()) : null;
+    const lang = text ? detectLanguage(text, installed(), document.documentElement.lang) : null;
     if (lang) { mo.disconnect(); start(lang); }
     else if (seen > WATCH_CHARS) mo.disconnect();
   });

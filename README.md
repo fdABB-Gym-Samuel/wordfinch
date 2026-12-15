@@ -5,8 +5,11 @@ study material. Every word in the language you're learning is underlined by
 how well you know it, a popup shows its dictionary entry, and each page gets a
 comprehension score. No account, no server: everything stays in your browser.
 
-Chinese (simplified and traditional) is the first language. The core knows
-nothing about Chinese; a language is a *pack* (see [Adding a language](#adding-a-language)).
+Languages: Chinese (simplified and traditional, with pinyin), and Bulgarian,
+Catalan, Czech, Danish, Dutch, Estonian, Finnish, French, German, Greek, Italian,
+Japanese, Norwegian, Polish, Portuguese, Russian, Spanish, Swedish and Turkish,
+each read once its dictionary is installed. The core knows nothing about any
+language; a language is a *pack* (see [Adding a language](#adding-a-language)).
 
 Status: the page reader, Anki (your reviews decide which words you know; words
 you save become Anki cards), videos (YouTube, Bilibili, Netflix and video files
@@ -19,9 +22,24 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
   add a dictionary, mark the words you already know, connect Anki, and the rest.
 - **Dictionaries and word lists:** Wordfinch ships without language data.
   A catalogue (settings, and the setup guide) downloads a language's dictionary
-  from its sources and builds it in the browser; Chinese: CC-CEDICT with jieba's
-  word counts (about 7 MB, once). Word lists (HSK 2.0 levels 1–6, HSK 3.0
-  levels 1–9) mark their words known or to learn. Firefox may ask to let
+  from its sources and builds it in the browser, once: Chinese from CC-CEDICT
+  with jieba's word counts (about 7 MB); the other languages from WikDict
+  (Wiktionary, to English, inflected forms included; 2 MB for Danish up to
+  111 MB for German). Word lists mark their words known or to learn: HSK 2.0
+  levels 1–6 and HSK 3.0 levels 1–9 for Chinese, and for every other language
+  but Japanese its most common words in films and TV (top 1000, 1001–2000,
+  2001–5000, 5001–10 000).
+- **Which language a page is in:** only installed languages count. The page's
+  own `lang` attribute first; else the script (kana for Japanese, Han
+  characters for Chinese) or how many of a language's most common words it has.
+  Other languages (Japanese included) don't get pinyin-like readings yet.
+- **Inflected forms:** for Bulgarian, Catalan, Czech, German, Spanish, Estonian,
+  French, Italian, Portuguese, Russian and Swedish, a table of forms
+  ([lemmatization-lists](https://github.com/michmech/lemmatization-lists), ODbL)
+  comes with the dictionary: "comiendo" is looked up, and counts, as "comer".
+  A word the dictionary has as a headword stays itself. The tables have no
+  context, so an ambiguous form can land on the wrong word (Spanish "como" →
+  "comer" when WikDict lacks "como"). The other languages look up exact forms. Firefox may ask to let
   Wordfinch reach www.mdbg.net, which doesn't allow downloads from other sites.
 
 - **Underlines** each word by status: unknown (red), learning (yellow),
@@ -300,5 +318,9 @@ go in the catalogue too. Nothing else needs to change.
 
 Wordfinch downloads them from their sources when you install the dictionary;
 snapshots are vendored in `data/` for the tests only (see `data/SOURCES.md`).
+- Other dictionaries: [WikDict](https://www.wikdict.com/) (from Wiktionary via DBnary), CC BY-SA 4.0,
+  downloaded when you install one.
+- Most common words (word lists, and recognising a page's language):
+  [FrequencyWords](https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0.
 - HSK word lists: [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary), MIT,
   downloaded when you add a list.

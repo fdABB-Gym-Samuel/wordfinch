@@ -55,7 +55,7 @@ export class BilibiliSite implements VideoSite {
     return parseBcc(str((await this.page.ask("subtitle", { url: track.subtitle_url }, 15_000)).body));
   }
 
-  async load({ stale, translation: tl, log }: LoadContext): Promise<Loaded | null> {
+  async load({ stale, translation: tl, languages, log }: LoadContext): Promise<Loaded | null> {
     const id = this.ids();
     if (!id) return null;
     // the player asks its API for the part's subtitles shortly after (re)loading: wait for that
@@ -71,7 +71,7 @@ export class BilibiliSite implements VideoSite {
       lan: str(t?.lan), lan_doc: str(t?.lan_doc), subtitle_url: str(t?.subtitle_url),
     })).filter((t) => t.lan && t.subtitle_url);
     log(`tracks: ${tracks.map((t) => t.lan).join(", ") || "none"}`);
-    const pick = pickBili(tracks, tl);
+    const pick = pickBili(tracks, tl, languages);
     if (!pick) return null;
     log(`using ${pick.track.lan}${pick.translation ? `, translation ${pick.translation.lan}` : ""}`);
     const lines = await this.file(pick.track);

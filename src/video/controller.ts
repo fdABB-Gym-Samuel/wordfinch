@@ -9,6 +9,7 @@ import { screenshot } from "./capture";
 import { lineAt, type Line } from "./lines";
 import type { VideoSite } from "./site";
 import { mozillaLang } from "../mt/models";
+import { LANGUAGES } from "../packs/detect";
 
 /** Pack bcp47 → does a language code belong to it? ("zh" matches zh, zh-Hans, zh-TW, …) */
 const belongs = (code: string, bcp47: string) => code === bcp47 || code.startsWith(bcp47 + "-");
@@ -76,6 +77,8 @@ export interface VideoHooks {
   preset?(node: Text, tokens: AnalyzedToken[]): void;
   /** Whether the language's dictionary is installed (without it, the site's own subtitles stay). */
   hasLanguage?(lang: string): boolean;
+  /** The installed languages (track choice). */
+  languages?(): string[];
 }
 
 export class VideoController {
@@ -399,7 +402,8 @@ export class VideoController {
     if (!this.on(this.settings) || wanted === null) return;
     this.state = "loading";
     const tl = this.settings.video.translation;
-    const got = await this.site.load({ wanted, stale, translation: tl, log: (m) => this.log(m) }).catch((e) => {
+    const languages = this.hooks.languages?.() ?? LANGUAGES.map((l) => l.id);
+    const got = await this.site.load({ wanted, stale, translation: tl, languages, log: (m) => this.log(m) }).catch((e) => {
       this.log(`couldn't load the subtitles: ${e}`);
       return null;
     });

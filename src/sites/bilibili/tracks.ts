@@ -10,15 +10,15 @@ const langOf = (t: BiliTrack) => t.lan.replace(/^ai-/, "");
 const isAi = (t: BiliTrack) => t.lan.startsWith("ai-");
 
 /** A track in one of Wordfinch's languages (people's before AI), and one in the translation language. */
-export function pickBili(tracks: BiliTrack[], translation: string):
+export function pickBili(tracks: BiliTrack[], translation: string, languages: string[] = LANGUAGES.map((l) => l.id)):
     { track: BiliTrack; lang: string; trackLang: string; translation: BiliTrack | null } | null {
-  for (const l of LANGUAGES) {
-    const mine = tracks.filter((t) => belongs(langOf(t), l.id));
+  for (const id of languages) {
+    const mine = tracks.filter((t) => belongs(langOf(t), id));
     const track = mine.find((t) => !isAi(t)) ?? mine[0];
     if (!track) continue;
     const other = translation && !belongs(langOf(track), translation)
       ? tracks.filter((t) => belongs(langOf(t), translation)) : [];
-    return { track, lang: l.id, trackLang: langOf(track), translation: other.find((t) => !isAi(t)) ?? other[0] ?? null };
+    return { track, lang: id, trackLang: langOf(track), translation: other.find((t) => !isAi(t)) ?? other[0] ?? null };
   }
   return null;
 }

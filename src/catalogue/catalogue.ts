@@ -24,7 +24,9 @@ export interface ListItem {
   group: string;
   name: string;
   url: string;
-  format: "complete-hsk";
+  /** complete-hsk: JSON entries; frequency: "word count" lines, most common first (range: which ranks). */
+  format: "complete-hsk" | "frequency";
+  range?: [number, number];
   source: Source;
 }
 
@@ -53,6 +55,46 @@ const hsk = (version: "2.0" | "3.0", level: number): ListItem => {
   };
 };
 
+/** WikDict (Wiktionary, via DBnary): bilingual TEI dictionaries to English. Sizes in MB. */
+const WIKDICT: [string, string, number][] = [
+  ["bg", "bul", 2], ["ca", "cat", 20], ["cs", "ces", 8], ["da", "dan", 2], ["de", "deu", 111], ["el", "ell", 13], ["et", "est", 4],
+  ["fi", "fin", 19], ["fr", "fra", 57], ["it", "ita", 11], ["ja", "jpn", 4], ["nl", "nld", 15], ["no", "nor", 3], ["pl", "pol", 22],
+  ["pt", "por", 4], ["ru", "rus", 15], ["es", "spa", 8], ["sv", "swe", 22], ["tr", "tur", 4],
+];
+/** The languages, for names (kept here so this file needs nothing from the packs). */
+const NAMES: Record<string, string> = {
+  bg: "Bulgarian", ca: "Catalan", cs: "Czech", da: "Danish", de: "German", el: "Greek", et: "Estonian", fi: "Finnish",
+  fr: "French", it: "Italian", ja: "Japanese", nl: "Dutch", no: "Norwegian", pl: "Polish", pt: "Portuguese",
+  ru: "Russian", es: "Spanish", sv: "Swedish", tr: "Turkish",
+};
+/** Tables of inflected forms (lemmatization-lists, ODbL), where there is one; sizes in MB. */
+const FORMS: Record<string, number> = { bg: 1, ca: 13, cs: 1, de: 9, es: 11, et: 1, fr: 4, it: 7, pt: 19, ru: 21, sv: 16 };
+const wikdict = ([lang, code, mb]: [string, string, number]): DictionaryItem => ({
+  kind: "dictionary", id: `${lang}-wikdict`, lang, name: `${NAMES[lang]} (WikDict)`,
+  description: `${NAMES[lang]}–English, from Wiktionary.${FORMS[lang] ? " Inflected forms are looked up as their dictionary form." : ""}`,
+  size: `about ${mb + (FORMS[lang] ?? 0)} MB`,
+  sources: [
+    { name: "WikDict", url: `https://download.wikdict.com/dictionaries/tei/recommended/${code}-eng.tei`,
+      licence: "CC BY-SA 4.0", home: "https://www.wikdict.com/" },
+    ...(FORMS[lang] ? [{ name: "lemmatization-lists", url: `https://raw.githubusercontent.com/michmech/lemmatization-lists/master/lemmatization-${lang}.txt`,
+      licence: "ODbL", home: "https://github.com/michmech/lemmatization-lists" }] : []),
+  ],
+});
+
+/** The most common words in film and TV subtitles (OpenSubtitles 2018), in ranges. */
+const RANGES: [string, number, number][] = [["Top 1000", 1, 1000], ["1001–2000", 1001, 2000], ["2001–5000", 2001, 5000], ["5001–10 000", 5001, 10_000]];
+const frequency = (lang: string): ListItem[] => {
+  const code = lang;
+  const source: Source = {
+    name: "FrequencyWords", url: `https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/${code}/${code}_50k.txt`,
+    licence: "CC BY-SA 4.0", home: "https://github.com/hermitdave/FrequencyWords",
+  };
+  return RANGES.map(([name, from, to], i) => ({
+    kind: "list", id: `${lang}-freq-${i + 1}`, lang, group: `${NAMES[lang]}: most common words (films and TV)`, name,
+    url: source.url, format: "frequency", range: [from, to], source,
+  }));
+};
+
 export const CATALOGUE: CatalogueItem[] = [
   {
     kind: "dictionary", id: "zh-cedict", lang: "zh", name: "Chinese (CC-CEDICT)",
@@ -61,10 +103,19 @@ export const CATALOGUE: CatalogueItem[] = [
   },
   ...[1, 2, 3, 4, 5, 6].map((n) => hsk("2.0", n)),
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => hsk("3.0", n)),
+  ...WIKDICT.map(wikdict),
+  // Japanese's list isn't usable (its words are cut stems, not what's on a page)
+  ...WIKDICT.map(([lang]) => lang).filter((l) => l !== "ja").flatMap(frequency),
 ];
 
 /** The words of a downloaded list file. */
 export function listWords(item: ListItem, text: string): string[] {
+  if (item.format === "frequency") {
+    const [from, to] = item.range ?? [1, Infinity];
+    const words = text.split("\n").map((l) => l.split(" ")[0]?.trim()).filter(Boolean);
+    if (words.length < from) throw new Error(`${item.group} ${item.name}: the file isn't the word list it should be`);
+    return words.slice(from - 1, to);
+  }
   let data: unknown;
   try { data = JSON.parse(text); } catch { data = null; }
   if (!Array.isArray(data)) throw new Error(`${item.group} ${item.name}: the file isn't the word list it should be`);

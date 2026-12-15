@@ -1,5 +1,6 @@
 // Downloading a dictionary's sources and building its language pack's file (in the background).
 import { buildZhTsv } from "../packs/zh/build";
+import { TeiBuilder } from "../packs/spaced/tei";
 import type { DictionaryItem } from "./catalogue";
 import type { DictionaryStore } from "./store";
 
@@ -36,10 +37,42 @@ async function download(url: string, fetch: typeof globalThis.fetch, onBytes: (n
   return new Response(gz ? stream.pipeThrough(new DecompressionStream("gzip")) : stream).text();
 }
 
+/** TEI dictionaries (one source) are read as they come: some are over 100 MB. */
+async function installTei(item: DictionaryItem, store: DictionaryStore, fetch: typeof globalThis.fetch, url: string,
+    formsUrl: string | null, report: (share: number) => void, expected: number): Promise<{ entries: number }> {
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error(`couldn't download ${new URL(url).hostname} (${res.status})`);
+  const total = Number(res.headers.get("content-length")) || expected;
+  const builder = new TeiBuilder();
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    builder.push(value);
+    got += value.length;
+    report((formsUrl ? 0.8 : 0.95) * Math.min(1, got / total));
+  }
+  if (formsUrl) {   // inflected forms → dictionary forms
+    builder.forms(await download(formsUrl, fetch, () => {}));
+    report(0.95);
+  }
+  const { tsv, entries } = builder.finish();
+  await store.save({ id: item.id, lang: item.lang, entries }, tsv);
+  report(1);
+  return { entries };
+}
+
 export async function installDictionary(item: DictionaryItem, store: DictionaryStore, opts: InstallOptions = {}): Promise<{ entries: number }> {
+  const fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
+  if (item.id.endsWith("-wikdict")) {
+    const mb = Number(/(\d+) MB/.exec(item.size)?.[1] ?? 10);
+    const rewrite = opts.rewrite ?? ((u: string) => u);
+    return installTei(item, store, fetch, rewrite(item.sources[0].url), item.sources[1] ? rewrite(item.sources[1].url) : null,
+      (s) => opts.progress?.(Math.min(1, s)), mb * 1e6);
+  }
   const build = BUILDERS[item.id];
   if (!build) throw new Error(`Wordfinch can't build ${item.name}`);
-  const fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
   const rewrite = opts.rewrite ?? ((u) => u);
   // progress: downloading is most of the wait (about 9 MB of 10 "units"); building the rest
   const EXPECTED = 9_000_000;

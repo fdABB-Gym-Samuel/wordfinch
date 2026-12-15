@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
-import { eventually, rangesIn } from "./page-helpers";
+import { eventually, popupText, rangesIn, wordCenter } from "./page-helpers";
 
 // A fresh install: no dictionary until one is added from the catalogue (sources: stand-ins on the test server).
 forEachBrowser((name) => {
@@ -31,8 +31,8 @@ forEachBrowser((name) => {
     const guide = await ctx.extensionPage("setup.html");
     opened.push(guide);
     await guide.waitForSelector("[data-step='dictionary'] [data-catalogue-item='zh-cedict'] [data-install]");
-    expect(await text(guide, "[data-step='lists']")).toMatch(/Install a Chinese dictionary first/);
-    await guide.click("[data-step='dictionary'] [data-install]");
+    expect(await text(guide, "[data-step='lists']")).toMatch(/Install a dictionary first/);
+    await guide.click("[data-step='dictionary'] [data-catalogue-item='zh-cedict'] [data-install]");
     await eventually(async () => /Installed: 7 entries/.test(await text(guide, "[data-step='dictionary']")), 15_000, "installed");
     expect(await guide.$("[data-step='dictionary'] [data-step-done]")).not.toBeNull();
 
@@ -67,5 +67,32 @@ forEachBrowser((name) => {
     await new Promise((r) => setTimeout(r, 3000));
     expect(await video.$("[data-wordfinch-subs]")).toBeNull();
     expect(await video.evaluate(() => getComputedStyle(document.querySelector(".ytp-caption-window-container")!).display)).not.toBe("none");
+  });
+
+  test("another language: Spanish from WikDict, recognised by its words, meanings in the popup, common words marked known", async () => {
+    const opts = await ctx.extensionPage("options.html");
+    opened.push(opts);
+    await opts.waitForSelector("[data-catalogue-item='es-wikdict'] [data-install]");
+    await opts.click("[data-catalogue-item='es-wikdict'] [data-install]");
+    await eventually(async () => /Installed: 4 entries/.test(await text(opts, "[data-catalogue-item='es-wikdict']")), 15_000, "installed");
+    const page = await ctx.open(server.url("es-tiny.html"));
+    opened.push(page);
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("casa"), 8000, "Spanish page read");
+    // a plural: looked up (and kept) as its dictionary form (first: the popup below it would cover the line)
+    const p2 = await wordCenter(page, "#t", "perros");
+    await page.mouse.click(p2.x, p2.y);
+    await eventually(async () => /\(noun\) dog[\s\S]*Mis hermanos tienen dos perros/.test((await popupText(page)) ?? ""), 3000, "popup: perros → perro, dog");
+    await page.keyboard.press("Escape");
+    const c = await wordCenter(page, "#s", "casa");
+    await page.mouse.click(c.x, c.y);
+    await eventually(async () => /house, home/.test((await popupText(page)) ?? ""), 3000, "popup: casa");
+    // the most common Spanish words, marked known (from the settings page)
+    if (name === "chromium") await opts.bringToFront();
+    await opts.waitForSelector("[data-catalogue-item='es-freq-1'] [data-known]");
+    await opts.click("[data-catalogue-item='es-freq-1'] [data-known]");
+    await eventually(async () => /11 words marked known/.test(await text(opts, "[data-catalogue-item='es-freq-1']")), 8000, "marked");
+    await page.bringToFront();
+    await eventually(async () => !(await rangesIn(page, "wordfinch-unknown")).includes("pero"), 5000, "common words known");
+    expect(await rangesIn(page, "wordfinch-unknown")).toContain("perro");
   });
 });

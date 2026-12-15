@@ -45,7 +45,7 @@ export class NetflixSite implements VideoSite {
     return track.format === "webvtt" ? parseSubtitles(body) : parseTtml(body);
   }
 
-  async load({ wanted, stale, translation: tl, log }: LoadContext): Promise<Loaded | null> {
+  async load({ wanted, stale, translation: tl, languages, log }: LoadContext): Promise<Loaded | null> {
     let info: Record<string, unknown> | null = null;
     for (let i = 0; i < 75 && !stale(); i++) {   // the player loads its manifest as playback starts
       const d = await this.page.ask("tracks", { movieId: wanted }).catch(() => null);
@@ -56,7 +56,7 @@ export class NetflixSite implements VideoSite {
     if (!info) { log("no subtitle list from the player"); return null; }
     const tracks = netflixTracks(info.tracks);
     log(`tracks: ${tracks.map((t) => `${t.language} (${t.kind}, ${t.format})`).join(", ") || "none"}`);
-    const pick = pickNetflix(tracks, tl);
+    const pick = pickNetflix(tracks, tl, languages);
     if (!pick) return null;
     const lines = await this.file(pick.track);
     if (stale()) return null;

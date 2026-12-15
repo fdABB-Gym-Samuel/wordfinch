@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0"><teiHeader><fileDesc><titleStmt><title>Spanish-English (test)</title></titleStmt></fileDesc></teiHeader><text><body>
+<entry><form><orth>casa</orth></form><gramGrp><pos>noun</pos></gramGrp><sense><cit type="trans" xml:lang="en"><quote>house</quote></cit><cit type="trans" xml:lang="en"><quote>home</quote></cit></sense></entry>
+<entry><form><orth>perro</orth></form><gramGrp><pos>noun</pos></gramGrp><sense><cit type="trans" xml:lang="en"><quote>dog</quote></cit></sense></entry>
+<entry><form><orth>hermano</orth></form><gramGrp><pos>noun</pos></gramGrp><sense><cit type="trans" xml:lang="en"><quote>brother</quote></cit></sense></entry>
+<entry><form><orth>gusta</orth></form><sense><cit type="trans" xml:lang="en"><quote>likes</quote></cit></sense></entry>
+</body></text></TEI>

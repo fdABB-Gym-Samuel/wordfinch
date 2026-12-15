@@ -233,3 +233,15 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   (`fetchSubtitle`, Crunchyroll's hosts only). If the video is in the page, the
   page's adapter shows the subtitles itself.
 - ASS events with `\pos`/`\move` or drawings are signs, not dialogue: skipped.
+
+## Other languages
+
+- `src/packs/spaced/`: one pack for every language but Chinese: `Intl.Segmenter`
+  word breaks (`intlSegment`), statuses by lower case, meanings from a TEI
+  bilingual dictionary (WikDict) read in pieces as it downloads (`TeiBuilder`,
+  stored as "headword\tsense\u001fsense"). Japanese uses it too (ICU's word
+  breaks; no readings yet).
+- `src/packs/detect.ts`: `LANGUAGES` (id, name, bcp47, most common words) and
+  `detectLanguage(text, installed, pageLang)`: page lang → kana → Chinese → the
+  language with the most common-word hits (≥ 15% of words, 1.5× the next).
+- Sites pick subtitle tracks among the installed languages (`LoadContext.languages`).

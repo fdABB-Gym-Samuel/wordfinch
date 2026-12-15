@@ -9,6 +9,8 @@ export interface LoadContext {
   stale(): boolean;
   /** Language of the second line ("" for none). */
   translation: string;
+  /** Languages Wordfinch reads here (installed dictionaries), in order of preference. */
+  languages: string[];
   log(msg: string): void;
 }
 

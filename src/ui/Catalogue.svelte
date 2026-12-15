@@ -17,10 +17,12 @@
   let note = $state<Record<string, string>>({});
   let busy = $state<Record<string, boolean>>({});
 
-  const dictionaries = $derived(items.filter((i): i is DictionaryItem => i.kind === "dictionary"));
+  const dictionaries = $derived(items.filter((i): i is DictionaryItem => i.kind === "dictionary")
+    .sort((a, b) => a.name.localeCompare(b.name, "en")));
+  /** Word lists of the installed languages only, by group. */
   const groups = $derived.by(() => {
     const out = new Map<string, ListItem[]>();
-    for (const i of items) if (i.kind === "list") out.set(i.group, [...(out.get(i.group) ?? []), i]);
+    for (const i of items) if (i.kind === "list" && installed[i.lang]) out.set(i.group, [...(out.get(i.group) ?? []), i]);
     return [...out];
   });
   const langName = (id: string) => LANGUAGES.find((l) => l.id === id)?.name ?? id;
@@ -81,55 +83,53 @@
 </script>
 
 {#if show !== "lists"}
-  <div class="items" data-catalogue-dictionaries>
+  <ul class="dicts" data-catalogue-dictionaries>
     {#each dictionaries as d (d.id)}
       {@const have = installed[d.lang]?.id === d.id}
-      <article class="item" data-catalogue-item={d.id}>
-        <div class="head">
-          <strong>{d.name}</strong>
-          {#if have}<span class="badge" data-installed>installed</span>{/if}
-        </div>
-        <p class="muted">{d.description}</p>
-        <p class="muted small">From {#each d.sources as s, i (s.url)}{i ? " and " : ""}<a href={s.home} target="_blank" rel="noreferrer">{s.name}</a> ({s.licence}){/each}.
-          Downloads {d.size}.</p>
+      <li data-catalogue-item={d.id}>
         <div class="row">
+          <strong class="name">{d.name}</strong>
+          <span class="muted small">{d.size}</span>
+          {#if have}<span class="badge" data-installed>installed</span>{/if}
+          <span class="spacer"></span>
           {#if busy[d.id]}
-            <progress max="1" value={progress[d.id] ?? 0}></progress> <span class="muted small">Downloading and building…</span>
+            <progress max="1" value={progress[d.id] ?? 0}></progress>
           {:else if have}
             <button data-update onclick={() => install(d)}>Update</button>
             <button data-remove onclick={() => remove(d)}>Remove</button>
           {:else}
-            <button class="primary" data-install onclick={() => install(d)}>Download and install</button>
+            <button class="primary" data-install onclick={() => install(d)}>Install</button>
           {/if}
         </div>
-        {#if note[d.id]}<p class="note" role="status" data-note>{note[d.id]}</p>{/if}
-      </article>
+        <p class="muted small">{d.description} From {#each d.sources as s, i (s.url)}{i ? " and " : ""}<a href={s.home} target="_blank" rel="noreferrer">{s.name}</a> ({s.licence}){/each}.</p>
+        {#if note[d.id]}<p class="note small" role="status" data-note>{note[d.id]}</p>{/if}
+      </li>
     {/each}
-  </div>
+  </ul>
 {/if}
 
 {#if show !== "dictionaries"}
   <div class="items" data-catalogue-lists>
+    {#if !groups.length}
+      <p class="muted small" data-lists-empty>Install a dictionary first: its language's word lists show here.</p>
+    {/if}
     {#each groups as [group, lists] (group)}
-      {@const lang = lists[0].lang}
       <article class="item">
-        <div class="head"><strong>{group}</strong> <span class="muted small">{langName(lang)} ·
-          from <a href={lists[0].source.home} target="_blank" rel="noreferrer">{lists[0].source.name}</a> ({lists[0].source.licence})</span></div>
-        {#if !installed[lang]}
-          <p class="muted small">Install a {langName(lang)} dictionary first.</p>
-        {:else}
-          <p class="muted small">Each level holds only its own new words: mark every level you've finished.</p>
-          <ul>
-            {#each lists as l (l.id)}
-              <li data-catalogue-item={l.id}>
-                <span class="name">{l.name}</span>
-                <button data-known disabled={busy[l.id]} onclick={() => addList(l, "known")}>I know these</button>
-                <button data-learn disabled={busy[l.id]} onclick={() => addList(l, "tracked")}>Learn these</button>
-                {#if note[l.id]}<span class="note small" role="status" data-note>{note[l.id]}</span>{/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
+        <div class="head"><strong>{group}</strong> <span class="muted small">from
+          <a href={lists[0].source.home} target="_blank" rel="noreferrer">{lists[0].source.name}</a> ({lists[0].source.licence})</span></div>
+        <p class="muted small">{lists[0].format === "frequency"
+          ? "Ranges of the most common words: mark the ones you know."
+          : "Each level holds only its own new words: mark every level you've finished."}</p>
+        <ul>
+          {#each lists as l (l.id)}
+            <li data-catalogue-item={l.id}>
+              <span class="name">{l.name}</span>
+              <button data-known disabled={busy[l.id]} onclick={() => addList(l, "known")}>I know these</button>
+              <button data-learn disabled={busy[l.id]} onclick={() => addList(l, "tracked")}>Learn these</button>
+              {#if note[l.id]}<span class="note small" role="status" data-note>{note[l.id]}</span>{/if}
+            </li>
+          {/each}
+        </ul>
       </article>
     {/each}
   </div>
@@ -137,6 +137,11 @@
 
 <style>
   .items { display: flex; flex-direction: column; gap: 12px; }
+  .dicts { list-style: none; margin: 0; padding: 0; border: 1px solid var(--wordfinch-surface1); border-radius: 10px; }
+  .dicts > li { padding: 8px 12px; border-top: 1px solid var(--wordfinch-surface0); }
+  .dicts > li:first-child { border-top: none; }
+  .dicts .name { min-width: 170px; }
+  .spacer { flex: 1; }
   .item { padding: 12px 14px; border: 1px solid var(--wordfinch-surface1); border-radius: 10px; }
   .head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .badge { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--wordfinch-green); color: var(--wordfinch-base); }
@@ -146,6 +151,6 @@
   ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .name { min-width: 90px; }
-  progress { width: 200px; }
+  progress { width: 160px; }
   p { margin: 4px 0; }
 </style>

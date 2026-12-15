@@ -10,11 +10,11 @@ import { parseJson3 } from "./json3";
 export const belongs = (code: string, bcp47: string) => code === bcp47 || code.startsWith(bcp47 + "-");
 
 /** The best track for one of Wordfinch's languages: manual before auto-generated. */
-export function pickTrack(tracks: Track[]): { track: Track; lang: string } | null {
-  for (const l of LANGUAGES) {
-    const mine = tracks.filter((t) => belongs(t.languageCode, l.id));
+export function pickTrack(tracks: Track[], languages: string[] = LANGUAGES.map((l) => l.id)): { track: Track; lang: string } | null {
+  for (const id of languages) {
+    const mine = tracks.filter((t) => belongs(t.languageCode, id));
     const best = mine.find((t) => t.kind !== "asr") ?? mine[0];
-    if (best) return { track: best, lang: l.id };
+    if (best) return { track: best, lang: id };
   }
   return null;
 }
@@ -63,7 +63,7 @@ export class YouTubeSite implements VideoSite {
   }
   destroy() { this.bridge.destroy(); }
 
-  async load({ wanted, stale, translation: tl, log }: LoadContext): Promise<Loaded | null> {
+  async load({ wanted, stale, translation: tl, languages, log }: LoadContext): Promise<Loaded | null> {
     // the player and its response for this video (right after navigation it can still be the last one's)
     let info = null;
     for (let i = 0; i < 50 && !stale(); i++) {
@@ -76,7 +76,7 @@ export class YouTubeSite implements VideoSite {
       await new Promise((r) => setTimeout(r, 200));
     }
     if (stale()) return null;
-    const pick = info ? pickTrack(info.tracks) : null;
+    const pick = info ? pickTrack(info.tracks, languages) : null;
     log(info ? `tracks: ${info.tracks.map((t) => t.languageCode + (t.kind === "asr" ? " (auto)" : "")).join(", ") || "none"}` : "the player didn't answer");
     if (!info || !pick) return null;   // no subtitles in a language Wordfinch knows: leave YouTube's alone
     log(`using ${pick.track.languageCode}${pick.track.kind === "asr" ? " (auto-generated)" : ""}`);

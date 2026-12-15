@@ -20,14 +20,14 @@ export function crunchyrollTracks(play: unknown): CrunchyrollTrack[] {
 }
 
 /** A track in one of Wordfinch's languages, and one in the translation language (subtitles before captions). */
-export function pickCrunchyroll(tracks: CrunchyrollTrack[], translation: string):
+export function pickCrunchyroll(tracks: CrunchyrollTrack[], translation: string, languages: string[] = LANGUAGES.map((l) => l.id)):
     { track: CrunchyrollTrack; lang: string; translation: CrunchyrollTrack | null } | null {
   const best = (list: CrunchyrollTrack[]) => list.find((t) => t.kind === "subtitles") ?? list[0];
-  for (const l of LANGUAGES) {
-    const track = best(tracks.filter((t) => belongs(t.language, l.id)));
+  for (const id of languages) {
+    const track = best(tracks.filter((t) => belongs(t.language, id)));
     if (!track) continue;
     const other = translation && !belongs(track.language, translation) ? best(tracks.filter((t) => belongs(t.language, translation))) : undefined;
-    return { track, lang: l.id, translation: other ?? null };
+    return { track, lang: id, translation: other ?? null };
   }
   return null;
 }

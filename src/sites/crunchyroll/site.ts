@@ -70,7 +70,7 @@ export class CrunchyrollSite implements VideoSite {
     return parseSubtitles(await send({ type: "fetchSubtitle", url: t.url }));
   }
 
-  async load({ wanted, stale, translation: tl, log }: LoadContext): Promise<Loaded | null> {
+  async load({ wanted, stale, translation: tl, languages, log }: LoadContext): Promise<Loaded | null> {
     let data: unknown = null;
     for (let i = 0; i < 50 && !stale(); i++) {   // the play data comes as the episode starts
       const t = await send({ type: "videoTracks" }).catch(() => null);
@@ -81,7 +81,7 @@ export class CrunchyrollSite implements VideoSite {
     if (!data) { log("no subtitle list from the player"); return null; }
     const tracks = crunchyrollTracks(data);
     log(`tracks: ${tracks.map((t) => `${t.language} (${t.kind})`).join(", ") || "none"}`);
-    const pick = pickCrunchyroll(tracks, tl);
+    const pick = pickCrunchyroll(tracks, tl, languages);
     if (!pick) return null;
     const lines = await this.file(pick.track);
     if (stale()) return null;

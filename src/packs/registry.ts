@@ -1,5 +1,7 @@
 import { DictionaryStore } from "../catalogue/store";
 import type { LanguagePack } from "../core/types";
+import { LANGUAGES } from "./detect";
+import { createSpacedPack, SpacedDictionary } from "./spaced";
 import { createZhPack } from "./zh";
 import { ZhDictionary } from "./zh/dictionary";
 
@@ -18,6 +20,12 @@ const FACTORIES: Record<string, () => LanguagePack> = {
     if (!text) throw new NotInstalledError("zh", "Chinese");
     return ZhDictionary.fromTsv(text);
   }),
+  // every other language: the browser's word breaks and a bilingual dictionary
+  ...Object.fromEntries(LANGUAGES.filter((l) => l.id !== "zh").map((l) => [l.id, () => createSpacedPack(l, async () => {
+    const text = await store.text(l.id);
+    if (!text) throw new NotInstalledError(l.id, l.name);
+    return SpacedDictionary.fromTsv(text, l.bcp47);
+  })])),
 };
 const packs = new Map<string, LanguagePack>();
 
