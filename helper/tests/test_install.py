@@ -178,7 +178,7 @@ def test_librewolf_on_macos_and_windows_and_chrome_always(tmp_path):
     support = tmp_path / "Library/Application Support"
     (support / "BraveSoftware/Brave-Browser").mkdir(parents=True)
     p = install.plan("darwin", tmp_path, {}, program=Path("/p"))
-    files = {str(m[2].relative_to(support)) for m in p.manifests}
+    files = {m[2].relative_to(support).as_posix() for m in p.manifests}
     assert "LibreWolf/NativeMessagingHosts/wordfinch.json" in files
     assert "Google/Chrome/NativeMessagingHosts/wordfinch.json" in files      # not installed yet, but may be later
     assert "BraveSoftware/Brave-Browser/NativeMessagingHosts/wordfinch.json" in files
