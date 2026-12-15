@@ -55,6 +55,9 @@ const STYLE = `
 
 const MODES = ["shown", "blurred", "hidden"] as const;
 
+/** What glean did on this video, for the browser console (filter on "glean"). */
+const log = (msg: string) => console.info(`glean (YouTube): ${msg}`);
+
 /** Whether a key event goes to an editor (also inside shadow DOM). */
 function typingIn(e: Event): boolean {
   const t = e.composedPath()[0];
@@ -284,7 +287,9 @@ export class YouTubeController {
     }
     if (stale()) return;
     const pick = info ? pickTrack(info.tracks) : null;
+    log(info ? `tracks: ${info.tracks.map((t) => t.languageCode + (t.kind === "asr" ? " (auto)" : "")).join(", ") || "none"}` : "the player didn't answer");
     if (!info || !pick) { this.state = "none"; return; }   // no subtitles in a language glean knows: leave YouTube's alone
+    log(`using ${pick.track.languageCode}${pick.track.kind === "asr" ? " (auto-generated)" : ""}`);
 
     let played: string;
     try {
@@ -299,7 +304,8 @@ export class YouTubeController {
     if (stale()) return;
     const lines = parseJson3(await this.bridge.fetch(subtitleUrl(played, null)).catch(() => ""));
     if (stale()) return;
-    if (!lines.length) { this.state = "none"; return; }
+    if (!lines.length) { this.state = "none"; log("the subtitle file was empty"); return; }
+    log(`${lines.length} lines`);
 
     let translation: Line[] = [];
     const tl = this.settings.youtube.translation;
@@ -308,8 +314,12 @@ export class YouTubeController {
       const url = own ? subtitleUrl(played, own.baseUrl) : subtitleUrl(played, null, { tlang: tl });
       // the translation never holds the subtitles back for long
       const late = new Promise<string>((ok) => setTimeout(() => ok(""), 4000));
-      translation = parseJson3(await Promise.race([this.bridge.fetch(url).catch(() => ""), late]));
+      let why = "";
+      const body = await Promise.race([this.bridge.fetch(url).catch((e) => { why = String(e); return ""; }), late]);
+      translation = parseJson3(body);
       if (stale()) return;
+      log(`translation (${tl}, ${own ? "the video's own track" : "YouTube's translation"}): ${translation.length
+        ? `${translation.length} lines` : `none (${why || (body ? "unreadable" : "empty or too slow")})`}`);
     }
 
     this.lines = lines;
@@ -360,13 +370,23 @@ export class YouTubeController {
     video.addEventListener("play", () => this.loop(), opts);
     this.render();
     if (!video.paused) this.loop();
-    this.buildTranscript();
+    void this.placeTranscript();
+  }
+
+  /** YouTube builds its right column with scripts, sometimes after the player: wait for it (up to 20 s). */
+  private async placeTranscript() {
+    const gen = this.generation;
+    for (let i = 0; i < 100 && gen === this.generation; i++) {
+      const column = document.querySelector<HTMLElement>("ytd-watch-flexy #secondary-inner")
+        ?? document.querySelector<HTMLElement>("#secondary-inner") ?? document.querySelector<HTMLElement>("#secondary");
+      if (column && column.isConnected) { this.buildTranscript(column); return; }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    if (gen === this.generation) log("no place for the transcript (YouTube's right column didn't appear)");
   }
 
   /** The transcript in YouTube's right column: every line, its time (click to go there), and the video's score. */
-  private buildTranscript() {
-    const column = document.querySelector<HTMLElement>("#secondary-inner, #secondary");
-    if (!column) return;
+  private buildTranscript(column: HTMLElement) {
     const panel = document.createElement("section");
     panel.dataset.gleanTranscript = "";
     const header = document.createElement("header");

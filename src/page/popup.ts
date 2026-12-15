@@ -40,6 +40,7 @@ export class PopupController {
   constructor(private ctx: ContentScriptContext, private page: PageController, private settings: Settings) {
     this.state.onStatus = (s) => this.setStatus(s);
     this.state.onSave = () => this.saveCard();
+    this.state.onClose = () => this.close();
   }
 
   async start(): Promise<void> {
@@ -137,11 +138,17 @@ export class PopupController {
 
   private onClick(e: MouseEvent) {
     if (this.isOwn(e.target)) return;
+    const wasOpen = this.state.open;
     const sel = getSelection();
     if (sel && !sel.isCollapsed) return;   // a selection: handled on mouseup
     const interactive = e.target instanceof Element && e.target.closest(INTERACTIVE);
     if (!interactive && this.settings.popup.click && this.openAt(e.clientX, e.clientY, e.target, true)) return;
     this.close();
+    // On a video, a click that closes the popup is only for that (the player would pause or play).
+    if (wasOpen && e.target instanceof Element && e.target.closest("#movie_player, video")) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
   }
 
   private onSelection() {

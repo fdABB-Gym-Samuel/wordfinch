@@ -16,4 +16,5 @@ export class PopupState {
   saved = $state("");
   onStatus: (status: Status) => void = () => {};
   onSave: () => void = () => {};
+  onClose: () => void = () => {};
 }

@@ -15,7 +15,7 @@
   </div>
   <div id="comment"><textarea id="comment-box" placeholder="Add a comment"></textarea></div>
 </div>
-<div id="secondary"><div id="secondary-inner"><p>Up next…</p></div></div>
+<div id="secondary-slot"></div>
 <script>
   const VIDEOS = {
     vid1: { title: "测试视频 1", tracks: [
@@ -61,6 +61,14 @@
     video.currentTime = 0;
     if (!opts.silent) document.dispatchEvent(new CustomEvent("yt-navigate-finish"));
   };
+  // YouTube builds the right column with scripts, sometimes well after the player (?late=1).
+  const q = new URLSearchParams(location.search);
+  const addColumn = () => {
+    document.querySelector("#secondary-slot").outerHTML = '<div id="secondary"><div id="secondary-inner"><p>Up next…</p></div></div>';
+  };
+  if (q.get("late")) setTimeout(addColumn, 3000); else addColumn();
+  // Like YouTube: clicking the player toggles playback.
+  player.addEventListener("click", () => { if (video.paused) video.play(); else video.pause(); });
   // Like an in-stream ad: same <video>, the player gets "ad-showing".
   window.__ad = (on) => player.classList.toggle("ad-showing", on);
 </script>

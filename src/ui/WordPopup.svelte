@@ -57,7 +57,10 @@
         </span>
         {#if first.variants.length}<span class="variants">{first.variants.join(" ")}</span>{/if}
         <span class="reading">{first.reading}</span>
-        {#if band}<span class="band">{band}</span>{/if}
+        <span class="right">
+          {#if band}<span class="band">{band}</span>{/if}
+          <button class="close" data-close title="Close (Esc)" aria-label="Close" onclick={() => popup.onClose()}>✕</button>
+        </span>
       </div>
       <div class="entries">
         {#each popup.entries as e, i}
@@ -68,7 +71,8 @@
         {/each}
       </div>
     {:else}
-      <div class="head"><span data-headword class="headword">{popup.surface}</span></div>
+      <div class="head"><span data-headword class="headword">{popup.surface}</span>
+        <span class="right"><button class="close" data-close title="Close (Esc)" aria-label="Close" onclick={() => popup.onClose()}>✕</button></span></div>
       <p class="none">Not in the dictionary.</p>
     {/if}
     {#if parts}
@@ -113,7 +117,10 @@
   .headword { font-size: 28px; color: var(--glean-text); }
   .variants { color: var(--glean-subtext0); font-size: 16px; }
   .reading { color: var(--glean-subtext1); font-size: 16px; }
-  .band { margin-left: auto; color: var(--glean-overlay1); font-size: 12px; }
+  .right { margin-left: auto; display: flex; align-items: baseline; gap: 8px; }
+  .band { color: var(--glean-overlay1); font-size: 12px; }
+  .close { border: none; background: none; padding: 0 2px; font-size: 14px; color: var(--glean-overlay1); }
+  .close:hover { color: var(--glean-text); background: none; }
   .alt { margin-top: 6px; }
   ol { margin: 4px 0 0; padding-left: 20px; }
   li { margin: 1px 0; }

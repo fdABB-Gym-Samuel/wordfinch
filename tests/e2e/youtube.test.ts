@@ -316,4 +316,29 @@ forEachBrowser((name) => {
     }
     await opts.close();
   });
+
+  test("the transcript waits for YouTube's right column", async () => {
+    const page = await ctx.open(server.url("youtube.html?v=vid1&late=1"));
+    opened.push(page);
+    await eventually(async () => (await transcript(page))?.lines.length === 4, 10_000, "transcript after the column appears");
+  });
+
+  test("the popup has a close button, and a click outside it only closes it", async () => {
+    const page = await watch("vid1");
+    await seek(page, 1, true);
+    await eventually(async () => (await rangesIn(page, "glean-unknown")).includes("学习"), 8000, "words");
+    const c = await wordCenter(page, "[data-glean-line]", "学习");
+    await page.mouse.click(c.x, c.y);
+    await eventually(async () => (await popupText(page))?.includes("xuéxí") ?? false, 3000, "popup");
+    await page.evaluate(() => document.querySelector("glean-ui")!.shadowRoot!.querySelector<HTMLElement>("[data-close]")!.click());
+    await eventually(async () => (await popupText(page)) === null, 2000, "closed by the button");
+    await eventually(async () => page.evaluate(() => !document.querySelector("video")!.paused), 2000, "playing again");
+    // open it again, then click the video beside it: the popup closes and the video plays on (the player doesn't toggle)
+    await page.mouse.click(c.x, c.y);
+    await eventually(async () => (await popupText(page))?.includes("xuéxí") ?? false, 3000, "popup again");
+    await page.mouse.click(60, 60);   // top-left of the player
+    await eventually(async () => (await popupText(page)) === null, 2000, "closed by clicking outside");
+    await sleep(500);
+    expect(await page.evaluate(() => document.querySelector("video")!.paused)).toBe(false);
+  });
 });
