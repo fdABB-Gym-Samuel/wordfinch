@@ -147,14 +147,14 @@ export class YouTubeController {
   updateSettings(settings: Settings): void {
     const old = this.settings;
     this.settings = settings;
-    if (old.youtube.enabled !== settings.youtube.enabled || old.youtube.translation !== settings.youtube.translation) {
+    if (old.video.enabled !== settings.video.enabled || old.video.translation !== settings.video.translation) {
       void this.load(true);
       return;
     }
     this.place();
     if (this.box) {
-      this.box.dataset.mode = settings.youtube.translationMode;
-      this.box.dataset.show = settings.youtube.showSubs;
+      this.box.dataset.mode = settings.video.translationMode;
+      this.box.dataset.show = settings.video.showSubs;
     }
   }
 
@@ -186,9 +186,9 @@ export class YouTubeController {
         void v.play().catch(() => {});
         break;
       case "q": {
-        const on = !this.settings.youtube.autoPause;
-        this.settings = { ...this.settings, youtube: { ...this.settings.youtube, autoPause: on } };   // now, not after the reload
-        void saveSettings({ youtube: { autoPause: on } });
+        const on = !this.settings.video.autoPause;
+        this.settings = { ...this.settings, video: { ...this.settings.video, autoPause: on } };   // now, not after the reload
+        void saveSettings({ video: { autoPause: on } });
         this.toast(on ? "Pause after each line: on" : "Pause after each line: off");
         break;
       }
@@ -197,9 +197,9 @@ export class YouTubeController {
         this.toast(this.hidden ? "wordfinch's subtitles hidden for this video (h to show)" : "wordfinch's subtitles shown");
         break;
       case "e": {
-        const next = MODES[(MODES.indexOf(this.settings.youtube.translationMode) + 1) % MODES.length];
-        this.settings = { ...this.settings, youtube: { ...this.settings.youtube, translationMode: next } };
-        void saveSettings({ youtube: { translationMode: next } });
+        const next = MODES[(MODES.indexOf(this.settings.video.translationMode) + 1) % MODES.length];
+        this.settings = { ...this.settings, video: { ...this.settings.video, translationMode: next } };
+        void saveSettings({ video: { translationMode: next } });
         if (this.box) this.box.dataset.mode = next;
         this.toast(`Translation: ${next}`);
         break;
@@ -233,7 +233,7 @@ export class YouTubeController {
   /** Put the subtitles where they were dragged to (or the default place). */
   private place() {
     const box = this.box;
-    const pos = this.settings.youtube.position;
+    const pos = this.settings.video.position;
     if (!box) return;
     box.toggleAttribute("data-placed", !!pos);
     box.style.left = pos ? `${pos.x * 100}%` : "";
@@ -255,7 +255,7 @@ export class YouTubeController {
         y: Math.min(Math.max(0, (pr.height - br.height) / pr.height), Math.max(0, (ev.clientY - offY - pr.top) / pr.height)),
       });
       const move = (ev: PointerEvent) => {
-        this.settings = { ...this.settings, youtube: { ...this.settings.youtube, position: at(ev) } };
+        this.settings = { ...this.settings, video: { ...this.settings.video, position: at(ev) } };
         this.place();
       };
       const up = (ev: PointerEvent) => {
@@ -263,7 +263,7 @@ export class YouTubeController {
         grip.removeEventListener("pointerup", up);
         delete grip.dataset.dragging;
         move(ev);
-        void saveSettings({ youtube: { position: this.settings.youtube.position } });
+        void saveSettings({ video: { position: this.settings.video.position } });
       };
       grip.addEventListener("pointermove", move);
       grip.addEventListener("pointerup", up);
@@ -315,7 +315,7 @@ export class YouTubeController {
     const tr = this.translation.find((t) => t.start <= mid && mid < t.end);
     const url = new URL(location.href);
     url.searchParams.set("t", `${Math.floor(line.start)}s`);
-    const translation = this.settings.youtube.translationMode === "hidden" ? "" : tr?.text ?? "";   // only a shown translation
+    const translation = this.settings.video.translationMode === "hidden" ? "" : tr?.text ?? "";   // only a shown translation
     const media: { field: string; name: string; data: string }[] = [];
     const stem = `wordfinch-${this.videoId ?? "video"}-${Math.round(line.start * 1000)}`;
     try { media.push({ field: "Screenshot", name: `${stem}.webp`, data: await screenshot(this.video) }); } catch (e) { console.warn(`wordfinch: no screenshot: ${e}`); }
@@ -359,7 +359,7 @@ export class YouTubeController {
     this.teardown();
     if (wanted !== this.watched) this.hidden = false;   // hiding is for one video
     this.watched = wanted;
-    if (!this.settings.youtube.enabled || !this.onWatchPage()) return;
+    if (!this.settings.video.enabled || !this.onWatchPage()) return;
     this.state = "loading";
 
     // the player and its response for this video (right after navigation it can still be the last one's)
@@ -398,7 +398,7 @@ export class YouTubeController {
       if (!lines.length) { this.state = "none"; log("the subtitle file was empty"); return; }
       log(`${lines.length} lines`);
 
-      const tl = this.settings.youtube.translation;
+      const tl = this.settings.video.translation;
       if (tl && !belongs(pick.track.languageCode, tl)) {
         // also through the player: YouTube answers translation requests from anything else with a "Sorry" page
         const own = info.tracks.find((t) => belongs(t.languageCode, tl) && t.kind !== "asr");
@@ -418,8 +418,8 @@ export class YouTubeController {
       if (!stale()) await this.bridge.restore();
     }
 
-    const tl = this.settings.youtube.translation;
-    const viaEngine = !translation.length && !!tl && this.settings.youtube.engine && !belongs(pick.track.languageCode, tl);
+    const tl = this.settings.video.translation;
+    const viaEngine = !translation.length && !!tl && this.settings.video.engine && !belongs(pick.track.languageCode, tl);
     this.lines = lines;
     this.translation = translation;
     this.lang = pick.lang;
@@ -442,8 +442,8 @@ export class YouTubeController {
 
     this.box = document.createElement("div");
     this.box.dataset.wordfinchSubs = "";
-    this.box.dataset.mode = this.settings.youtube.translationMode;
-    this.box.dataset.show = this.settings.youtube.showSubs;
+    this.box.dataset.mode = this.settings.video.translationMode;
+    this.box.dataset.show = this.settings.video.showSubs;
     this.lineEl = document.createElement("div");
     this.lineEl.dataset.wordfinchLine = "";
     this.lineEl.lang = this.lang ?? "";
@@ -638,7 +638,7 @@ export class YouTubeController {
     const prev = this.lastT;
     this.lastT = t;
     // auto-pause: playing (not seeking) across a line's end stops there, once; playing on continues
-    if (this.settings.youtube.autoPause && !this.recording && !this.video.paused && prev >= 0 && t > prev && t - prev < 1) {
+    if (this.settings.video.autoPause && !this.recording && !this.video.paused && prev >= 0 && t > prev && t - prev < 1) {
       const k = this.lines.findIndex((l) => prev < l.end - 0.08 && l.end - 0.08 <= t);
       if (k >= 0 && k !== this.autoPaused) {
         this.autoPaused = k;

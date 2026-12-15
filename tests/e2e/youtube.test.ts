@@ -35,7 +35,7 @@ forEachBrowser((name) => {
   afterAll(async () => { await ctx?.close(); await server?.close(); });
   beforeEach(async () => {
     await ctx.bg({ type: "importStatuses", data: EMPTY, mode: "replace" });
-    await ctx.bg({ type: "__saveSettings", patch: { youtube: { translation: "en", translationMode: "shown", autoPause: false, showSubs: "always" } } });
+    await ctx.bg({ type: "__saveSettings", patch: { video: { translation: "en", translationMode: "shown", autoPause: false, showSubs: "always" } } });
   });
 
   // each test closes its pages: a video left playing in another tab stalls playback in Firefox
@@ -131,7 +131,7 @@ forEachBrowser((name) => {
   test("q turns on auto-pause, which stops at the end of each line", async () => {
     const page = await ready("vid1", 1);
     await page.keyboard.press("q");
-    await eventually(async () => ((await ctx.bg<{ youtube: { autoPause: boolean } }>({ type: "__getSettings" })).youtube.autoPause), 3000, "setting saved");
+    await eventually(async () => ((await ctx.bg<{ video: { autoPause: boolean } }>({ type: "__getSettings" })).video.autoPause), 3000, "setting saved");
     await seek(page, 1.5, true);
     await eventually(async () => page.evaluate(() => document.querySelector("video")!.paused), 5000, "paused");
     const t = await time(page);
@@ -150,7 +150,7 @@ forEachBrowser((name) => {
     await eventually(async () => (await mode()) === "hidden", 3000, "hidden");
     expect(await page.evaluate(() => (document.querySelector("[data-wordfinch-translation]") as HTMLElement).checkVisibility())).toBe(false);
     // let the saves land before the next test resets the settings
-    await eventually(async () => (await ctx.bg<{ youtube: { translationMode: string } }>({ type: "__getSettings" })).youtube.translationMode === "hidden", 3000, "saved");
+    await eventually(async () => (await ctx.bg<{ video: { translationMode: string } }>({ type: "__getSettings" })).video.translationMode === "hidden", 3000, "saved");
   });
 
   test("keys do nothing while typing a comment", async () => {
@@ -164,7 +164,7 @@ forEachBrowser((name) => {
 
   test("only lines with unknown words, when asked", async () => {
     await ctx.bg({ type: "setStatus", lang: "zh", changes: { 我: "known", 想: "known", 你们: "known", 在: "known", 家里: "known", 学习: "known", 中文: "known" } });
-    await ctx.bg({ type: "__saveSettings", patch: { youtube: { showSubs: "unknown" } } });
+    await ctx.bg({ type: "__saveSettings", patch: { video: { showSubs: "unknown" } } });
     const page = await watch("vid1");
     await seek(page, 1);
     const lineVisible = () => page.evaluate(() => (document.querySelector("[data-wordfinch-line]") as HTMLElement | null)?.checkVisibility({ visibilityProperty: true }) ?? null);
@@ -255,7 +255,7 @@ forEachBrowser((name) => {
   });
 
   test("ads: no subtitles, no study keys, no auto-pause", async () => {
-    await ctx.bg({ type: "__saveSettings", patch: { youtube: { autoPause: true } } });
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
     const page = await ready("vid1", 1);
     await page.evaluate(() => (window as unknown as { __ad(on: boolean): void }).__ad(true));
     await seek(page, 2.5, true);
@@ -304,21 +304,21 @@ forEachBrowser((name) => {
 
   test("the YouTube settings are on the settings page", async () => {
     const opts = await ctx.extensionPage("options.html");
-    await opts.waitForSelector("[data-setting='youtube.showSubs']");
-    await opts.$eval("[data-setting='youtube.showSubs']", (e) => {
+    await opts.waitForSelector("[data-setting='video.showSubs']");
+    await opts.$eval("[data-setting='video.showSubs']", (e) => {
       const el = e as HTMLSelectElement;
       el.value = "unknown";
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await eventually(async () => (await ctx.bg<{ youtube: { showSubs: string } }>({ type: "__getSettings" })).youtube.showSubs === "unknown", 3000, "saved");
-    for (const key of ["youtube.enabled", "youtube.translation", "youtube.translationMode", "youtube.autoPause"]) {
+    await eventually(async () => (await ctx.bg<{ video: { showSubs: string } }>({ type: "__getSettings" })).video.showSubs === "unknown", 3000, "saved");
+    for (const key of ["video.enabled", "video.translation", "video.translationMode", "video.autoPause"]) {
       expect(await opts.$(`[data-setting='${key}']`), key).not.toBeNull();
     }
     await opts.close();
   });
 
   test("the transcript waits for YouTube's right column", async () => {
-    const page = await ctx.open(server.url("youtube.html?v=vid1&late=1"));
+    const page = await ctx.open(server.url("video.html?v=vid1&late=1"));
     opened.push(page);
     await eventually(async () => (await transcript(page))?.lines.length === 4, 10_000, "transcript after the column appears");
   });
@@ -343,7 +343,7 @@ forEachBrowser((name) => {
   });
 
   test("the transcript uses YouTube's theme colours (dark theme)", async () => {
-    const page = await ctx.open(server.url("youtube.html?v=vid1&dark=1"));
+    const page = await ctx.open(server.url("video.html?v=vid1&dark=1"));
     opened.push(page);
     await eventually(async () => (await transcript(page))?.lines.length === 4, 8000, "transcript");
     const color = await page.evaluate(() => getComputedStyle(document.querySelector("[data-wordfinch-transcript] li [data-wordfinch-text]")!).color);
@@ -352,7 +352,7 @@ forEachBrowser((name) => {
   });
 
   test("drag the subtitles anywhere on the video; the place is remembered", async () => {
-    await ctx.bg({ type: "__saveSettings", patch: { youtube: { position: null } } });
+    await ctx.bg({ type: "__saveSettings", patch: { video: { position: null } } });
     const page = await watch("vid1");
     await seek(page, 1);
     await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 8000, "line");
@@ -374,13 +374,13 @@ forEachBrowser((name) => {
     const after = await box();
     expect(after.top).toBeLessThan(before.top - 150);
     expect(after.top).toBeGreaterThanOrEqual(0);   // still inside the video
-    await eventually(async () => (await ctx.bg<{ youtube: { position: unknown } }>({ type: "__getSettings" })).youtube.position !== null, 3000, "remembered");
+    await eventually(async () => (await ctx.bg<{ video: { position: unknown } }>({ type: "__getSettings" })).video.position !== null, 3000, "remembered");
     const again = await watch("vid1");
     await seek(again, 1);
     await eventually(async () => (await subs(again))?.line === "我想你们在家里学习中文。", 8000, "line");
     const there = await again.evaluate(() => document.querySelector("[data-wordfinch-subs]")!.getBoundingClientRect().top - document.querySelector("#movie_player")!.getBoundingClientRect().top);
     expect(Math.abs(there - after.top)).toBeLessThan(20);
-    await ctx.bg({ type: "__saveSettings", patch: { youtube: { position: null } } });
+    await ctx.bg({ type: "__saveSettings", patch: { video: { position: null } } });
   });
 
   test("h hides wordfinch's subtitles for this video only", async () => {
@@ -402,7 +402,7 @@ forEachBrowser((name) => {
 
   test.runIf(!!process.env.WORDFINCH_MT_DIR)("when YouTube won't translate, the lines are translated in the browser", async () => {
     await ctx.bg({ type: "__mtBase", value: { records: server.url("mt/records"), attachments: server.url("mt/att/") } });
-    const page = await ctx.open(server.url("youtube.html?v=vid2&notl=1"));
+    const page = await ctx.open(server.url("video.html?v=vid2&notl=1"));
     opened.push(page);
     await seek(page, 1);
     await eventually(async () => (await subs(page))?.line === "发展中国家的经济正在快速增长。", 8000, "line");

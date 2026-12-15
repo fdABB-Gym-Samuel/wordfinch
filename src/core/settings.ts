@@ -37,8 +37,11 @@ export interface Settings {
     /** Sync the collection's media (needed for screenshots and audio in cards; downloads the decks' media). */
     syncMedia: boolean;
   };
-  youtube: {
+  /** Wordfinch's subtitles on video sites (was "youtube" before other sites; old settings are read as these). */
+  video: {
     enabled: boolean;
+    /** Per site, under enabled. */
+    sites: { youtube: boolean; bilibili: boolean; netflix: boolean };
     /** Language of the second subtitle line (a YouTube track or YouTube's own translation); "" for none. */
     translation: string;
     translationMode: "shown" | "blurred" | "hidden";
@@ -65,15 +68,15 @@ export const DEFAULT_SETTINGS: Settings = {
   skipCode: true,
   disabledSites: [],
   anki: { enabled: false, syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true },
-  youtube: { enabled: true, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
+  video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true }, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
 };
 
 const ENUMS: Record<string, readonly string[]> = {
   "popup.hoverModifier": ["Shift", "Alt", "Control", "none", "off"],
   "readings.ruby": ["off", "unknown", "all"],
   "readings.colors": ["off", "hover", "always"],
-  "youtube.translationMode": ["shown", "blurred", "hidden"],
-  "youtube.showSubs": ["always", "unknown"],
+  "video.translationMode": ["shown", "blurred", "hidden"],
+  "video.showSubs": ["always", "unknown"],
 };
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
 const isColorPath = (p: string) => p.startsWith("theme.colors.") || p.startsWith("statusColors.") || p === "readings.classColors";
@@ -98,7 +101,7 @@ function mergeValue(base: unknown, value: unknown, path: string, errors: string[
     if (!ok) { errors.push(`${path}: expected [{ noteType, field, lang }]`); return base; }
     return (value as Record<string, string>[]).map((m) => ({ noteType: m.noteType, field: m.field, lang: m.lang ?? "zh" }));
   }
-  if (path === "youtube.position") {
+  if (path === "video.position") {
     if (value === null) return null;
     const ok = isObj(value) && typeof value.x === "number" && typeof value.y === "number"
       && value.x >= 0 && value.x <= 1 && value.y >= 0 && value.y <= 1;
@@ -126,11 +129,19 @@ function mergeValue(base: unknown, value: unknown, path: string, errors: string[
   return value;
 }
 
+/** Settings stored or set by policy before other video sites had "youtube" where "video" is now. */
+function renamed(layer: unknown): unknown {
+  if (!isObj(layer) || !("youtube" in layer)) return layer;
+  const { youtube, ...rest } = layer;
+  if (!isObj(youtube)) return rest;
+  return { ...rest, video: { ...youtube, ...(isObj(rest.video) ? rest.video : {}) } };
+}
+
 /** Apply layers over base (later layers win). Bad values are reported in errors and skipped. */
 export function mergeSettings(base: Settings, ...layers: unknown[]): { settings: Settings; errors: string[] } {
   const errors: string[] = [];
   let s: unknown = base;
-  for (const layer of layers) if (layer !== undefined) s = mergeValue(s, layer, "", errors);
+  for (const layer of layers) if (layer !== undefined) s = mergeValue(s, renamed(layer), "", errors);
   return { settings: structuredClone(s) as Settings, errors };
 }
 

@@ -126,7 +126,7 @@
         }
       }
     },
-    "youtube": {
+    "video": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -155,8 +155,26 @@
         },
         "engine": {
           "type": "boolean"
+        },
+        "sites": {
+          "type": "object",
+          "properties": {
+            "youtube": {
+              "type": "boolean"
+            },
+            "bilibili": {
+              "type": "boolean"
+            },
+            "netflix": {
+              "type": "boolean"
+            }
+          }
         }
       }
+    },
+    "youtube": {
+      "type": "object",
+      "description": "Old name of \"video\" (still read)."
     }
   }
 }

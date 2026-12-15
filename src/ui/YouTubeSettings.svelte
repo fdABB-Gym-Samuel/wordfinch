@@ -17,41 +17,41 @@
 
 <section>
   <h2>YouTube</h2>
-  <label class="row"><input type="checkbox" data-setting="youtube.enabled" checked={settings.youtube.enabled}
-    disabled={locked("youtube.enabled")} onchange={(e) => save("youtube.enabled", checked(e))} />
-    Wordfinch's subtitles on videos with Chinese subtitles {@render lock("youtube.enabled")}</label>
+  <label class="row"><input type="checkbox" data-setting="video.enabled" checked={settings.video.enabled}
+    disabled={locked("video.enabled")} onchange={(e) => save("video.enabled", checked(e))} />
+    Wordfinch's subtitles on videos with Chinese subtitles {@render lock("video.enabled")}</label>
   <label class="row">Translation line
-    <select data-setting="youtube.translation" value={settings.youtube.translation} disabled={locked("youtube.translation")}
-      onchange={(e) => save("youtube.translation", value(e))}>
+    <select data-setting="video.translation" value={settings.video.translation} disabled={locked("video.translation")}
+      onchange={(e) => save("video.translation", value(e))}>
       <option value="">none</option><option value="en">English</option><option value="sv">Swedish</option>
       <option value="de">German</option><option value="fr">French</option><option value="es">Spanish</option>
       <option value="ja">Japanese</option><option value="ko">Korean</option>
     </select>
-    {@render lock("youtube.translation")}
+    {@render lock("video.translation")}
   </label>
-  <label class="row"><input type="checkbox" data-setting="youtube.engine" checked={settings.youtube.engine}
-    disabled={locked("youtube.engine")} onchange={(e) => save("youtube.engine", checked(e))} />
+  <label class="row"><input type="checkbox" data-setting="video.engine" checked={settings.video.engine}
+    disabled={locked("video.engine")} onchange={(e) => save("video.engine", checked(e))} />
     When YouTube has no translation, translate in the browser
     <span class="muted">(Mozilla's engine, as in Firefox: about 75 MB downloaded once; nothing you watch leaves your computer)</span>
-    {@render lock("youtube.engine")}</label>
+    {@render lock("video.engine")}</label>
   <label class="row">Show it
-    <select data-setting="youtube.translationMode" value={settings.youtube.translationMode} disabled={locked("youtube.translationMode")}
-      onchange={(e) => save("youtube.translationMode", value(e))}>
+    <select data-setting="video.translationMode" value={settings.video.translationMode} disabled={locked("video.translationMode")}
+      onchange={(e) => save("video.translationMode", value(e))}>
       <option value="shown">always</option><option value="blurred">blurred until you point at it</option><option value="hidden">never</option>
     </select>
     <span class="muted">(<kbd>e</kbd> on a video)</span>
-    {@render lock("youtube.translationMode")}
+    {@render lock("video.translationMode")}
   </label>
   <label class="row">Subtitles
-    <select data-setting="youtube.showSubs" value={settings.youtube.showSubs} disabled={locked("youtube.showSubs")}
-      onchange={(e) => save("youtube.showSubs", value(e))}>
+    <select data-setting="video.showSubs" value={settings.video.showSubs} disabled={locked("video.showSubs")}
+      onchange={(e) => save("video.showSubs", value(e))}>
       <option value="always">every line</option><option value="unknown">only lines with unknown words</option>
     </select>
-    {@render lock("youtube.showSubs")}
+    {@render lock("video.showSubs")}
   </label>
-  <label class="row"><input type="checkbox" data-setting="youtube.autoPause" checked={settings.youtube.autoPause}
-    disabled={locked("youtube.autoPause")} onchange={(e) => save("youtube.autoPause", checked(e))} />
-    Pause after each line <span class="muted">(<kbd>q</kbd> on a video)</span> {@render lock("youtube.autoPause")}</label>
+  <label class="row"><input type="checkbox" data-setting="video.autoPause" checked={settings.video.autoPause}
+    disabled={locked("video.autoPause")} onchange={(e) => save("video.autoPause", checked(e))} />
+    Pause after each line <span class="muted">(<kbd>q</kbd> on a video)</span> {@render lock("video.autoPause")}</label>
   <p class="muted">Keys on a video: <kbd>a</kbd> previous line, <kbd>d</kbd> next line, <kbd>r</kbd> replay the line,
     <kbd>s</kbd> in the popup saves a card with a screenshot and the line's audio.</p>
 </section>
