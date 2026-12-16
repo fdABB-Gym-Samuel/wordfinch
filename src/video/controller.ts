@@ -250,7 +250,7 @@ export class VideoController {
         break;
       case "q": {
         const on = !this.settings.video.autoPause;
-        if (this.change({ autoPause: on })) this.toast(on ? "Pause after each line: on" : "Pause after each line: off");
+        if (this.change({ autoPause: on })) this.toast(on ? "Shadowing (pause after each line): on" : "Shadowing (pause after each line): off");
         break;
       }
       case "h":

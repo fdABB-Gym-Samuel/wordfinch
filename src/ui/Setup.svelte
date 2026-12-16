@@ -95,7 +95,7 @@
     <h2><span class="n">4</span> Videos</h2>
     <p>On YouTube, Bilibili, Netflix and Crunchyroll, a video with subtitles in your language gets Wordfinch's subtitles: words you can
       click, a translation line, a transcript, and keys (<kbd>a</kbd>/<kbd>d</kbd> previous/next line, <kbd>r</kbd> replay,
-      <kbd>q</kbd> pause after each line). For video files on your computer, use
+      <kbd>q</kbd> shadowing: pause after each line). For video files on your computer, use
       <a href="/player.html" target="_blank">Watch a video file</a> (also in the toolbar). When a site has no translation,
       Wordfinch can translate in the browser (a model of a few tens of MB is downloaded the first time).</p>
   </section>

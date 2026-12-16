@@ -61,7 +61,7 @@
   </label>
   <label class="row"><input type="checkbox" data-setting="video.autoPause" checked={settings.video.autoPause}
     disabled={locked("video.autoPause")} onchange={(e) => save("video.autoPause", checked(e))} />
-    Pause after each line <span class="muted">(<kbd>q</kbd> on a video)</span> {@render lock("video.autoPause")}</label>
+    Shadowing: pause after each line, to repeat it <span class="muted">(<kbd>q</kbd> on a video or Spotify's lyrics)</span> {@render lock("video.autoPause")}</label>
   <p class="muted">Keys on a video: <kbd>a</kbd> previous line, <kbd>d</kbd> next line, <kbd>r</kbd> replay the line,
     <kbd>s</kbd> in the popup saves a card with a screenshot and the line's audio.</p>
 </section>
@@ -75,7 +75,8 @@
     disabled={!settings.lyrics.spotify || locked("lyrics.translate")} onchange={(e) => save("lyrics.translate", checked(e))} />
     A translation under each line {@render lock("lyrics.translate")}</label>
   <p class="muted">Into the language of the translation line above, shown the same way, by Mozilla's engine in the browser.
-    Clicking a word opens the dictionary instead of jumping to that line; click beside the words to jump.</p>
+    Clicking a word opens the dictionary instead of jumping to that line; click beside the words to jump.
+    Shadowing and the keys above (<kbd>a</kbd> <kbd>d</kbd> <kbd>r</kbd> <kbd>q</kbd> <kbd>e</kbd>) work on synced lyrics too.</p>
 </section>
 
 <style>

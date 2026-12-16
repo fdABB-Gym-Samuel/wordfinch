@@ -160,11 +160,11 @@ subtitles with its own:
   (click to go there), the current one marked, and how much of the video you
   understand (also on the toolbar badge);
 - **keys** (not while typing): `a` previous line, `d` next line, `r` replay the
-  line, `q` pause after each line, `e` translation shown → blurred → hidden;
+  line, `q` shadowing (pause after each line), `e` translation shown → blurred → hidden;
 - **Save card** (`s`) on a subtitle word saves the line, its translation, a link
   to that moment, a screenshot and the line's audio (Wordfinch plays the line again
   to record it, then puts the video back as it was);
-- settings: translation language and mode, pause after each line, show only
+- settings: translation language and mode, shadowing (pause after each line), show only
   lines with unknown words.
 
 ### YouTube
@@ -236,7 +236,11 @@ button). Wordfinch reads the lines in the song's language, whatever language the
 player itself is in, and puts a translation under each line (made in the
 browser, into your translation-line language, shown or blurred like on videos).
 Clicking a word opens the dictionary; clicking beside the words still jumps to
-that line. Cards have the line, its translation and the song's title. Spotify
+that line. Shadowing and the keys work as on videos: `q` shadowing (the song
+pauses when a line ends), `r` plays the line again, `a`/`d` previous and next
+line, `e` translation shown → blurred → hidden. Wordfinch tells the line playing
+by how Spotify styles it, so this needs synced lyrics. Cards have the line, its
+translation and the song's title. Spotify
 changes its page often, so Wordfinch tries several known shapes of the lyrics;
 the browser console says which one it found, or that it found none (filter on
 `wordfinch`). Settings → Song lyrics turns it off.

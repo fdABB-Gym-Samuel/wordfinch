@@ -24,8 +24,8 @@ forEachBrowser((name) => {
   });
   const opened: Page[] = [];
   afterEach(async () => { for (const p of opened.splice(0)) await p.close().catch(() => {}); });
-  const open = async (layout: string) => {
-    const page = await ctx.open(server.url(`spotify.html?layout=${layout}`));
+  const open = async (layout: string, extra = "") => {
+    const page = await ctx.open(server.url(`spotify.html?layout=${layout}${extra}`));
     opened.push(page);
     await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 8000, "lyrics read");
     return page;
@@ -34,8 +34,8 @@ forEachBrowser((name) => {
   for (const layout of ["testid", "style"]) {
     test(`lyrics (${layout}): words marked, a translation under every line`, async () => {
       const page = await open(layout);
-      await eventually(async () => (await translations(page)).length === 2, 8000, "two translations");
-      expect(await translations(page)).toEqual(["[en] 我想你们在家里学习中文。", "[en] 今天天气很好。"]);
+      await eventually(async () => (await translations(page)).length === 3, 8000, "three translations");
+      expect(await translations(page)).toEqual(["[en] 我想你们在家里学习中文。", "[en] 今天天气很好。", "[en] 我们学习。"]);
     });
   }
 
@@ -52,10 +52,10 @@ forEachBrowser((name) => {
 
   test("the next song's lines are read and translated", async () => {
     const page = await open("testid");
-    await eventually(async () => (await translations(page)).length === 2, 8000, "first song");
+    await eventually(async () => (await translations(page)).length === 3, 8000, "first song");
     await page.evaluate(() => (window as unknown as { __nextSong(): void }).__nextSong());
-    await eventually(async () => (await translations(page)).includes("[en] 我们学习。"), 8000, "second song translated");
-    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("我们"), 5000, "second song read");
+    await eventually(async () => (await translations(page)).includes("[en] 今天我们学习中文。"), 8000, "second song translated");
+    await eventually(async () => page.evaluate(() => !!document.querySelectorAll("[data-testid=lyrics-line]")[1]?.querySelector("wordfinch-word")), 5000, "second song read");
   });
 
   test("with translations off, the lyrics are still read but not translated", async () => {
@@ -70,5 +70,57 @@ forEachBrowser((name) => {
     const page = await open("testid");
     await sleep(1500);
     expect(await translations(page)).toEqual([]);
+  });
+
+  type W = { __playing: boolean; __active: number; __tick(): void };
+  const tick = (page: Page) => page.evaluate(() => (window as unknown as W).__tick());
+  const state = (page: Page) => page.evaluate(() => ({ playing: (window as unknown as W).__playing, active: (window as unknown as W).__active }));
+
+  for (const layout of ["testid", "style"]) {
+    test(`shadowing (${layout}): the song pauses when a line ends; r plays the line again, and it pauses again`, async () => {
+      await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+      const page = await open(layout, "&auto=0");
+      await eventually(async () => (await translations(page)).length === 3, 8000, "ready");
+      await tick(page);   // line 1 ends
+      await eventually(async () => !(await state(page)).playing, 3000, "paused after a line");
+      await tick(page);
+      expect((await state(page)).active).toBe(1);   // stays paused
+      await page.keyboard.press("r");   // the line that just ended, from its start
+      await eventually(async () => (await state(page)).playing, 3000, "playing again");
+      expect(await page.evaluate(() => (window as unknown as { __seeked: string }).__seeked)).toContain("我想你们在家里学习中文。");
+      await sleep(1500);   // past the jump
+      await tick(page);
+      await eventually(async () => !(await state(page)).playing, 3000, "paused again");
+    });
+  }
+
+  test("a and d go to the previous and next line without pausing", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+    const page = await open("testid", "&auto=0");
+    await sleep(600);
+    await page.keyboard.press("d");
+    await eventually(async () => (await state(page)).active === 1, 3000, "next line");
+    await page.keyboard.press("d");
+    await eventually(async () => (await state(page)).active === 2, 3000, "next line again");
+    await page.keyboard.press("a");
+    await eventually(async () => (await state(page)).active === 1, 3000, "previous line");
+    expect((await state(page)).playing).toBe(true);
+  });
+
+  test("q turns shadowing on and off, e changes how the translations show", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: false, translationMode: "shown" } } });
+    const page = await open("testid", "&auto=0");
+    await eventually(async () => (await translations(page)).length === 3, 8000, "translations");
+    await page.keyboard.press("q");
+    await eventually(async () => (await ctx.bg<{ video: { autoPause: boolean } }>({ type: "__getSettings" })).video.autoPause, 3000, "shadowing on");
+    expect(await page.evaluate(() => document.querySelector("[data-wordfinch-lyrics-toast]")?.textContent)).toMatch(/shadowing.*on/i);
+    await page.keyboard.press("q");
+    await eventually(async () => !(await ctx.bg<{ video: { autoPause: boolean } }>({ type: "__getSettings" })).video.autoPause, 3000, "shadowing off");
+    await page.keyboard.press("e");
+    await eventually(async () => page.evaluate(() => document.documentElement.dataset.wordfinchLyricsMode === "blurred"), 3000, "blurred");
+    await page.keyboard.press("e");
+    await eventually(async () => (await translations(page)).length === 0, 3000, "hidden");
+    await page.keyboard.press("e");
+    await eventually(async () => (await translations(page)).length === 3, 3000, "shown again");
   });
 });

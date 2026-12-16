@@ -4,23 +4,36 @@
   body { font: 16px sans-serif; margin: 0; }
   nav { padding: 8px; }
   #lyrics { width: 700px; padding: 20px; }
-  .line { font-size: 28px; padding: 8px 0; cursor: pointer; }
+  .ln { font-size: 28px; padding: 8px 0; cursor: pointer; color: #999; }
+  .Zx3a { color: #000; }
 </style></head>
 <body>
 <!-- A stand-in for Spotify's web player and its lyrics view, in the two shapes it has been seen in:
      ?layout=testid  lines marked data-testid="lyrics-line"
      ?layout=style   no test ids: lines are div[dir=auto] in a container with inline --lyrics-color-* variables
-     Clicking a line seeks to it (window.__seeked), as on Spotify. window.__nextSong() replaces the lines. -->
+     The playing line is only told apart by hashed class names (past k7Pq, current Zx3a, coming none).
+     While playing, the next line comes every second (?auto=0: on window.__tick()). Clicking a line jumps there
+     (window.__seeked). The play/pause button's label is "Pause" while playing. window.__nextSong() changes the song. -->
 <div data-wordfinch-fake="spotify" hidden></div>
 <nav>Home · Search · Your Library</nav>
 <main id="main"></main>
+<footer><button data-testid="control-button-playpause" aria-label="Pause">⏯</button></footer>
 <script>
-  const layout = new URLSearchParams(location.search).get("layout") ?? "testid";
+  const params = new URLSearchParams(location.search);
+  const layout = params.get("layout") ?? "testid";
   const SONGS = [
-    { title: "学习 • 歌手", lines: ["我想你们在家里学习中文。", "今天天气很好。"] },
-    { title: "天气 • 歌手", lines: ["今天天气很好。", "我们学习。"] },
+    { title: "学习 • 歌手", lines: ["我想你们在家里学习中文。", "今天天气很好。", "我们学习。"] },
+    { title: "天气 • 歌手", lines: ["今天天气很好。", "今天我们学习中文。"] },
   ];
   window.__seeked = null;
+  window.__playing = true;
+  window.__active = 0;
+  const button = document.querySelector("[data-testid=control-button-playpause]");
+  button.onclick = () => { window.__playing = !window.__playing; button.setAttribute("aria-label", window.__playing ? "Pause" : "Play"); };
+  const lines = () => Array.from(document.querySelectorAll("#lyrics > div"));
+  function mark() {
+    lines().forEach((l, i) => { l.className = "ln" + (i < window.__active ? " k7Pq" : i === window.__active ? " Zx3a" : ""); });
+  }
   function render(song) {
     document.title = song.title;
     const main = document.getElementById("main");
@@ -30,7 +43,6 @@
     if (layout === "style") box.setAttribute("style", "--lyrics-color-active: #fff; --lyrics-color-inactive: #888; background: #333; color: #ddd");
     for (const text of song.lines) {
       const line = document.createElement("div");
-      line.className = "line";
       if (layout === "testid") line.dataset.testid = "lyrics-line";
       const inner = document.createElement("div");
       if (layout === "style") inner.dir = "auto";
@@ -39,9 +51,20 @@
       box.append(line);
     }
     // React-style: one listener at the root, the click bubbles up to it
-    main.onclick = (e) => { const l = e.target.closest(".line"); if (l) window.__seeked = l.textContent; };
+    main.onclick = (e) => {
+      const l = e.target.closest("#lyrics > div");
+      if (!l) return;
+      window.__seeked = l.textContent;
+      window.__active = lines().indexOf(l);
+      mark();
+    };
     main.append(box);
+    window.__active = 0;
+    mark();
   }
+  // the next line comes (while playing): every second, or (?auto=0) when the test says
+  window.__tick = () => { if (window.__playing && window.__active < lines().length - 1) { window.__active++; mark(); } };
+  if (params.get("auto") !== "0") setInterval(window.__tick, 1000);
   let n = 0;
   window.__nextSong = () => render(SONGS[++n % SONGS.length]);
   setTimeout(() => render(SONGS[0]), 300);   // the lyrics come after the page
