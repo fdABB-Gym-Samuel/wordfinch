@@ -118,7 +118,7 @@ export default defineContentScript({
         const mine = inState.find((m) => m.movieId === want) ?? (inState.length === 1 && !inState[0].movieId ? inState[0] : undefined);
         if (mine) return { tracks: mine.tracks, title, matched: true, movieId: want, from: "player state" };
         if (inState.length) return { pending: true, seen: inState.length, ids: inState.map((m) => m.movieId), from: "player state" };
-        return { pending: true, seen: seen.manifests, ids: [...manifests.keys()] };
+        return { pending: true, seen: seen.manifests, ids: [...manifests.keys()], stateChecked: true };
       },
       async subtitle(d) {
         const url = new URL(String(d.url), location.href);

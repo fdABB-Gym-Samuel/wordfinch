@@ -56,6 +56,25 @@ forEachBrowser((name) => {
     expect(items).toBe(2);   // the whole file up front, not lines as they show
   });
 
+  test("a subtitle list that reaches the player's state late takes over from reading lines off the page", async () => {
+    const page = await ctx.open(server.url("netflix.html?watch=81&via=state&late=6000&draw=1"));
+    opened.push(page);
+    await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+    await seek(page, 1);
+    await lineShown(page, "我想你们在家里学习中文。");   // read off the page first (no translation: the engine is off here)
+    expect((await subs(page))!.translation).toBe("");
+    await eventually(async () => (await subs(page))?.translation === "I think you study Chinese at home.", 15_000, "Netflix's English line");
+    expect(await page.evaluate(() => document.querySelectorAll("[data-wordfinch-transcript] li").length)).toBe(2);
+  });
+
+  test("a subtitle list that reaches the player's state before any line shows is used", async () => {
+    const page = await ctx.open(server.url("netflix.html?watch=81&via=state&late=5000"));
+    opened.push(page);
+    await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.translation === "I think you study Chinese at home.", 15_000, "Netflix's tracks");
+  });
+
   test("a manifest with another movie id than the URL's is used when it came while the URL showed this video", async () => {
     const page = await ctx.open(server.url("netflix.html?watch=81&mid=9081"));
     opened.push(page);

@@ -140,6 +140,7 @@ export class VideoController {
     this.site.watch({
       changed: () => { void this.load(); },
       leaving: () => { this.generation++; this.teardown(); },
+      reload: () => { void this.load(true); },
     }, this.abort.signal);
     void this.load();
   }

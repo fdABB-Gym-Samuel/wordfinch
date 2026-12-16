@@ -35,6 +35,7 @@ export class NetflixSite implements VideoSite {
   css = ".player-timedtext { display: none !important; }";
   screenshot = false;   // DRM: frames and sound can't be captured
   private page = new PageChannel("wordfinch-nflx");
+  private reload: (() => void) | null = null;
 
   static here(): boolean {
     return location.hostname === "www.netflix.com" || fake();
@@ -44,7 +45,8 @@ export class NetflixSite implements VideoSite {
     return /^\/watch\/(\d+)/.exec(location.pathname)?.[1] ?? (fake() ? new URLSearchParams(location.search).get("watch") : null);
   }
 
-  watch(on: { changed(): void; leaving(): void }, signal: AbortSignal): void {
+  watch(on: { changed(): void; leaving(): void; reload(): void }, signal: AbortSignal): void {
+    this.reload = () => on.reload();
     // the next episode comes without a page load
     let last = this.current();
     const poll = setInterval(() => { const now = this.current(); if (now !== last) { last = now; on.changed(); } }, 400);
@@ -65,12 +67,19 @@ export class NetflixSite implements VideoSite {
     return track.format === "webvtt" ? parseSubtitles(body) : parseTtml(body);
   }
 
-  async load({ wanted, stale, translation: tl, languages, log }: LoadContext): Promise<Loaded | null> {
+  /** The track list for a video, or why there's none yet ({pending} / {error}). */
+  private tracksFor(wanted: string): Promise<Record<string, unknown>> {
+    return this.page.ask("tracks", { movieId: wanted }).catch((e) => ({ error: String(e) }));
+  }
+  private static found(d: Record<string, unknown> | null): boolean { return !!d && !d.pending && !d.error; }
+
+  async load(ctx: LoadContext): Promise<Loaded | null> {
+    const { wanted, stale, languages, log } = ctx;
     let info: Record<string, unknown> | null = null;
     let last: Record<string, unknown> | null = null;
     for (let i = 0; i < 75 && !stale(); i++) {   // the player loads its manifest as playback starts
-      const d: Record<string, unknown> = await this.page.ask("tracks", { movieId: wanted }).catch((e) => ({ error: String(e) }));
-      if (d && !d.pending && !d.error) { info = d; break; }
+      const d = await this.tracksFor(wanted);
+      if (NetflixSite.found(d)) { info = d; break; }
       last = d;
       if (i >= 15 && !Number(d?.seen)) break;   // 3 s and no manifest at all: Netflix doesn't show it to pages
       await new Promise((r) => setTimeout(r, 200));
@@ -80,9 +89,15 @@ export class NetflixSite implements VideoSite {
       // for a bug report: did the page script run, did it see any manifest at all?
       log(last?.error ? `the page script didn't answer (${last.error})`
         : `no subtitle list from the player for ${wanted} (manifests seen: ${Number(last?.seen ?? 0)}${
-          Array.isArray(last?.ids) && last.ids.length ? `, for ${last.ids.join(", ")}` : ""}); reading the lines Netflix shows instead`);
-      return this.loadLive(wanted, stale, languages, log);
+          Array.isArray(last?.ids) && last.ids.length ? `, for ${last.ids.join(", ")}` : ""}${
+          last?.stateChecked ? "; none in the player's state yet" : ""}); reading the lines Netflix shows instead, and looking again now and then`);
+      return this.loadLive(ctx);
     }
+    return this.fromTracks(info, ctx);
+  }
+
+  /** Both lines from the manifest's tracks. */
+  private async fromTracks(info: Record<string, unknown>, { wanted, stale, translation: tl, languages, log }: LoadContext): Promise<Loaded | null> {
     if (!info.matched) log(`using the newest manifest (${str(info.movieId)}), not one for ${wanted}`);
     if (info.from) log(`subtitle list from the ${str(info.from)}`);
     const tracks = netflixTracks(info.tracks);
@@ -99,11 +114,19 @@ export class NetflixSite implements VideoSite {
 
   private timed() { return document.querySelector(".player-timedtext"); }
 
-  /** No track list: wait for Netflix to show a line in an installed language, then read lines as they show. */
-  private async loadLive(wanted: string, stale: () => boolean, languages: string[], log: (m: string) => void): Promise<Loaded | null> {
+  /** No track list: wait for Netflix to show a line in an installed language, then read lines as they show.
+   *  Meanwhile, and while reading, look for the track list again (the player may only have it once
+   *  playback started): when it comes, use it instead. */
+  private async loadLive(ctx: LoadContext): Promise<Loaded | null> {
+    const { wanted, stale, languages, log } = ctx;
     let told = false;
-    for (;;) {
+    for (let i = 0; ; i++) {
       if (stale()) return null;
+      if (i % 5 === 4) {
+        const d = await this.tracksFor(wanted);
+        if (stale()) return null;
+        if (NetflixSite.found(d)) { log("the subtitle list came after all"); return this.fromTracks(d, ctx); }
+      }
       const text = timedText(this.timed());
       const lang = text ? detectLanguage(text, languages) : null;
       if (lang) {
@@ -119,7 +142,19 @@ export class NetflixSite implements VideoSite {
             const mo = new MutationObserver(check);
             mo.observe(this.player() ?? document.body, { childList: true, subtree: true, characterData: true });
             const poll = setInterval(check, 250);
-            signal.addEventListener("abort", () => { mo.disconnect(); clearInterval(poll); });
+            // the track list may still come: then load again, with it
+            let asking = false;
+            const upgrade = setInterval(async () => {
+              if (asking) return;
+              asking = true;
+              const d = await this.tracksFor(wanted);
+              asking = false;
+              if (signal.aborted || !NetflixSite.found(d)) return;
+              clearInterval(upgrade);
+              log("the subtitle list came after all: loading Netflix's tracks");
+              this.reload?.();
+            }, 1500);
+            signal.addEventListener("abort", () => { mo.disconnect(); clearInterval(poll); clearInterval(upgrade); });
             check();
           },
         };

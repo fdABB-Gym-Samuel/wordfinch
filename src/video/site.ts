@@ -46,8 +46,9 @@ export interface VideoSite {
   record?(start: number, end: number): Promise<string>;
   /** The video in the URL ("" when it can't tell which), or null when not on a video page. */
   current(): string | null;
-  /** Calls changed() when the video may have changed, leaving() when the page is about to change it. */
-  watch(on: { changed(): void; leaving(): void }, signal: AbortSignal): void;
+  /** Calls changed() when the video may have changed, leaving() when the page is about to change it,
+   *  reload() when better subtitles became available for the same video (load again). */
+  watch(on: { changed(): void; leaving(): void; reload(): void }, signal: AbortSignal): void;
   player(): HTMLElement | null;
   video(): HTMLVideoElement | null;
   load(ctx: LoadContext): Promise<Loaded | null>;

@@ -41,9 +41,10 @@
     } else if (via === "state") {
       // as on the real site: the manifest only in the player's state, deep inside (names like Netflix's)
       const manifestResult = { movieId: Number(q.get("mid") || id), timedtexttracks: MOVIES[id] };   // never through JSON
-      window.__playerState = { videoPlayer: { cadmiumPlayerRepository: { playersById: { "watch-1": { playgraphManager: {
+      // ?late=ms: the player puts it there only later (e.g. once playback started)
+      setTimeout(() => window.__playerState = { videoPlayer: { cadmiumPlayerRepository: { playersById: { "watch-1": { playgraphManager: {
         playbackStrategy: { segmentManager: { currSession: { player: { playback: {
-          segmentWithBoundObservables: { manifest: { manifestResult } } } } } } } } } } } } };
+          segmentWithBoundObservables: { manifest: { manifestResult } } } } } } } } } } } } }, Number(q.get("late") || 0));
     } else if (via !== "none") JSON.parse(body);
   }, 300);
   // ?via=none: no manifest Wordfinch can see (as on the real site). Like Netflix's player, the page
@@ -55,7 +56,7 @@
     const cue = CUES.find((c) => c.start <= t && t < c.end);
     timed.innerHTML = cue ? `<div class="player-timedtext-text-container"><span>${cue.html}</span></div>` : "";
   };
-  if ((q.get("via") || "json") === "none") {
+  if ((q.get("via") || "json") === "none" || q.get("draw")) {
     timed.innerHTML = "";
     for (const type of ["timeupdate", "seeked"]) video.addEventListener(type, draw);
     setInterval(draw, 250);
