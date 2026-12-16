@@ -13,8 +13,11 @@ its dictionary. Nothing is installed by default. The core knows nothing about an
 language; a language is a *pack* (see [Adding a language](#adding-a-language)).
 
 Status: the page reader, Anki (your reviews decide which words you know; words
-you save become Anki cards), videos (YouTube, Bilibili, Netflix and video files
-on your computer) and AI explanations are done.
+you save become Anki cards, through wordfinch-helper or desktop Anki's
+AnkiConnect), videos (YouTube, Bilibili, Netflix, Crunchyroll, iQIYI, WeTV, Youku,
+Viki and video files on your computer) and AI explanations are done. Crunchyroll,
+iQIYI, WeTV, Youku and Viki are built against stand-in pages, not yet checked on
+the live sites.
 See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
 
 ## What it does
