@@ -1,4 +1,5 @@
-/* Shared look of wordfinch's own pages (toolbar popup, options, setup guide). Colours come from themeCss(). */
+/* Shared look of wordfinch's own pages (toolbar popup, options, setup guide). Colours and the theme's look
+   (the Finch theme's dot grid and pen marks) come from themeCss(); docs/THEMING.md lists the variables. */
 :root {
   color-scheme: dark;
   --wf-radius: 8px;
@@ -16,10 +17,13 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-::selection { background: color-mix(in srgb, var(--wordfinch-blue) 35%, transparent); color: var(--wordfinch-text); }
-h1, h2, h3 { font-weight: 600; margin: 0 0 8px; text-wrap: balance; }
+::selection { background: color-mix(in srgb, var(--wordfinch-accent) 35%, transparent); color: var(--wordfinch-text); }
+h1, h2, h3 { font-weight: 650; margin: 0 0 8px; text-wrap: balance; font-variation-settings: "CASL" var(--wordfinch-heading-casual, 0); }
 h1 { font-size: 22px; letter-spacing: -0.01em; }
-h2 { font-size: 16px; color: var(--wordfinch-text); }
+h2 { font-size: 17px; color: var(--wordfinch-text); }
+/* a section's heading underlined once in pen (Finch); nothing in flat themes */
+section > h2, section > .head > h2 { width: max-content; max-width: 100%; padding: 0 4px 2px; margin-left: -4px;
+  border-bottom: 2.5px solid var(--wordfinch-heading-line, transparent); border-radius: 0 0 40% 60% / 0 0 6px 8px; }
 p { text-wrap: pretty; }
 a { color: var(--wordfinch-blue); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 a:hover { text-decoration-thickness: 2px; }
@@ -40,19 +44,22 @@ input:hover:not(:disabled), select:hover:not(:disabled), textarea:hover:not(:dis
 button { cursor: pointer; }
 button:hover:not(:disabled) { background: var(--wordfinch-surface1); }
 button:active:not(:disabled) { transform: translateY(1px); }
-button.primary { background: var(--wordfinch-blue); color: var(--wordfinch-base); border-color: var(--wordfinch-blue); font-weight: 600; }
-button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--wordfinch-blue) 85%, var(--wordfinch-text)); border-color: transparent; }
+button.primary { background: var(--wordfinch-accent); color: var(--wordfinch-on-accent); border-color: var(--wordfinch-accent); font-weight: 700; }
+button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--wordfinch-accent) 85%, var(--wordfinch-text)); border-color: transparent; }
 button.danger { color: var(--wordfinch-red); border-color: color-mix(in srgb, var(--wordfinch-red) 60%, transparent); }
 :disabled { opacity: 0.5; cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--wordfinch-blue); outline-offset: 2px; }
-input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; border-color: var(--wordfinch-blue); }
+:focus-visible { outline: 2px solid var(--wordfinch-accent); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; border-color: var(--wordfinch-accent); }
 input[type="color"] { padding: 0; width: 34px; height: 26px; border-radius: 6px; cursor: pointer; }
-input[type="checkbox"], input[type="radio"] { accent-color: var(--wordfinch-blue); width: 15px; height: 15px; margin: 0; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--wordfinch-accent); width: 15px; height: 15px; margin: 0; }
 kbd {
   font: 12px/1 ui-monospace, monospace; padding: 2px 5px; border-radius: 4px;
   background: var(--wordfinch-surface0); border: 1px solid var(--wordfinch-surface1); border-bottom-width: 2px;
 }
 code { font-size: 0.92em; padding: 1px 4px; border-radius: 4px; background: var(--wordfinch-surface0); }
 .muted { color: var(--wordfinch-subtext0); }
+/* the current item, circled in pen (Finch) or boxed (flat themes) */
+.pen-current { border: var(--wordfinch-pen-width, 1px) solid var(--wordfinch-accent); border-radius: var(--wordfinch-pen-radius, 8px);
+  transform: rotate(var(--wordfinch-pen-tilt, 0deg)); }
 .locked { color: var(--wordfinch-peach); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

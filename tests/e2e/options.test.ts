@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import type { Page } from "puppeteer-core";
 import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type Launched } from "./harness";
-import { colorBelow, eventually, rangesIn } from "./page-helpers";
+import { colorBelow, eventually, popupStyle, rangesIn, wordCenter } from "./page-helpers";
 
 const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 const BLUE = "#89b4fa";
@@ -115,5 +115,36 @@ forEachBrowser((name) => {
     } finally {
       await ctx.bg({ type: "__preinstall", id: "zh-cedict", lang: "zh", url: server.url("packs/zh/dict.tsv.gz") });
     }
+  });
+
+  test("your own CSS reaches Wordfinch's pages, the popup and the underlines on pages", async () => {
+    try {
+      const opts = await options();
+      if (name === "chromium") await opts.bringToFront();
+      const css = ":root { --wordfinch-text: rgb(1, 2, 3); } [data-popup] .headword { letter-spacing: 7px; } wordfinch-word { --wordfinch-underline-width: 5px; }";
+      await setValue(opts, "[data-setting='theme.css']", css);
+      await opts.click("[data-css-apply]");
+      await eventually(async () => (await opts.evaluate(() => getComputedStyle(document.body).color)) === "rgb(1, 2, 3)", 3000, "own page restyled");
+      const page = await ready();
+      await eventually(async () => page.evaluate(() => {
+        const w = document.querySelector("wordfinch-word[data-wordfinch-status='unknown']");
+        return !!w && getComputedStyle(w).backgroundSize.endsWith("5px");
+      }), 3000, "thicker underlines on the page");
+      const c = await wordCenter(page, "#s1", "学习");
+      await page.mouse.click(c.x, c.y);
+      await eventually(async () => (await popupStyle(page, ".headword", "letter-spacing")) === "7px", 3000, "popup restyled");
+    } finally {
+      await ctx.bg({ type: "__saveSettings", patch: { theme: { css: "" } } });
+    }
+  });
+
+  test("picking Catppuccin Mocha sets its colours and its underline colours; Finch puts its own back", async () => {
+    const opts = await options();
+    expect(await opts.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--wordfinch-base").trim())).toBe("#17181C");
+    await opts.select("[data-setting='theme.preset']", "catppuccin");
+    await eventually(async () => (await opts.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--wordfinch-base").trim())) === "#1e1e2e", 3000, "Catppuccin");
+    expect((await ctx.bg<{ statusColors: { unknown: string } }>({ type: "__getSettings" })).statusColors.unknown).toBe("#f38ba8");
+    await opts.select("[data-setting='theme.preset']", "finch");
+    await eventually(async () => (await ctx.bg<{ statusColors: { unknown: string } }>({ type: "__getSettings" })).statusColors.unknown === "#E66B9D", 3000, "Finch again");
   });
 });

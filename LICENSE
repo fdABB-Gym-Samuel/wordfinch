@@ -27,3 +27,6 @@ Exception: public/translator/ (bergamot-translator.js and .wasm) is Mozilla's an
 under the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/), and the
 dictionary snapshots in data/ (for the tests) keep their own licences, listed
 in data/SOURCES.md.
+
+The Recursive typeface in public/fonts/ is by Arrow Type and stays under the SIL
+Open Font License 1.1 (public/fonts/OFL.txt).

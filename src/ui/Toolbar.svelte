@@ -165,5 +165,5 @@
   .mini { margin-left: auto; padding: 0 7px; line-height: 22px; }
   nav { display: flex; gap: 14px; padding-top: 10px; border-top: 1px solid var(--wordfinch-surface0); font-size: 13px; }
   nav a { color: var(--wordfinch-subtext1); text-decoration: none; }
-  nav a:hover { color: var(--wordfinch-blue); text-decoration: underline; }
+  nav a:hover { color: var(--wordfinch-accent); text-decoration: underline; }
 </style>

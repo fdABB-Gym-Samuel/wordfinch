@@ -11,6 +11,7 @@ import { mozillaLang } from "../../mt/models";
 import { PageChannel } from "../../video/page-channel";
 import type { LyricTiming } from "../../entrypoints/spotify-main.content";
 import { KEY_HANDLER } from "../../entrypoints/spotify-keys.content";
+import { keepUserCssLast } from "../../ui/theme";
 import { detectLanguage } from "../../packs/detect";
 
 /** Lyric lines, newest known shapes last. The first that finds any is used. */
@@ -49,7 +50,8 @@ const STYLE = `
 [data-wordfinch-lyrics-mode="blurred"] [${TR}] { filter: blur(5px); }
 [data-wordfinch-lyrics-mode="blurred"] :hover > [${TR}], [data-wordfinch-lyrics-mode="blurred"] [${TR}]:hover { filter: none; }
 [data-wordfinch-lyrics-toast] { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 2147483646;
-  pointer-events: none; background: rgba(8, 8, 8, .85); color: #fff; padding: 5px 14px; border-radius: 6px; font: 14px sans-serif; }
+  pointer-events: none; background: color-mix(in srgb, var(--wordfinch-crust, #080808) 88%, transparent); color: #fff; padding: 5px 14px;
+  border-radius: 6px; font: 14px var(--wordfinch-font, sans-serif); }
 @media (prefers-reduced-motion: reduce) { [${TR}] { transition: none; } }
 `;
 
@@ -588,6 +590,7 @@ export class SpotifyLyrics {
     this.style.dataset.wordfinchUi = "";
     this.style.textContent = STYLE;
     document.head.append(this.style);
+    keepUserCssLast();
   }
 
   private clearTranslations() {

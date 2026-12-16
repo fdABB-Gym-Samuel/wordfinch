@@ -9,10 +9,53 @@ export const MOCHA = {
 } as const;
 export type CatppuccinColor = keyof typeof MOCHA;
 
+/** The Finch theme (the default): the logo's night tile, its yellow finch and orange beak, and the pink,
+ *  blue, teal and violet of its letters, in Catppuccin's colour slots (the names themes and custom CSS use). */
+export const FINCH: Record<CatppuccinColor, string> = {
+  rosewater: "#F2D7C9", flamingo: "#EFB9C8", pink: "#E66B9D", mauve: "#A78BFA", red: "#E8596A",
+  maroon: "#D98695", peach: "#F08A24", yellow: "#F5C400", green: "#4FC3A1", teal: "#5FD0C0",
+  sky: "#7CC4F2", sapphire: "#4FA9E0", blue: "#5B8DEF", lavender: "#B9B2F5", text: "#ECE7DD",
+  subtext1: "#CDC7BA", subtext0: "#A8A397", overlay2: "#8E8A81", overlay1: "#78756E", overlay0: "#63615B",
+  surface2: "#45464E", surface1: "#34363E", surface0: "#262830", base: "#17181C", mantle: "#1D1E23", crust: "#121317",
+};
+
+export type ThemePreset = "finch" | "catppuccin";
+/** What picking a theme sets: its colours, accent and font, and its underline and tone colours. */
+export const THEMES: Record<ThemePreset, {
+  name: string;
+  theme: { colors: Record<CatppuccinColor, string>; accent: CatppuccinColor; font: string };
+  statusColors: Record<Status, string | null>;
+  classColors: [string, string, string, string, string];
+}> = {
+  finch: {
+    name: "Finch",
+    theme: { colors: FINCH, accent: "yellow", font: "Recursive, system-ui, sans-serif" },
+    statusColors: { unknown: FINCH.pink, learning: FINCH.yellow, tracked: FINCH.mauve, known: null, ignored: null },
+    classColors: [FINCH.pink, FINCH.peach, FINCH.green, FINCH.blue, FINCH.subtext0],
+  },
+  catppuccin: {
+    name: "Catppuccin Mocha",
+    theme: { colors: { ...MOCHA }, accent: "blue", font: "sans-serif" },
+    statusColors: { unknown: MOCHA.red, learning: MOCHA.yellow, tracked: MOCHA.mauve, known: null, ignored: null },
+    classColors: [MOCHA.red, MOCHA.peach, MOCHA.green, MOCHA.blue, MOCHA.subtext0],
+  },
+};
+/** Your own CSS: at most this many characters. */
+export const MAX_CSS = 200_000;
+
 export type HoverModifier = "Shift" | "Alt" | "Control" | "none" | "off";
 
 export interface Settings {
-  theme: { colors: Record<CatppuccinColor, string>; font: string };
+  theme: {
+    /** Which theme the colours came from (and its look: the dot grid and pen marks are Finch's). */
+    preset: ThemePreset;
+    colors: Record<CatppuccinColor, string>;
+    /** The colour slot buttons and the current item use. */
+    accent: CatppuccinColor;
+    font: string;
+    /** Your own CSS, on Wordfinch's pages, the popup, underlines and subtitles (docs/THEMING.md). */
+    css: string;
+  };
   /** null: no underline for that status. */
   statusColors: Record<Status, string | null>;
   popup: { hoverModifier: HoverModifier; click: boolean };
@@ -72,13 +115,13 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: { colors: { ...MOCHA }, font: "sans-serif" },
-  statusColors: { unknown: MOCHA.red, learning: MOCHA.yellow, tracked: MOCHA.mauve, known: null, ignored: null },
+  theme: { preset: "finch", ...THEMES.finch.theme, colors: { ...FINCH }, css: "" },
+  statusColors: { ...THEMES.finch.statusColors },
   popup: { hoverModifier: "Shift", click: true },
   readings: {
     ruby: "off",
     colors: "off",
-    classColors: [MOCHA.red, MOCHA.peach, MOCHA.green, MOCHA.blue, MOCHA.subtext0],
+    classColors: [...THEMES.finch.classColors],
   },
   skipCode: true,
   disabledSites: [],
@@ -89,6 +132,8 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const ENUMS: Record<string, readonly string[]> = {
+  "theme.preset": Object.keys(THEMES),
+  "theme.accent": Object.keys(MOCHA),
   "popup.hoverModifier": ["Shift", "Alt", "Control", "none", "off"],
   "readings.ruby": ["off", "unknown", "all"],
   "readings.colors": ["off", "hover", "always"],
@@ -128,6 +173,10 @@ function mergeValue(base: unknown, value: unknown, path: string, errors: string[
       && value.x >= 0 && value.x <= 1 && value.y >= 0 && value.y <= 1;
     if (!ok) { errors.push(`${path}: expected { x, y } between 0 and 1, or null`); return base; }
     return { x: value.x, y: value.y };
+  }
+  if (path === "theme.css" && typeof value === "string" && value.length > MAX_CSS) {
+    errors.push(`${path}: at most ${MAX_CSS.toLocaleString("en")} characters`);
+    return base;
   }
   if (path === "anki.ankiConnectUrl" && (typeof value !== "string" || !LOCAL_URL.test(value))) {
     errors.push(`${path}: expected an http:// address on this computer (127.0.0.1, localhost or [::1])`);

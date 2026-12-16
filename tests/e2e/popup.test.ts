@@ -95,7 +95,7 @@ forEachBrowser((name) => {
     await page.mouse.click(c.x, c.y);
     await shown(page, "学习");
     const color = await popupStyle(page, "[data-headword]", "color");
-    expect(color?.replace(/\s/g, "")).toBe("rgb(205,214,244)");   // Catppuccin text
+    expect(color?.replace(/\s/g, "")).toBe("rgb(236,231,221)");   // the theme's text colour (Finch)
   });
 
   test("clicking outside closes", async () => {

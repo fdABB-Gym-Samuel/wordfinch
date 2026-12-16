@@ -6,6 +6,7 @@
 // later changes that node (frameworks update text in place) or removes it
 // still works: wordfinch sees the change and rebuilds or removes its copy.
 import type { AnalyzedToken } from "../core/messages";
+import { fontFaces, themeCss, userCss } from "../ui/theme";
 import type { Settings } from "../core/settings";
 import { STATUSES, type Status } from "../core/types";
 
@@ -22,28 +23,36 @@ export class WordLayer {
   /** Text pieces wordfinch inserted between words (the scanner leaves them alone). */
   readonly ours = new WeakSet<Node>();
   private style: HTMLStyleElement;
+  /** The person's own CSS: its own element, kept last (keepUserCssLast). */
+  private userStyle: HTMLStyleElement;
 
   constructor(private settings: Settings) {
     this.style = document.createElement("style");
     this.style.dataset.wordfinchUi = "";
+    this.userStyle = document.createElement("style");
+    this.userStyle.dataset.wordfinchUi = "";
+    this.userStyle.dataset.wordfinchUserCss = "";
     this.restyle(settings);
-    (document.head ?? document.documentElement).append(this.style);
+    (document.head ?? document.documentElement).append(this.style, this.userStyle);
   }
 
   restyle(settings: Settings): void {
     const old = this.settings;
     this.settings = settings;
-    const rules = [`${WORD_TAG} { display: inline; }`];
+    // the theme's variables (subtitles use them too), its font, then the underlines, then the person's own CSS
+    const rules = [fontFaces((p) => browser.runtime.getURL(p as "/")), themeCss(settings), `${WORD_TAG} { display: inline; }`];
     for (const s of STATUSES) {
       const c = settings.statusColors[s];
       // A 2px line inset by 1px at each end: neighbouring words get separate underlines, and nothing moves.
-      if (c) rules.push(`${WORD_TAG}[data-wordfinch-status="${s}"] { background: linear-gradient(${c}, ${c}) no-repeat 1px 100% / calc(100% - 2px) 2px; }`);
+      // Its colour and width are variables, for custom CSS.
+      if (c) rules.push(`${WORD_TAG}[data-wordfinch-status="${s}"] { --wordfinch-underline: ${c}; background: linear-gradient(var(--wordfinch-underline), var(--wordfinch-underline)) no-repeat 1px 100% / calc(100% - 2px) var(--wordfinch-underline-width, 2px); }`);
     }
     const scope = settings.readings.colors === "hover" ? `${WORD_TAG}:hover ` : "";
     if (settings.readings.colors !== "off") {
       settings.readings.classColors.forEach((c, i) => rules.push(`${scope}${CHAR_TAG}[data-c="${i + 1}"] { color: ${c}; }`));
     }
     this.style.textContent = rules.join("\n");
+    this.userStyle.textContent = userCss(settings);
     if (old !== settings && (old.readings.ruby !== settings.readings.ruby || old.readings.colors !== settings.readings.colors)) {
       for (const [el, info] of this.allWords()) this.fill(el, info.token);
     }
@@ -122,6 +131,7 @@ export class WordLayer {
   destroy(): void {
     for (const node of [...this.wrapped.keys()]) this.unwrap(node, true);
     this.style.remove();
+    this.userStyle.remove();
   }
 
   private *allWords(): Iterable<[HTMLElement, WordInfo]> {

@@ -224,7 +224,7 @@
   .via { border: 0; padding: 0; margin: 8px 0; }
   .via .row { align-items: flex-start; flex-wrap: nowrap; gap: 10px; padding: 8px 10px; margin: 0 0 6px; border-radius: var(--wf-radius);
     border: 1px solid var(--wordfinch-surface0); cursor: pointer; }
-  .via .row:has(input:checked) { border-color: var(--wordfinch-blue); background: color-mix(in srgb, var(--wordfinch-blue) 7%, transparent); }
+  .via .row:has(input:checked) { border-color: var(--wordfinch-accent); background: color-mix(in srgb, var(--wordfinch-accent) 7%, transparent); }
   .via .row input { margin-top: 3px; flex: none; }
   .choice { padding: 8px 10px; border: 1px solid var(--wordfinch-peach); border-radius: 8px; margin: 8px 0; }
   .choice p { margin: 6px 0; }

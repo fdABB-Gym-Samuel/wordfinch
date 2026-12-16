@@ -2,10 +2,11 @@ import { expect, test } from "vitest";
 import { DEFAULT_SETTINGS, mergeSettings } from "../../src/core/settings";
 
 test("defaults follow the design", () => {
+  // the Finch theme: the logo's pink, yellow and violet for unknown, learning and tracked
   expect(DEFAULT_SETTINGS.statusColors).toEqual({
-    unknown: "#f38ba8", learning: "#f9e2af", tracked: "#cba6f7", known: null, ignored: null,
+    unknown: "#E66B9D", learning: "#F5C400", tracked: "#A78BFA", known: null, ignored: null,
   });
-  expect(DEFAULT_SETTINGS.readings.classColors).toEqual(["#f38ba8", "#fab387", "#a6e3a1", "#89b4fa", "#a6adc8"]);
+  expect(DEFAULT_SETTINGS.readings.classColors).toEqual(["#E66B9D", "#F08A24", "#4FC3A1", "#5B8DEF", "#A8A397"]);
   expect(DEFAULT_SETTINGS.popup).toEqual({ hoverModifier: "Shift", click: true });
 });
 
@@ -24,7 +25,7 @@ test("bad enum values and colours are rejected", () => {
   const r = mergeSettings(DEFAULT_SETTINGS, { readings: { ruby: "sometimes" }, statusColors: { unknown: "red; x" } });
   expect(r.errors).toHaveLength(2);
   expect(r.settings.readings.ruby).toBe("off");
-  expect(r.settings.statusColors.unknown).toBe("#f38ba8");
+  expect(r.settings.statusColors.unknown).toBe(DEFAULT_SETTINGS.statusColors.unknown);
 });
 
 test("later layers win; null turns an underline off", () => {

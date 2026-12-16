@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { send } from "../core/messages";
-  import { lockedBy, loadManagedSettings, loadSettings, MOCHA, saveSettings, type CatppuccinColor, type Settings } from "../core/settings";
+  import { lockedBy, loadManagedSettings, loadSettings, MAX_CSS, MOCHA, saveSettings, THEMES, type CatppuccinColor, type Settings, type ThemePreset } from "../core/settings";
+  import { REPOSITORY } from "../core/release";
   import { STATUSES, type Status } from "../core/types";
   import { LANGUAGES } from "../packs/detect";
   import AnkiSettings from "./AnkiSettings.svelte";
@@ -78,6 +79,26 @@
     const el = e.currentTarget as HTMLInputElement;
     save(path, el.type === "checkbox" ? el.checked : el.value);
   };
+
+  /** Pick a theme: its colours, accent and font, and its underline and tone colours. Your own CSS stays. */
+  async function useTheme(preset: ThemePreset) {
+    const t = THEMES[preset];
+    await saveSettings({ theme: { preset, ...t.theme }, statusColors: t.statusColors, readings: { classColors: t.classColors } });
+  }
+  let cssNote = $state("");
+  let cssDraft = $state<string | null>(null);
+  async function saveCss(text: string) {
+    if (text.length > MAX_CSS) { cssNote = `That's more than ${MAX_CSS.toLocaleString("en")} characters.`; return; }
+    await save("theme.css", text);
+    cssDraft = null;
+    cssNote = text.trim() ? "Applied everywhere: here, in the popup, and on pages and videos." : "Removed.";
+  }
+  async function loadCssFile(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) await saveCss(await file.text());
+  }
 
   async function exportStatuses() {
     const data = await send({ type: "exportStatuses" });
@@ -217,6 +238,14 @@
 
   <section id="appearance">
     <h2>Appearance</h2>
+    <div class="row"><label class="row inline">Theme
+      <select data-setting="theme.preset" value={settings.theme.preset} disabled={locked("theme.preset")}
+        onchange={(e) => useTheme((e.currentTarget as HTMLSelectElement).value as ThemePreset)}>
+        {#each Object.entries(THEMES) as [id, t] (id)}<option value={id}>{t.name}{id === "finch" ? " (Wordfinch's own)" : ""}</option>{/each}
+      </select>
+      {@render lock("theme.preset")}</label>
+      <Info>Finch is Wordfinch's own look, from its logo: a black notebook with a dot grid and bright gel pens. Picking a
+        theme also sets its underline and tone colours; change any of them after.</Info></div>
     <label class="row">Font
       <input type="text" data-setting="theme.font" value={settings.theme.font} disabled={locked("theme.font")} onchange={onInput("theme.font")} />
       {@render lock("theme.font")}</label>
@@ -229,6 +258,20 @@
         {/each}
       </div>
     </details>
+    <div class="head own-css"><h3>Your own CSS</h3>
+      <Info>Style Wordfinch your way: its pages, the word popup, the underlines and the subtitles. The
+        <a href="{REPOSITORY}/blob/main/docs/THEMING.md" target="_blank" rel="noreferrer">theming guide</a> lists the colour
+        variables and what each part is called, with examples.</Info></div>
+    <textarea rows="6" spellcheck="false" data-setting="theme.css" class="code" disabled={locked("theme.css")}
+      placeholder={"/* e.g. thicker underlines */\nwordfinch-word { --wordfinch-underline-width: 3px; }"}
+      value={cssDraft ?? settings.theme.css} oninput={(e) => { cssDraft = (e.currentTarget as HTMLTextAreaElement).value; }}></textarea>
+    <div class="row">
+      <button class="primary" data-css-apply disabled={locked("theme.css") || cssDraft === null} onclick={() => saveCss(cssDraft ?? "")}>Apply</button>
+      <label class="row inline">or load a .css file <input type="file" accept=".css,text/css" data-css-file disabled={locked("theme.css")} onchange={loadCssFile} /></label>
+      {#if settings.theme.css}<button data-css-remove disabled={locked("theme.css")} onclick={() => saveCss("")}>Remove</button>{/if}
+      {@render lock("theme.css")}
+      {#if cssNote}<span class="muted" role="status" data-css-note>{cssNote}</span>{/if}
+    </div>
   </section>
 
   <VideoSettings {settings} {locked} {save} />
@@ -293,7 +336,10 @@
   }
   .toc a { color: var(--wordfinch-subtext0); text-decoration: none; padding: 5px 10px; border-radius: 6px; font-size: 13.5px; }
   .toc a:hover { color: var(--wordfinch-text); background: var(--wordfinch-mantle); }
-  .toc a.current { color: var(--wordfinch-text); background: var(--wordfinch-surface0); }
+  /* the section being read: circled in pen (Finch), boxed in flat themes */
+  .toc a { border: var(--wordfinch-pen-width, 1px) solid transparent; }
+  .toc a.current { color: var(--wordfinch-text); border-color: var(--wordfinch-accent); border-radius: var(--wordfinch-pen-radius, 6px);
+    transform: rotate(var(--wordfinch-pen-tilt, 0deg)); width: max-content; }
   .toc .brand { display: flex; align-items: center; gap: 8px; color: var(--wordfinch-text); font-weight: 600; font-size: 15px; margin-bottom: 12px; padding-left: 8px; }
   .toc .brand:hover { background: none; }
   main { min-width: 0; }
@@ -301,7 +347,8 @@
   header p { margin: 0; }
   :global(main > section), main :global(section) {
     margin: 0 0 18px; padding: 18px 20px; border: 1px solid var(--wordfinch-surface0); border-radius: var(--wf-radius-lg);
-    background: var(--wordfinch-mantle); scroll-margin-top: 20px;
+    background: var(--wordfinch-mantle); background-image: var(--wordfinch-panel-image, none); background-size: var(--wordfinch-panel-image-size, auto);
+    background-position: 9px 9px; scroll-margin-top: 20px;
   }
   main :global(section > h2) { margin-bottom: 10px; }
   .head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 10px; }
@@ -314,5 +361,8 @@
   .grid .row { margin: 0; }
   .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-top: 8px; }
   textarea { width: 100%; }
+  textarea.code { font: 12.5px/1.5 ui-monospace, "SFMono-Regular", Menlo, monospace; }
+  .own-css { margin-top: 14px; }
+  .own-css h3 { margin: 0; font-size: 14px; }
   details summary { cursor: pointer; color: var(--wordfinch-subtext1); }
 </style>

@@ -12,6 +12,20 @@
         },
         "font": {
           "type": "string"
+        },
+        "preset": {
+          "type": "string",
+          "enum": [
+            "finch",
+            "catppuccin"
+          ]
+        },
+        "accent": {
+          "type": "string"
+        },
+        "css": {
+          "type": "string",
+          "description": "Custom CSS for Wordfinch's pages, popup, underlines and subtitles (docs/THEMING.md)."
         }
       }
     },
@@ -97,7 +111,10 @@
         },
         "via": {
           "type": "string",
-          "enum": ["helper", "ankiconnect"]
+          "enum": [
+            "helper",
+            "ankiconnect"
+          ]
         },
         "ankiConnectUrl": {
           "type": "string"

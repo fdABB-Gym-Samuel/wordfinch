@@ -9,6 +9,7 @@ import { screenshot } from "./capture";
 import { lineAt, type Line } from "./lines";
 import type { LiveSource, VideoSite } from "./site";
 import { mozillaLang } from "../mt/models";
+import { keepUserCssLast } from "../ui/theme";
 import { LANGUAGES } from "../packs/detect";
 
 /** Pack bcp47 → does a language code belong to it? ("zh" matches zh, zh-Hans, zh-TW, …) */
@@ -26,7 +27,8 @@ const STYLE = `
 [data-wordfinch-grip][data-dragging] { cursor: grabbing; }
 [data-wordfinch-wrap] { position: relative; display: inline-block; max-width: 100%; }
 [data-wordfinch-line], [data-wordfinch-translation] { pointer-events: auto; display: inline-block; max-width: 92%; border-radius: 6px;
-  background: rgba(8, 8, 8, .78); color: #fff; padding: 2px 12px; font-family: var(--wordfinch-font, sans-serif); }
+  background: color-mix(in srgb, var(--wordfinch-crust, #080808) 80%, transparent); color: #fff; padding: 2px 12px;
+  font-family: var(--wordfinch-font, sans-serif); }
 [data-wordfinch-line] { font-size: var(--wordfinch-sub-size, 26px); line-height: 1.7; }
 [data-wordfinch-line]:empty, [data-wordfinch-translation]:empty { display: none; }
 [data-wordfinch-translation] { display: block; width: fit-content; margin: 6px auto 0; font-size: calc(var(--wordfinch-sub-size, 26px) * .62); color: #e6e6e6; }
@@ -57,7 +59,8 @@ const STYLE = `
   background: rgba(20, 20, 24, .9); border-radius: 12px; }
 [data-wordfinch-float] [data-wordfinch-transcript] { margin: 0; }
 [data-wordfinch-toast] { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 61; pointer-events: none;
-  background: rgba(8, 8, 8, .8); color: #fff; padding: 4px 12px; border-radius: 6px; font: 14px sans-serif; }
+  background: color-mix(in srgb, var(--wordfinch-crust, #080808) 85%, transparent); color: #fff; padding: 4px 12px; border-radius: 6px;
+  font: 14px var(--wordfinch-font, sans-serif); }
 `;
 
 const MODES = ["shown", "blurred", "hidden"] as const;
@@ -584,6 +587,7 @@ export class VideoController {
     this.style.dataset.wordfinchUi = "";
     this.style.textContent = STYLE + this.site.css;
     document.head.append(this.style);
+    keepUserCssLast();
 
     this.box = document.createElement("div");
     this.box.dataset.wordfinchSubs = "";

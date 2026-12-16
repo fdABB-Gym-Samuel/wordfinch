@@ -19,7 +19,7 @@
     border-radius: 50%; border: 1px solid var(--wordfinch-surface2, var(--wordfinch-surface1)); background: transparent;
     color: var(--wordfinch-subtext0); font: italic 600 11px/1 Georgia, serif; cursor: pointer; vertical-align: middle;
   }
-  .info:hover, .info.open { color: var(--wordfinch-text); border-color: var(--wordfinch-blue); background: var(--wordfinch-surface0); }
+  .info:hover, .info.open { color: var(--wordfinch-text); border-color: var(--wordfinch-accent); background: var(--wordfinch-surface0); }
   .box {
     display: block; flex-basis: 100%; margin: 2px 0 4px; padding: 8px 10px; border-radius: 8px;
     background: var(--wordfinch-mantle); border: 1px solid var(--wordfinch-surface0);

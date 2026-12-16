@@ -120,14 +120,15 @@
 <style>
   main { max-width: 760px; margin: 0 auto; padding: 28px 24px 60px; }
   .lead { font-size: 16px; }
-  section { margin: 0 0 20px; padding: 16px 18px; border: 1px solid var(--wordfinch-surface0); border-radius: 12px; background: var(--wordfinch-mantle); }
+  section { margin: 0 0 20px; padding: 16px 18px; border: 1px solid var(--wordfinch-surface0); border-radius: 12px; background: var(--wordfinch-mantle);
+    background-image: var(--wordfinch-panel-image, none); background-size: var(--wordfinch-panel-image-size, auto); background-position: 9px 9px; }
   h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 18px; }
-  .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--wordfinch-blue); color: var(--wordfinch-base); font-size: 14px; }
+  .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--wordfinch-accent); color: var(--wordfinch-on-accent); font-size: 14px; }
   .optional { font-size: 12px; font-weight: normal; color: var(--wordfinch-subtext0); }
   .done { font-size: 12px; font-weight: normal; padding: 1px 8px; border-radius: 99px; background: var(--wordfinch-green); color: var(--wordfinch-base); }
   .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; }
   .way { padding: 10px 12px; border: 1px solid var(--wordfinch-surface0); border-radius: 10px; }
-  .way.chosen { border-color: var(--wordfinch-blue); }
+  .way.chosen { border-color: var(--wordfinch-accent); }
   .way h3 { margin: 0 0 4px; font-size: 15px; }
   .way p { margin: 0 0 8px; }
   @media (max-width: 600px) { .ways { grid-template-columns: 1fr; } }

@@ -171,6 +171,12 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   `format=json` and the player's own headers (its token). Spotify takes some keys (`q`) before
   other listeners: `spotify-keys.content.ts` listens at `document_start`, before Spotify's scripts,
   and calls the adapter through a global in the content scripts' shared world.
+- Themes: `src/ui/theme.ts` turns the settings into CSS variables (colour slots, accent, status and tone
+  colours, and the theme's look: `panel-image`, `pen-*`, `heading-*`), the bundled font's @font-face
+  (`public/fonts`, web-accessible for pages) and the person's own CSS (`theme.css`). Own pages get them from
+  `mount-page.ts`; the popup in its shadow root (`popup.ts`); pages, subtitles and lyrics from the word
+  layer's document styles (`words.ts`), with the own CSS kept last (`keepUserCssLast`). docs/THEMING.md is
+  the public contract.
 - Packs can prepare text for the translation engine (`forTranslation`, `translateAs`): Chinese turns
   traditional characters into simplified ones, as Mozilla's model only reads those.
 - Lines a site only shows as they come (Netflix, when its manifest can't be seen): the site's

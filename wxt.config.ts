@@ -19,6 +19,10 @@ export default defineConfig({
     // (WORDFINCH_STORE=1): the Chrome Web Store assigns the id; see docs/RELEASING.md.
     key: browser === "firefox" || process.env.WORDFINCH_STORE ? undefined : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA215Ya7TEACKfy5cnCWlApAaDWVmCjVsZEqg+Rh5dr/Lf2wCFaDpMBgO3L8Gz7lthAoUdCFNPUqAUL3zdNdX21VVlJImFQ7WQUKGRIk3uMa6ezIgncRdyO2+zLOStg5KYquDGR+eeVgvYikX2i4vlFOK9cZh4TDLTHWKnIHsCoPq2TSiVMnLMT+aczXI8YREOjOcf0R/MALXybCXWEQXbXYOcUQG3mY5cypeIr+4NXescOuR7Tkmyn6E+DDhbxkSn9NZ3/JEzR6HCRvKfg1XY7Ewaqy6dSUW3cOtNARw3hCOYQ2okeNkf47C/dJj6ml3e2KpHJ1Z+O7ditvWNZ7UVVQIDAQAB",
     host_permissions: ["<all_urls>"],
+    // the theme's font (Recursive), for the popup and subtitles on pages. Chromium: only under a per-session
+    // id, so a site can't tell Wordfinch is installed by asking for the file.
+    web_accessible_resources: [{ resources: ["fonts/*.woff2"], matches: ["<all_urls>"],
+      ...(browser === "firefox" ? {} : { use_dynamic_url: true }) }],
     storage: browser === "firefox" ? undefined : { managed_schema: "managed-schema.json" },
     browser_specific_settings: browser === "firefox"
       // No gecko_android: that would mark Wordfinch as made for Firefox for Android on AMO, where it

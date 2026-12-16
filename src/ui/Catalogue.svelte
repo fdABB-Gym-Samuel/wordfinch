@@ -262,7 +262,7 @@
   .own-panel .grow { flex: 1; }
   .own-panel input[type="url"] { flex: 1; min-width: 200px; }
   .credits { margin: 8px 2px 0; font-size: 12px; color: var(--wordfinch-subtext0); }
-  progress { width: 140px; accent-color: var(--wordfinch-blue); }
+  progress { width: 140px; accent-color: var(--wordfinch-accent); }
   @media (max-width: 560px) {
     .dicts > li { grid-template-columns: minmax(0, 1fr) auto; }
     .size { grid-column: 1; grid-row: 2; }

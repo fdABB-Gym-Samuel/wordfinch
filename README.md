@@ -56,8 +56,8 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
   "comer" when WikDict lacks "como"). The other languages look up exact forms. Firefox may ask to let
   Wordfinch reach www.mdbg.net, which doesn't allow downloads from other sites.
 
-- **Underlines** each word by status: unknown (red), learning (yellow),
-  tracked (mauve); known and ignored words aren't underlined. Colours and
+- **Underlines** each word by status: unknown (pink), learning (yellow),
+  tracked (violet); known and ignored words aren't underlined. Colours and
   which statuses show are settings. Every word has its own underline, like
   Migaku: words near the screen are wrapped in `<wordfinch-word>` elements. Nothing
   moves, links still work, and inputs and editors are never touched. If a site
@@ -82,6 +82,11 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
 - **Settings page:** everything above, plus export/import of your word statuses
   (a JSON file) and importing a word list (one word per line, or a column of a
   CSV/TSV file such as an Anki export).
+- **Themes:** Finch, Wordfinch's own look from its logo (a black notebook with
+  a dot grid and gel-pen colours, in the Recursive typeface, shipped with
+  Wordfinch), or Catppuccin Mocha. Your own CSS can restyle the settings, the
+  popup, the underlines and the subtitles: see [docs/THEMING.md](docs/THEMING.md)
+  for the variables and what each part is called.
 
 Each language pack decides which form a word is stored under, so variants of
 a word share one status: the dictionary form for languages with inflected forms

@@ -3,7 +3,7 @@ import { forEachBrowser, launch, startFixtureServer, type FixtureServer, type La
 import { PNG } from "pngjs";
 import { colorBelow, eventually, highlightInside, rangesIn, sleep, wordRect } from "./page-helpers";
 
-const RED = "#f38ba8";
+const RED = "#E66B9D";   // the default underline for unknown words (Finch theme)
 const EMPTY = { format: "wordfinch-statuses", version: 1, statuses: [] };
 
 forEachBrowser((name) => {

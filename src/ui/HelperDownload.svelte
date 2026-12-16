@@ -99,7 +99,7 @@
     word-break: break-all; font-size: 12.5px; user-select: all; }
   .command button { margin-top: 4px; min-width: 70px; }
   .button { display: inline-block; padding: 6px 12px; border-radius: 6px; text-decoration: none; }
-  .primary { background: var(--wordfinch-blue); color: var(--wordfinch-base); }
+  .primary { background: var(--wordfinch-accent); color: var(--wordfinch-on-accent); }
   .small { font-size: 12.5px; }
   .waiting { margin-bottom: 0; }
   details { margin-top: 8px; }

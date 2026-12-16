@@ -5,7 +5,7 @@ import { send } from "../core/messages";
 import type { Settings } from "../core/settings";
 import type { Entry, Status } from "../core/types";
 import { PopupState } from "../ui/popup-state.svelte";
-import { themeCss } from "../ui/theme";
+import { themeCss, userCss } from "../ui/theme";
 import WordPopup from "../ui/WordPopup.svelte";
 import type { PageController } from "./controller";
 import { sentenceAround } from "./sentence";
@@ -25,6 +25,7 @@ export class PopupController {
   private state = new PopupState();
   private ui: ShadowRootContentScriptUi<ReturnType<typeof mount>> | null = null;
   private themeStyle: HTMLStyleElement | null = null;
+  private userStyle: HTMLStyleElement | null = null;
   private last = { x: -1, y: -1 };
   private frame = 0;
   private abort = new AbortController();
@@ -57,6 +58,9 @@ export class PopupController {
         host.dataset.wordfinchUi = "";
         this.themeStyle = document.createElement("style");
         shadow.prepend(this.themeStyle);
+        this.userStyle = document.createElement("style");
+        this.userStyle.dataset.wordfinchUserCss = "";
+        shadow.append(this.userStyle);
         return mount(WordPopup, { target: container, props: { popup: this.state } });
       },
       onRemove: (app) => { if (app) unmount(app); },
@@ -88,7 +92,9 @@ export class PopupController {
     this.settings = settings;
     this.state.colors = settings.readings.colors;
     this.state.ai = settings.ai.enabled;
+    // the theme, then the person's own CSS (after the popup's own styles, so it wins)
     if (this.themeStyle) this.themeStyle.textContent = themeCss(settings);
+    if (this.userStyle) this.userStyle.textContent = userCss(settings);
   }
 
   /** Status changes from anywhere (another tab, the toolbar popup). */

@@ -4,7 +4,7 @@ import { browserConsent, FOR_AI, FOR_ANKIWEB, NO_CONSENT_AI, NO_CONSENT_ANKIWEB 
 import { createAnkiSync, type AnkiLinkLike, type AnkiStatus } from "../core/anki-sync";
 import { createHandler } from "../core/handler";
 import type { Request, TabMessage } from "../core/messages";
-import { loadSettings, MOCHA, saveSettings } from "../core/settings";
+import { FINCH, loadSettings, saveSettings } from "../core/settings";
 import { StatusStore } from "../core/statuses";
 import type { LanguagePack } from "../core/types";
 import { LANGUAGES } from "../packs/detect";
@@ -187,8 +187,8 @@ export default defineBackground(() => {
     store,
     setBadge(tabId, text) {
       browser.action.setBadgeText({ tabId, text }).catch(() => {});
-      browser.action.setBadgeBackgroundColor({ tabId, color: MOCHA.surface1 }).catch(() => {});
-      browser.action.setBadgeTextColor?.({ tabId, color: MOCHA.text })?.catch(() => {});
+      browser.action.setBadgeBackgroundColor({ tabId, color: FINCH.surface1 }).catch(() => {});
+      browser.action.setBadgeTextColor?.({ tabId, color: FINCH.text })?.catch(() => {});
     },
     broadcast,
     anki,
