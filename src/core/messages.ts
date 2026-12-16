@@ -20,8 +20,9 @@ export type Request =
   | { type: "listStatus"; lang: string; status: Status }
   | { type: "translate"; from: string; to: string; texts: string[]; /** the texts' language pack, to prepare them */ lang?: string }
   | { type: "explain"; lang: string; word: string; sentence: string; reading?: string; meanings?: string[] }
-  | { type: "setAiKey"; key: string }
-  | { type: "aiKeyStatus" }
+  | { type: "setAiKey"; key: string; /** default: claude */ provider?: string }
+  | { type: "aiKeyStatus"; provider?: string }
+  | { type: "aiModels"; provider: string }
   | { type: "catalogue" }
   | { type: "setVideoTracks"; id: string; data: unknown }
   | { type: "videoTracks" }
@@ -56,6 +57,7 @@ export type ResponseOf<R extends Request> =
   : R extends { type: "explain" } ? string
   : R extends { type: "setAiKey" } ? null
   : R extends { type: "aiKeyStatus" } ? { set: boolean; hint: string }
+  : R extends { type: "aiModels" } ? string[]
   : R extends { type: "setVideoTracks" } ? null
   : R extends { type: "videoTracks" } ? { id: string; data: unknown } | null
   : R extends { type: "fetchSubtitle" } ? string

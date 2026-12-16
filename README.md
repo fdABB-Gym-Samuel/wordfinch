@@ -275,14 +275,23 @@ line's audio like on YouTube, and no link.
 
 ## AI explanations
 
-Off by default. With it on (Settings → AI explanations) and your own Anthropic
-API key saved there, the word popup gets **Explain** (`x`): Claude says what the
-word means in that sentence, and how it's used when that helps. The request
-goes from Wordfinch's background straight to Anthropic, with the word, its
-sentence and the dictionary's entry, nothing else from the page. It's billed to
-your key. The key stays in this browser's extension storage, apart from the
-settings; web pages can't read or set it. Models: Claude Opus 5.5 (default),
-Sonnet 5.5 or Haiku 5.5.
+Off by default. With it on (Settings → AI explanations), the word popup gets
+**Explain** (`x`): an AI says what the word means in that sentence, and how it's
+used when that helps. Choose who answers:
+
+- **Claude** (Anthropic's own API; Opus 5.5 by default, or Sonnet 5.5 or Haiku 5.5);
+- **a cloud provider** through the OpenAI-compatible API most of them offer: OpenAI,
+  Google Gemini, Mistral, DeepSeek, OpenRouter (many models with one key), Groq or
+  xAI; the settings list the provider's models;
+- **a model on your computer**: Ollama or LM Studio. Nothing leaves the computer and
+  it's free; small models explain less well. Ollama only answers browser extensions
+  when started with `OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*"`;
+- **any other OpenAI-compatible address** (a server of your own, vLLM, llama.cpp).
+
+The request goes from Wordfinch's background straight to that provider, with the
+word, its sentence and the dictionary's entry, nothing else from the page. Cloud
+providers bill your own API key. Keys are kept per provider in this browser's
+extension storage, apart from the settings; web pages can't read or set them.
 
 ## Anki
 

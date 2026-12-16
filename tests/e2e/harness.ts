@@ -61,6 +61,21 @@ export async function startFixtureServer(): Promise<FixtureServer> {
         content: [{ type: "text", text: `In this sentence ${word} is about the weather.` }], usage: { input_tokens: 1, output_tokens: 1 } }));
       return;
     }
+    // A stand-in for an OpenAI-compatible API (OpenAI, Gemini, Ollama, …): its models, and chat completions
+    if (u.pathname === "/v1/models") {
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ object: "list", data: [{ id: "tiny-model" }, { id: "big-model" }] }));
+      return;
+    }
+    if (u.pathname === "/v1/chat/completions") {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      const body = JSON.parse(raw);
+      const word = /Word: (.*)/.exec(body.messages?.[1]?.content ?? "")?.[1] ?? "?";
+      aiRequests.push({ headers: req.headers, body });
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id: "c1", object: "chat.completion", model: body.model,
+        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: `(compatible) ${word} here means the weather.` } }] }));
+      return;
+    }
     if (u.pathname === "/__ai/last") {
       const last = aiRequests.at(-1);
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(last ? {

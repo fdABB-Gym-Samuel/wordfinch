@@ -18,7 +18,9 @@ export interface HandlerDeps {
   /** AI explanation of a word in its sentence (the user's own Claude API key; off unless they turned it on). */
   explain?(input: ExplainInput): Promise<string>;
   /** Where the user's Claude API key is kept (never handed to pages). */
-  aiKey?: { get(): Promise<string>; set(key: string): Promise<void> };
+  aiKey?: { get(provider: string): Promise<string>; set(provider: string, key: string): Promise<void> };
+  /** The models an AI provider offers (with the user's key for it). */
+  aiModels?(provider: string): Promise<string[]>;
   /** A subtitle file a site's player frame can't fetch itself (the background checks the host). */
   fetchSubtitle?(url: string): Promise<string>;
   /** Dictionaries and word lists downloaded on request (src/catalogue). */
@@ -33,7 +35,7 @@ export interface HandlerDeps {
 /** Who sent a request: the tab (for content scripts), and whether it was one of wordfinch's own pages. */
 export interface Sender { tabId?: number; extensionPage?: boolean }
 
-const ADMIN = new Set(["ankiLogin", "ankiLogout", "ankiResolve", "exportStatuses", "importStatuses", "setAiKey", "aiKeyStatus",
+const ADMIN = new Set(["ankiLogin", "ankiLogout", "ankiResolve", "exportStatuses", "importStatuses", "setAiKey", "aiKeyStatus", "aiModels",
   "installDictionary", "removeDictionary", "addList"]);
 
 /** The background's request handler. Never rejects: errors become { error } replies. */
@@ -121,10 +123,13 @@ export function createHandler(deps: HandlerDeps) {
       }
       case "setAiKey":
         if (!deps.aiKey) throw new Error("AI explanations aren't available here");
-        await deps.aiKey.set(req.key.trim());
+        await deps.aiKey.set(req.provider ?? "claude", req.key.trim());
         return null;
+      case "aiModels":
+        if (!deps.aiModels) throw new Error("AI explanations aren't available here");
+        return deps.aiModels(req.provider);
       case "aiKeyStatus": {
-        const key = (await deps.aiKey?.get()) ?? "";
+        const key = (await deps.aiKey?.get(req.provider ?? "claude")) ?? "";
         return { set: !!key, hint: key ? `…${key.slice(-3)}` : "" };
       }
       case "lookup":

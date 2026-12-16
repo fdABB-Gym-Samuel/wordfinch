@@ -62,7 +62,8 @@ that id (keep the old one for a while for existing unpacked installs).
     read any page;
   - data collection is "none" by default; `websiteContent` and `authenticationInfo`
     are optional and asked for when AI explanations are turned on (page text →
-    Anthropic) or when logging in to AnkiWeb through the helper;
+    the AI provider the user chose: Anthropic, an OpenAI-compatible service, or a
+    model on their own computer) or when logging in to AnkiWeb through the helper;
   - the three `innerHTML` warnings from `web-ext lint` are Svelte's runtime inserting
     its compiled, fixed templates; Wordfinch's own code never sets `innerHTML`.
   Check before submitting: `pnpm build && web-ext lint -s .output/firefox-mv3`

@@ -90,4 +90,35 @@ forEachBrowser((name) => {
     expect(await inPopup(page, "[data-saved]")).toBeNull();
     expect(await ctx.bg({ type: "listStatus", lang: "zh", status: "known" })).not.toContain("天气");
   });
+
+  test("another provider through the OpenAI-compatible API: its models listed, x asks it with its own key", async () => {
+    try {
+      const opts = await ctx.extensionPage("options.html");
+      opened.push(opts);
+      if (name === "chromium") await opts.bringToFront();
+      await opts.waitForSelector("[data-setting='ai.provider']");
+      await opts.select("[data-setting='ai.provider']", "custom");
+      await opts.waitForSelector("[data-setting='ai.customBase']");
+      await opts.$eval("[data-setting='ai.customBase']", (e, v) => {
+        const el = e as HTMLInputElement; el.value = v; el.dispatchEvent(new Event("change", { bubbles: true }));
+      }, server.url("v1"));
+      await opts.type("[data-ai-key]", "sk-other-456");
+      await opts.evaluate(() => (document.querySelector("[data-ai-key]") as HTMLInputElement).form!.requestSubmit());
+      await eventually(async () => /2 models/.test(await opts.$eval("[data-ai-models-note]", (e) => e.textContent ?? "").catch(() => "")), 5000, "models listed");
+      await opts.$eval("[data-setting='ai.models.custom']", (e) => {
+        const el = e as HTMLInputElement; el.value = "tiny-model"; el.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await ctx.bg({ type: "__saveSettings", patch: { ai: { enabled: true } } });
+      await eventually(async () => (await ctx.bg<{ ai: { models: Record<string, string> } }>({ type: "__getSettings" })).ai.models.custom === "tiny-model", 3000, "model saved");
+
+      const page = await popupOn("天气");
+      await page.keyboard.press("x");
+      await eventually(async () => /\(compatible\) 天气 here means the weather/.test((await inPopup(page, "[data-explanation]")) ?? ""), 8000, "explanation");
+      const req = await last();
+      expect(req!.key).toBe("Bearer sk-other-456");
+      expect(req!.model).toBe("tiny-model");
+    } finally {
+      await ctx.bg({ type: "__saveSettings", patch: { ai: { provider: "claude", enabled: false } } });
+    }
+  });
 });

@@ -82,8 +82,8 @@ test("settings saved or set by policy as \"youtube\" (before other sites) still 
 });
 
 test("AI explanations: off until turned on, Claude Opus 5.5 unless another model is chosen", () => {
-  expect(DEFAULT_SETTINGS.ai).toEqual({ enabled: false, model: "claude-opus-5-5" });
-  expect(mergeSettings(DEFAULT_SETTINGS, { ai: { enabled: true, model: "claude-haiku-5-5" } }).settings.ai).toEqual({ enabled: true, model: "claude-haiku-5-5" });
+  expect(DEFAULT_SETTINGS.ai).toMatchObject({ enabled: false, model: "claude-opus-5-5" });
+  expect(mergeSettings(DEFAULT_SETTINGS, { ai: { enabled: true, model: "claude-haiku-5-5" } }).settings.ai).toMatchObject({ enabled: true, model: "claude-haiku-5-5" });
   expect(mergeSettings(DEFAULT_SETTINGS, { ai: { model: "gpt-9" } }).errors).toHaveLength(1);
   expect(mergeSettings(DEFAULT_SETTINGS, { ai: { apiKey: "sk-x" } }).errors).toEqual(["ai.apiKey: unknown setting"]);   // the key isn't a setting
 });
@@ -113,4 +113,14 @@ test("a deck per language: blank follows the general deck; bad entries are refus
   expect(deckFor(s, "zh")).toBe("wordfinch");
   expect(mergeSettings(DEFAULT_SETTINGS, { anki: { decks: { ja: 5 } } }).errors).toHaveLength(1);
   expect(mergeSettings(DEFAULT_SETTINGS, { anki: { decks: { "not a language": "x" } } }).errors).toHaveLength(1);
+});
+
+test("AI: Claude by default; another provider, a model per provider, an address of your own", () => {
+  expect(DEFAULT_SETTINGS.ai).toMatchObject({ provider: "claude", model: "claude-opus-5-5", models: {}, customBase: "" });
+  const s = mergeSettings(DEFAULT_SETTINGS, { ai: { provider: "ollama", models: { ollama: "qwen3:8b" }, customBase: "http://192.168.1.5:8080/v1" } });
+  expect(s.errors).toEqual([]);
+  expect(s.settings.ai.models.ollama).toBe("qwen3:8b");
+  expect(mergeSettings(DEFAULT_SETTINGS, { ai: { provider: "skynet" } }).errors).toHaveLength(1);
+  expect(mergeSettings(DEFAULT_SETTINGS, { ai: { models: { skynet: "x" } } }).errors).toHaveLength(1);
+  expect(mergeSettings(DEFAULT_SETTINGS, { ai: { customBase: "ftp://x" } }).errors).toHaveLength(1);
 });

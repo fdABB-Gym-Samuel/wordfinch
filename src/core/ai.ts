@@ -2,15 +2,9 @@
 // Runs in the background only; the key never reaches a page. Sent: the word, its sentence, the
 // dictionary's reading and meanings, and the language. Nothing else from the page.
 import Anthropic from "@anthropic-ai/sdk";
+import { explainPrompt, type ExplainInput } from "./ai-providers";
 
-export interface ExplainInput {
-  /** The pack's language (BCP 47, e.g. "zh"). */
-  lang: string;
-  word: string;
-  sentence: string;
-  reading?: string;
-  meanings?: string[];
-}
+export type { ExplainInput };
 
 export interface ExplainOptions {
   apiKey: string;
@@ -24,8 +18,6 @@ export interface ExplainOptions {
 /** Models with a server-side fallback when they decline (Haiku has none). */
 const WITH_FALLBACK = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"]);
 
-const languageName = (bcp47: string) => new Intl.DisplayNames(["en"], { type: "language" }).of(bcp47) ?? bcp47;
-
 export async function explain(input: ExplainInput, opts: ExplainOptions): Promise<string> {
   if (!opts.apiKey) throw new Error("There's no API key yet: add yours in Wordfinch's settings.");
   const client = new Anthropic({
@@ -37,9 +29,7 @@ export async function explain(input: ExplainInput, opts: ExplainOptions): Promis
     // the user's own key, kept in this browser's extension storage and used only from the background
     dangerouslyAllowBrowser: true,
   });
-  const language = languageName(input.lang);
-  const dictionary = [input.reading && `Reading: ${input.reading}`, input.meanings?.length && `Dictionary meanings: ${input.meanings.join("; ")}`]
-    .filter(Boolean).join("\n");
+  const { system, user } = explainPrompt(input);
   const fallback = WITH_FALLBACK.has(opts.model);
   let response: Anthropic.Beta.BetaMessage;
   try {
@@ -48,14 +38,8 @@ export async function explain(input: ExplainInput, opts: ExplainOptions): Promis
       max_tokens: 4000,
       output_config: { effort: "low" },
       ...(fallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
-      system: `You help someone learning ${language} read real text. They clicked a word and want to know what it means `
-        + "in this sentence. Answer in English, in plain text (no Markdown, no heading), in at most 80 words: the meaning "
-        + "here, and when it helps, how it is used or what it does in the sentence (a measure word, a set phrase, a "
-        + "particle). Don't translate the whole sentence unless the word only makes sense that way.",
-      messages: [{
-        role: "user",
-        content: `Word: ${input.word}\nSentence: ${input.sentence}${dictionary ? `\n${dictionary}` : ""}`,
-      }],
+      system,
+      messages: [{ role: "user", content: user }],
     });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {

@@ -13,8 +13,9 @@ turn on one of the optional features below, each of which says where its data go
   kept in the browser's extension storage on your computer.
 - The pages you read and the videos you watch are analysed on your computer. Nothing
   about them is sent anywhere by Wordfinch, except by the optional features below.
-- Your Anthropic API key (if you add one) is kept in the browser's local extension
-  storage, apart from the settings. Web pages can't read it, and it isn't synced.
+- The API keys for AI providers (if you add any) are kept in the browser's local
+  extension storage, apart from the settings. Web pages can't read them, and they
+  aren't synced.
 
 ## What Wordfinch downloads
 
@@ -37,9 +38,13 @@ permission, which you can take back at any time (Add-ons → Wordfinch → Permi
 
 - **AI explanations** (Firefox permission: website content). When you press *Explain*
   on a word, Wordfinch sends the word, the sentence it's in, its dictionary entry and
-  the language to Anthropic's API (api.anthropic.com), with your own API key. Nothing
-  else from the page is sent. Anthropic's privacy policy and your agreement with
-  Anthropic apply: <https://www.anthropic.com/legal/privacy>.
+  the language to the AI provider you chose in the settings, with your own API key for
+  it: Anthropic (api.anthropic.com), OpenAI, Google (Gemini), Mistral, DeepSeek,
+  OpenRouter, Groq, xAI, or an address you entered. Nothing else from the page is
+  sent. That provider's privacy policy and your agreement with it apply (Anthropic's:
+  <https://www.anthropic.com/legal/privacy>). With a model on your own computer
+  (Ollama, LM Studio), the request goes to that program and nothing leaves the
+  computer.
 - **Anki through wordfinch-helper** (Firefox permissions: website content,
   authentication information). wordfinch-helper is a separate program on your
   computer. When you log in to AnkiWeb in Wordfinch's settings, your username and

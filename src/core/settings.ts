@@ -1,4 +1,5 @@
 import type { Status } from "./types";
+import { PROVIDERS, type ProviderId } from "./ai-providers";
 
 export const MOCHA = {
   rosewater: "#f5e0dc", flamingo: "#f2cdcd", pink: "#f5c2e7", mauve: "#cba6f7", red: "#f38ba8",
@@ -105,7 +106,14 @@ export interface Settings {
   /** Explanations of a word in its sentence by Claude, with the user's own API key (kept apart from settings). */
   ai: {
     enabled: boolean;
+    /** Who explains: Claude, or an OpenAI-compatible provider (src/core/ai-providers.ts). */
+    provider: ProviderId;
+    /** Claude's model. */
     model: "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5";
+    /** Per other provider: its model. */
+    models: Record<string, string>;
+    /** The address for "another OpenAI-compatible address". */
+    customBase: string;
   };
   /** Wordfinch's subtitles on video sites (was "youtube" before other sites; old settings are read as these). */
   video: {
@@ -146,7 +154,7 @@ export const DEFAULT_SETTINGS: Settings = {
   skipCode: true,
   disabledSites: [],
   anki: { enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", decks: {}, noteTypes: [], syncMedia: true },
-  ai: { enabled: false, model: "claude-opus-5-5" },
+  ai: { enabled: false, provider: "claude", model: "claude-opus-5-5", models: {}, customBase: "" },
   video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true, iqiyi: true, wetv: true, youku: true, viki: true },
     perSite: Object.fromEntries(MEDIA_SITES.map(([id]) => [id, { ...SITE_DEFAULT }])) as Record<MediaSite, SiteVideo>,
     translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
@@ -164,6 +172,7 @@ const ENUMS: Record<string, readonly string[]> = {
   "readings.colors": ["off", "hover", "always"],
   "video.translationMode": ["shown", "blurred", "hidden"],
   "ai.model": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+  "ai.provider": PROVIDERS.map((p) => p.id),
   "video.showSubs": ["always", "unknown"],
   "anki.via": ["helper", "ankiconnect"],
 };
@@ -175,6 +184,15 @@ const nullable = (p: string) => p.startsWith("statusColors.");
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function mergeValue(base: unknown, value: unknown, path: string, errors: string[]): unknown {
+  if (path === "ai.models") {
+    const ok = isObj(value) && Object.entries(value).every(([k, v]) => PROVIDERS.some((p) => p.id === k) && typeof v === "string" && v.length <= 200);
+    if (!ok) { errors.push(`${path}: expected { provider: model }`); return base; }
+    return { ...(base as Record<string, string>), ...(value as Record<string, string>) };
+  }
+  if (path === "ai.customBase" && (typeof value !== "string" || (value !== "" && !/^https?:\/\/\S+$/.test(value)) || value.length > 500)) {
+    errors.push(`${path}: expected an http:// or https:// address`);
+    return base;
+  }
   // a map keyed by language (before the generic objects, whose keys are fixed)
   if (path === "anki.decks") {
     const ok = isObj(value) && Object.entries(value).every(([k, v]) => /^[a-z]{2,3}$/.test(k) && typeof v === "string" && v.length <= 200);

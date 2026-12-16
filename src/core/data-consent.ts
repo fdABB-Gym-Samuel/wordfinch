@@ -4,7 +4,7 @@
 // them don't enforce them, so there the answer is always yes.
 
 export type DataKind = "websiteContent" | "authenticationInfo";
-/** AI explanations: the word and its sentence go to Anthropic. */
+/** AI explanations: the word and its sentence go to the AI provider the user chose. */
 export const FOR_AI: DataKind[] = ["websiteContent"];
 /** wordfinch-helper's AnkiWeb sync: the login, and cards with page sentences, go to AnkiWeb. */
 export const FOR_ANKIWEB: DataKind[] = ["websiteContent", "authenticationInfo"];

@@ -13,6 +13,7 @@ import { CATALOGUE, listWords, type DictionaryItem, type ListItem } from "../cat
 import { installDictionary } from "../catalogue/install";
 import { sources, WorkerHost } from "../mt/host";
 import { explain as explainWithClaude, type ExplainInput } from "../core/ai";
+import { explainCompatible, listModels, provider as providerInfo, providerBase } from "../core/ai-providers";
 
 const ALARM = "wordfinch-anki-sync";
 
@@ -122,12 +123,36 @@ export default defineBackground(() => {
     const settings = await loadSettings();
     if (!settings.ai.enabled) throw new Error("AI explanations are off: turn them on in Wordfinch's settings.");
     if (!(await consent.has(FOR_AI))) throw new Error(NO_CONSENT_AI);
-    const { aiKey, __aiBase } = await browser.storage.local.get(["aiKey", "__aiBase"]);
-    return explainWithClaude(input, {
-      apiKey: String(aiKey ?? ""), model: settings.ai.model,
-      baseURL: import.meta.env.MODE === "test" && typeof __aiBase === "string" ? __aiBase : undefined,
+    const p = providerInfo(settings.ai.provider);
+    const apiKey = await aiKeys.get(p.id);
+    if (p.kind === "claude") {
+      const { __aiBase } = await browser.storage.local.get("__aiBase");
+      return explainWithClaude(input, {
+        apiKey, model: settings.ai.model,
+        baseURL: import.meta.env.MODE === "test" && typeof __aiBase === "string" ? __aiBase : undefined,
+      });
+    }
+    return explainCompatible(input, {
+      base: providerBase(p.id, settings.ai.customBase), apiKey, model: settings.ai.models[p.id] ?? "",
+      name: p.id === "custom" ? "the AI server" : p.name.replace(/ \(.*\)$/, ""), local: p.local, needsKey: p.key,
     });
   }
+
+  /** API keys, one per provider, in this browser's extension storage (Claude's under its old name). */
+  const aiKeys = {
+    async get(provider: string): Promise<string> {
+      if (provider === "claude") return String((await browser.storage.local.get("aiKey")).aiKey ?? "");
+      const { aiKeys: all } = await browser.storage.local.get("aiKeys");
+      return String((all as Record<string, string> | undefined)?.[provider] ?? "");
+    },
+    async set(provider: string, key: string): Promise<void> {
+      if (provider === "claude") { await (key ? browser.storage.local.set({ aiKey: key }) : browser.storage.local.remove("aiKey")); return; }
+      const { aiKeys: all } = await browser.storage.local.get("aiKeys");
+      const next = { ...(all as Record<string, string> | undefined) };
+      if (key) next[provider] = key; else delete next[provider];
+      await browser.storage.local.set({ aiKeys: next });
+    },
+  };
 
   // The catalogue: dictionaries and word lists, downloaded from their sources when asked
   const item = <K extends "dictionary" | "list">(id: string, kind: K) => {
@@ -204,9 +229,12 @@ export default defineBackground(() => {
       if (!res.ok) throw new Error(`couldn't download the subtitles (${res.status})`);
       return res.text();
     },
-    aiKey: {
-      get: async () => String((await browser.storage.local.get("aiKey")).aiKey ?? ""),
-      set: (key) => (key ? browser.storage.local.set({ aiKey: key }) : browser.storage.local.remove("aiKey")),
+    aiKey: aiKeys,
+    aiModels: async (id) => {
+      const p = providerInfo(id);
+      if (p.kind === "claude") return ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
+      const settings = await loadSettings();
+      return listModels({ base: providerBase(p.id, settings.ai.customBase), apiKey: await aiKeys.get(p.id) });
     },
   });
 
