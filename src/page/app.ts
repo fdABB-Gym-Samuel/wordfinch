@@ -6,6 +6,7 @@ import { loadSettings } from "../core/settings";
 import { detectLanguage } from "../packs/detect";
 import { VideoController } from "../video/controller";
 import type { VideoSite } from "../video/site";
+import type { SpotifyLyrics } from "../sites/spotify/lyrics";
 import { PageController } from "./controller";
 import { PopupController } from "./popup";
 
@@ -14,8 +15,11 @@ const WATCH_MS = 60_000;
 const WATCH_CHARS = 50_000;
 
 /** site: the video site this page is (or null). tabId: set on extension pages, which get the
- *  background's messages as extension messages (with the tab they're for) instead of tab messages. */
-export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | null, opts: { tabId?: number } = {}): Promise<void> {
+ *  background's messages as extension messages (with the tab they're for) instead of tab messages.
+ *  lyrics: a music player's lyrics view (Spotify), read in the lyrics' language. */
+export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | null,
+  opts: { tabId?: number; lyrics?: SpotifyLyrics | null } = {}): Promise<void> {
+  const lyrics = opts.lyrics ?? null;
   let settings = await loadSettings();
   // only languages whose dictionary is installed (from the catalogue)
   let installed = await send({ type: "installedLanguages" }).catch(() => [] as string[]);
@@ -29,9 +33,20 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
     popup = new PopupController(ctx, controller, settings);
     popup.onOpen = (el) => video?.onPopupOpen(el);
     popup.onClose = () => video?.onPopupClose();
-    popup.cardExtras = async (el) => (video ? video.cardFor(el) : null);
+    popup.cardExtras = async (el) => (video ? video.cardFor(el) : lyrics?.cardFor(el) ?? null);
+    popup.swallowClick = (el) => lyrics?.owns(el) ?? false;
     popup.start().catch((e) => console.warn("wordfinch: popup failed to start", e));
   };
+  /** Read the page in another language (a song in another language than the last). */
+  const use = (lang: string) => {
+    if (controller?.lang === lang) return;
+    popup?.destroy();
+    controller?.stop();
+    controller = null;
+    popup = null;
+    start(lang);
+  };
+  lyrics?.start({ languages: () => installed, use });
 
   // video sites: Wordfinch's own subtitles (they're page text, so the reader above handles their words)
   let video: VideoController | null = null;
@@ -59,6 +74,7 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
         void send({ type: "installedLanguages" }).then((langs) => {
           installed = langs;
           video?.reload();
+          lyrics?.reload();
           if (!controller) {
             const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE), installed, document.documentElement.lang);
             if (lang) start(lang);
@@ -82,6 +98,7 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
     controller?.updateSettings(settings);
     popup?.updateSettings(settings);
     video?.updateSettings(settings);
+    lyrics?.updateSettings(settings);
   });
 
   const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE), installed, document.documentElement.lang);

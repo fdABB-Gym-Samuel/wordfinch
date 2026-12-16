@@ -198,6 +198,17 @@
       "type": "object",
       "description": "Old name of \"video\" (still read)."
     },
+    "lyrics": {
+      "type": "object",
+      "properties": {
+        "spotify": {
+          "type": "boolean"
+        },
+        "translate": {
+          "type": "boolean"
+        }
+      }
+    },
     "ai": {
       "type": "object",
       "properties": {

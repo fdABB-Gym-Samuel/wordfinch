@@ -15,9 +15,9 @@ language; a language is a *pack* (see [Adding a language](#adding-a-language)).
 Status: the page reader, Anki (your reviews decide which words you know; words
 you save become Anki cards, through wordfinch-helper or desktop Anki's
 AnkiConnect), videos (YouTube, Bilibili, Netflix, Crunchyroll, iQIYI, WeTV, Youku,
-Viki and video files on your computer) and AI explanations are done. Crunchyroll,
-iQIYI, WeTV, Youku and Viki are built against stand-in pages, not yet checked on
-the live sites.
+Viki and video files on your computer), Spotify's lyrics and AI explanations are done.
+Crunchyroll, iQIYI, WeTV, Youku, Viki and Spotify are built against stand-in pages,
+not yet checked on the live sites.
 See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
 
 ## What it does
@@ -228,6 +228,18 @@ Its subtitles are mostly in English and the big European languages (Spanish,
 Portuguese, French, German, Italian, Russian), so it suits learners of those;
 Japanese is the audio, not the subtitles. Built and tested on a stand-in page, not on
 the live site.
+
+### Spotify lyrics
+
+Open a song's lyrics in Spotify's web player (open.spotify.com, the microphone
+button). Wordfinch reads the lines in the song's language, whatever language the
+player itself is in, and puts a translation under each line (made in the
+browser, into your translation-line language, shown or blurred like on videos).
+Clicking a word opens the dictionary; clicking beside the words still jumps to
+that line. Cards have the line, its translation and the song's title. Spotify
+changes its page often, so Wordfinch tries several known shapes of the lyrics;
+the browser console says which one it found, or that it found none (filter on
+`wordfinch`). Settings → Song lyrics turns it off.
 
 ### Video files on your computer
 

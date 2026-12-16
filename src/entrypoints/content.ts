@@ -6,6 +6,7 @@ import { BilibiliSite } from "../sites/bilibili/site";
 import { NetflixSite } from "../sites/netflix/site";
 import { CrunchyrollSite } from "../sites/crunchyroll/site";
 import { StreamSite } from "../sites/stream/site";
+import { SpotifyLyrics } from "../sites/spotify/lyrics";
 
 export default defineContentScript({
   matches: ["<all_urls>"],
@@ -21,7 +22,7 @@ export default defineContentScript({
     if (settings.disabledSites.includes(location.hostname)) return;
     const site: VideoSite | null = YouTubeSite.here() ? new YouTubeSite() : BilibiliSite.here() ? new BilibiliSite()
       : NetflixSite.here() ? new NetflixSite() : CrunchyrollSite.here() ? new CrunchyrollSite() : StreamSite.here();
-    await runWordfinch(ctx, site);
+    await runWordfinch(ctx, site, { lyrics: site ? null : SpotifyLyrics.here(settings) });
   },
 });
 

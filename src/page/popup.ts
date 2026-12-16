@@ -33,6 +33,9 @@ export class PopupController {
   /** Called when the popup opens on a word element (null for a selection) and when it closes. */
   onOpen: (el: Element | null) => void = () => {};
   onClose: () => void = () => {};
+  /** Whether a click that opened the popup on this element is Wordfinch's alone (the page would act on it, e.g.
+   *  a lyric line that jumps the song there). */
+  swallowClick: (target: EventTarget | null) => boolean = () => false;
   /** Extra card content for the word the popup is on (e.g. a video's line, screenshot and audio). */
   cardExtras: (el: Element | null) => Promise<{ sentence: string; translation: string; url: string; title: string;
     media: { field: string; name: string; data: string }[] } | null> = async () => null;
@@ -145,7 +148,10 @@ export class PopupController {
     const sel = getSelection();
     if (sel && !sel.isCollapsed) return;   // a selection: handled on mouseup
     const interactive = e.target instanceof Element && e.target.closest(INTERACTIVE);
-    if (!interactive && this.settings.popup.click && this.openAt(e.clientX, e.clientY, e.target, true)) return;
+    if (!interactive && this.settings.popup.click && this.openAt(e.clientX, e.clientY, e.target, true)) {
+      if (this.swallowClick(e.target)) { e.preventDefault(); e.stopPropagation(); }
+      return;
+    }
     this.close();
     // On a video, a click that closes the popup is only for that (the player would pause or play).
     if (wasOpen && e.target instanceof Element && e.target.closest("#movie_player, video")) {

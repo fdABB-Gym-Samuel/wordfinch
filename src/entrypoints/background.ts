@@ -95,6 +95,7 @@ export default defineBackground(() => {
     browser.runtime.sendMessage({ type: "mtProgress", loaded, total, tabId }).catch(() => {});   // the player page
   };
   async function translate(from: string, to: string, texts: string[], tabId?: number): Promise<string[]> {
+    if (import.meta.env.MODE === "test" && (await browser.storage.local.get("__fakeMt")).__fakeMt) return texts.map((t) => `[${to}] ${t}`);
     const src = await sources();
     if (!offscreen) {
       host ??= new WorkerHost();
@@ -280,6 +281,8 @@ function testRequest(req: { type: string; [k: string]: unknown }, tabId?: number
     }
     case "__aiBase":   // a stand-in for Claude's API
       return (req.value === null ? browser.storage.local.remove("__aiBase") : browser.storage.local.set({ __aiBase: req.value })).then(() => null);
+    case "__fakeMt":   // a stand-in translator: "[to] text"
+      return (req.value ? browser.storage.local.set({ __fakeMt: true }) : browser.storage.local.remove("__fakeMt")).then(() => null);
     case "__mtBase":
       return (req.value === null ? browser.storage.local.remove("__mtBase") : browser.storage.local.set({ __mtBase: req.value })).then(() => null);
     case "__ankiClose":

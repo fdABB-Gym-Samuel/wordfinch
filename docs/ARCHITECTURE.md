@@ -157,6 +157,11 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   when a streamed track grows), else the subtitle element (known selector, else found: text in an
   installed language over the lower half of the video that changed, appeared, or sits centred like
   a subtitle), read live; its CSS hides the element it found.
+- `src/sites/spotify/lyrics.ts`: Spotify's lyrics view. Not a video site: its lines are page text,
+  read by the page reader. It finds the lines (a list of known selectors, the first that matches),
+  detects their language and has `runWordfinch` read the page in it (`use`: the page controller
+  restarts in the new language), appends a translation element (`data-wordfinch-ui`, so it isn't
+  read) to each line, and tells the popup to swallow a click that opened it on a line's word.
 - Lines a site only shows as they come (Netflix, when its manifest can't be seen): the site's
   `load` returns `live` (`LiveSource` in `src/video/site.ts`) and no lines; `startLive` in the
   controller adds a line when the shown text changes (start: when it appeared; end: when it went),

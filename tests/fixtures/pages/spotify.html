@@ -1,0 +1,49 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Spotify – Web Player</title>
+<style>
+  body { font: 16px sans-serif; margin: 0; }
+  nav { padding: 8px; }
+  #lyrics { width: 700px; padding: 20px; }
+  .line { font-size: 28px; padding: 8px 0; cursor: pointer; }
+</style></head>
+<body>
+<!-- A stand-in for Spotify's web player and its lyrics view, in the two shapes it has been seen in:
+     ?layout=testid  lines marked data-testid="lyrics-line"
+     ?layout=style   no test ids: lines are div[dir=auto] in a container with inline --lyrics-color-* variables
+     Clicking a line seeks to it (window.__seeked), as on Spotify. window.__nextSong() replaces the lines. -->
+<div data-wordfinch-fake="spotify" hidden></div>
+<nav>Home · Search · Your Library</nav>
+<main id="main"></main>
+<script>
+  const layout = new URLSearchParams(location.search).get("layout") ?? "testid";
+  const SONGS = [
+    { title: "学习 • 歌手", lines: ["我想你们在家里学习中文。", "今天天气很好。"] },
+    { title: "天气 • 歌手", lines: ["今天天气很好。", "我们学习。"] },
+  ];
+  window.__seeked = null;
+  function render(song) {
+    document.title = song.title;
+    const main = document.getElementById("main");
+    main.textContent = "";
+    const box = document.createElement("div");
+    box.id = "lyrics";
+    if (layout === "style") box.setAttribute("style", "--lyrics-color-active: #fff; --lyrics-color-inactive: #888; background: #333; color: #ddd");
+    for (const text of song.lines) {
+      const line = document.createElement("div");
+      line.className = "line";
+      if (layout === "testid") line.dataset.testid = "lyrics-line";
+      const inner = document.createElement("div");
+      if (layout === "style") inner.dir = "auto";
+      inner.textContent = text;
+      line.append(inner);
+      box.append(line);
+    }
+    // React-style: one listener at the root, the click bubbles up to it
+    main.onclick = (e) => { const l = e.target.closest(".line"); if (l) window.__seeked = l.textContent; };
+    main.append(box);
+  }
+  let n = 0;
+  window.__nextSong = () => render(SONGS[++n % SONGS.length]);
+  setTimeout(() => render(SONGS[0]), 300);   // the lyrics come after the page
+</script>
+</body></html>

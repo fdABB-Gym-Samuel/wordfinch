@@ -63,6 +63,12 @@ export interface Settings {
     /** Where the subtitles were dragged to (centre x and top y, as fractions of the player), or null for the default. */
     position: { x: number; y: number } | null;
   };
+  /** Song lyrics: Spotify's lyrics view, read like a page, with a translation under each line
+   *  (into video.translation, shown as video.translationMode says). */
+  lyrics: {
+    spotify: boolean;
+    translate: boolean;
+  };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -79,6 +85,7 @@ export const DEFAULT_SETTINGS: Settings = {
   anki: { enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true },
   ai: { enabled: false, model: "claude-opus-5-5" },
   video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true, iqiyi: true, wetv: true, youku: true, viki: true }, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
+  lyrics: { spotify: true, translate: true },
 };
 
 const ENUMS: Record<string, readonly string[]> = {

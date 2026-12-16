@@ -66,6 +66,18 @@
     <kbd>s</kbd> in the popup saves a card with a screenshot and the line's audio.</p>
 </section>
 
+<section id="lyrics">
+  <h2>Song lyrics</h2>
+  <label class="row"><input type="checkbox" data-setting="lyrics.spotify" checked={settings.lyrics.spotify}
+    disabled={locked("lyrics.spotify")} onchange={(e) => save("lyrics.spotify", checked(e))} />
+    Spotify's lyrics view, read in the song's language {@render lock("lyrics.spotify")}</label>
+  <label class="row"><input type="checkbox" data-setting="lyrics.translate" checked={settings.lyrics.translate}
+    disabled={!settings.lyrics.spotify || locked("lyrics.translate")} onchange={(e) => save("lyrics.translate", checked(e))} />
+    A translation under each line {@render lock("lyrics.translate")}</label>
+  <p class="muted">Into the language of the translation line above, shown the same way, by Mozilla's engine in the browser.
+    Clicking a word opens the dictionary instead of jumping to that line; click beside the words to jump.</p>
+</section>
+
 <style>
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   .sites { gap: 14px; }
