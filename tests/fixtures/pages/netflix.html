@@ -68,6 +68,17 @@
     getAllPlayerSessionIds: () => ["watch-1"],
     getVideoPlayerBySessionId: () => ({ seek: (ms) => { window.__seeks.push(ms); video.currentTime = ms / 1000; } }),
   } }) } } } };
+  // like Netflix's React player: the player view and its video element replaced by new ones, same time
+  window.__rebuild = () => {
+    const old = document.querySelector(".watch-video--player-view");
+    const t = document.querySelector("video").currentTime;
+    const fresh = document.createElement("div");
+    fresh.className = "watch-video--player-view";
+    fresh.innerHTML = '<video src="media/test.webm" playsinline muted></video><div class="player-timedtext"></div>';
+    old.replaceWith(fresh);
+    const v = fresh.querySelector("video");
+    v.addEventListener("loadedmetadata", () => { v.currentTime = t; }, { once: true });
+  };
   // the next episode: a new URL without a page load, then its manifest
   window.__episode = (id) => { history.pushState(null, "", `?watch=${id}`); loadManifest(id); };
   document.querySelector(".watch-video").addEventListener("click", () => { if (video.paused) video.play(); else video.pause(); });

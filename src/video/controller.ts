@@ -126,6 +126,10 @@ export class VideoController {
   /** Auto-pause stopped at a line's end: keep it showing until playback goes on. */
   private hold = false;
   private list: HTMLOListElement | null = null;
+  /** Ends live reading and the watchdog (they outlive re-mounting). */
+  private loadAbort: AbortController | null = null;
+  /** The page lost Wordfinch's subtitles once: told the console (once per video). */
+  private remounts = 0;
   private watched: string | null = null;
   title = "";
 
@@ -439,17 +443,65 @@ export class VideoController {
     this.videoId = got.videoId;
     this.title = got.title;
     this.hooks.startPage(got.lang);
+    this.loadAbort = new AbortController();
+    this.remounts = 0;
     this.mount();
+    if (!this.box) this.log("the player isn't on the page yet: waiting for it");
+    else this.log(`showing Wordfinch's subtitles (${got.live ? "read as they show" : `${got.lines.length} lines`})`);
     this.state = "shown";
     if (viaEngine) void this.translateHere(gen, got.trackLang, tl);
     if (got.live) this.startLive(gen, got.live, got.trackLang, tl);
+    this.watchdog(gen);
+  }
+
+  /** Sites rebuild their players (Netflix's React player replaces its elements, even the video):
+   *  every second, check Wordfinch's subtitles are still in the player, on its current video, and
+   *  put them back if not. Also mounts them once a player that wasn't there yet appears. */
+  private watchdog(gen: number) {
+    const timer = setInterval(() => {
+      if (gen !== this.generation) { clearInterval(timer); return; }
+      if (this.recording) return;
+      const player = this.site.player(), video = this.site.video();
+      if (!player || !video) return;
+      const ok = !!this.box?.isConnected && player.contains(this.box) && this.video === video && !!this.style?.isConnected;
+      if (ok) return;
+      if (this.box) {
+        if (++this.remounts > 20) return;   // something keeps taking them away: stop, don't flicker
+        if (this.remounts <= 3) this.log("the player was rebuilt: putting the subtitles back");
+      }
+      this.remount();
+    }, 1000);
+    this.loadAbort?.signal.addEventListener("abort", () => clearInterval(timer));
+  }
+
+  /** Take Wordfinch's elements off the page and build them again in the current player (lines kept). */
+  private remount() {
+    cancelAnimationFrame(this.frame);
+    this.videoAbort?.abort();
+    this.ro?.disconnect();
+    this.box?.remove();
+    this.themeObserver?.disconnect();
+    this.themeObserver = null;
+    this.panel?.remove();
+    this.floatHost?.remove();
+    this.style?.remove();
+    this.box = this.lineEl = this.trEl = null;
+    this.style = null;
+    this.panel = this.floatHost = null;
+    this.list = null;
+    this.items = [];
+    this.video = null;
+    this.current = -2;
+    this.lastT = -1;
+    this.hold = false;
+    this.mount();
   }
 
   /** Lines the site shows one at a time: each becomes a line (start: when it appeared, end: when it
    *  went), analysed and translated as it comes; the transcript grows. Seeking back to a line seen
    *  before shows that line again, not a second copy. */
   private startLive(gen: number, source: LiveSource, from: string, to: string) {
-    if (!this.videoAbort || !this.video) return;
+    if (!this.loadAbort) return;
     this.liveMode = true;
     const translate = !!to && this.settings.video.engine && !belongs(from, to);
     let count = 0;
@@ -489,7 +541,7 @@ export class VideoController {
       }
       this.current = -2;
       this.render();
-    }, this.videoAbort.signal);
+    }, this.loadAbort.signal);
   }
 
   private analyzeLive(gen: number, line: Line) {
@@ -670,7 +722,7 @@ export class VideoController {
     this.themeObserver = new MutationObserver(theme);
     this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["dark", "style", "class"] });
     this.markCurrent();
-    if (this.liveMode) return;   // live lines are analysed one by one as they come
+    if (this.liveMode || this.tokens.length) { this.showScore(); return; }   // live lines are analysed as they come; a remount has them
     const lang = this.lang!, gen = this.generation;
     send({ type: "analyze", lang, texts: this.lines.map((l) => l.text) }).then((tokens) => {
       if (gen !== this.generation) return;
@@ -777,6 +829,8 @@ export class VideoController {
   }
 
   private teardown() {
+    this.loadAbort?.abort();
+    this.loadAbort = null;
     cancelAnimationFrame(this.frame);
     this.videoAbort?.abort();
     this.ro?.disconnect();

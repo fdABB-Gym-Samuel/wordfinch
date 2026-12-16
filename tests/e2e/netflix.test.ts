@@ -75,6 +75,19 @@ forEachBrowser((name) => {
     await eventually(async () => (await subs(page))?.translation === "I think you study Chinese at home.", 15_000, "Netflix's tracks");
   });
 
+  test("when Netflix rebuilds its player (new elements, new video), the subtitles come back on the new one", async () => {
+    const page = await watch(81);
+    await seek(page, 1);
+    await lineShown(page, "我想你们在家里学习中文。");
+    await page.evaluate(() => (window as unknown as { __rebuild(): void }).__rebuild());
+    await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+    await lineShown(page, "我想你们在家里学习中文。");
+    expect(await page.evaluate(() => !!document.querySelector(".watch-video--player-view [data-wordfinch-subs]"))).toBe(true);
+    await seek(page, 4);   // follows the new video element
+    await lineShown(page, "今天天气很好。");
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".player-timedtext")!).display)).toBe("none");
+  });
+
   test("a manifest with another movie id than the URL's is used when it came while the URL showed this video", async () => {
     const page = await ctx.open(server.url("netflix.html?watch=81&mid=9081"));
     opened.push(page);
