@@ -43,9 +43,11 @@ jobs:
         run: |
           mkdir -p out
           case "${{ matrix.asset }}" in
-            *.zip)  # macOS: a .command file opens in Terminal on a double-click; zip keeps it executable
+            *.zip)  # macOS: a .command file opens in Terminal on a double-click; zip keeps it executable.
+                    # The program itself goes next to it (…-macos-arm64), for the install command (curl, chmod, install).
                     cp dist/wordfinch-helper "out/wordfinch-helper.command"
-                    (cd out && zip -q "${{ matrix.asset }}" wordfinch-helper.command && rm wordfinch-helper.command) ;;
+                    (cd out && zip -q "${{ matrix.asset }}" wordfinch-helper.command && rm wordfinch-helper.command)
+                    asset="${{ matrix.asset }}"; cp dist/wordfinch-helper "out/${asset%.zip}" ;;
             *.exe)  # Windows: a setup program for the folder build (Inno Setup, on the runner image or from Chocolatey)
                     iscc=$(command -v iscc || echo "/c/Program Files (x86)/Inno Setup 6/ISCC.exe")
                     [ -x "$iscc" ] || { choco install innosetup -y --no-progress && iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"; }
@@ -64,7 +66,7 @@ jobs:
           Start-Process -Wait -FilePath "$env:LOCALAPPDATA\wordfinch\helper\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES"
           if (Test-Path "HKCU:\Software\Google\Chrome\NativeMessagingHosts\wordfinch") { throw "still registered after uninstalling" }
       - uses: actions/upload-artifact@v6
-        with: { name: "${{ matrix.asset }}", path: "helper/out/${{ matrix.asset }}", if-no-files-found: error }
+        with: { name: "${{ matrix.asset }}", path: "helper/out/*", if-no-files-found: error }
 
   extension:
     runs-on: ubuntu-24.04

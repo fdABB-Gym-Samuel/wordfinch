@@ -320,13 +320,23 @@ With **wordfinch-helper**:
 
 ### Install wordfinch-helper
 
-The settings and the setup guide link the right download for your computer, from
-the [latest release](https://github.com/fdABB-Gym-Samuel/wordfinch/releases/latest):
+On **Linux and macOS**, the settings and the setup guide give you one command to
+paste in a terminal: it downloads the right program from the latest release and
+sets it up (no download folder involved; on macOS, a file downloaded this way
+isn't blocked by Gatekeeper). Linux x86-64, for example:
+
+```sh
+mkdir -p ~/.local/bin && curl -fL -o ~/.local/bin/wordfinch-helper https://github.com/fdABB-Gym-Samuel/wordfinch/releases/latest/download/wordfinch-helper-linux-x64 && chmod +x ~/.local/bin/wordfinch-helper && ~/.local/bin/wordfinch-helper install
+```
+
+Wordfinch notices the helper by itself once it's set up. Or download it yourself, from
+the [latest release](https://github.com/fdABB-Gym-Samuel/wordfinch/releases/latest)
+(checksums in `SHA256SUMS`):
 
 | System | File |
 |---|---|
 | Windows (also on ARM) | `wordfinch-helper-windows-x64.exe` (a setup program) |
-| macOS, Apple Silicon / Intel | `wordfinch-helper-macos-arm64.zip` / `-macos-x64.zip` |
+| macOS, Apple Silicon / Intel | `wordfinch-helper-macos-arm64.zip` / `-macos-x64.zip` (the program alone: without `.zip`) |
 | Linux x86-64 / ARM64 | `wordfinch-helper-linux-x64` / `-linux-arm64` |
 
 Each is self-contained (Python and Anki's library inside, about 30 MB). On macOS
@@ -339,7 +349,7 @@ administrator rights). Wordfinch isn't paid-signed, so:
   then *Install*. Uninstall it under *Settings → Apps*.
 - **macOS:** unzip, double-click `wordfinch-helper.command`; macOS refuses to check
   the developer. *System Settings → Privacy & Security → Open Anyway*.
-- **Linux:** `chmod +x wordfinch-helper-linux-x64 && ./wordfinch-helper-linux-x64 install`.
+- **Linux:** in the folder you saved it in, `chmod +x wordfinch-helper-linux-x64 && ./wordfinch-helper-linux-x64 install`.
   Browsers from Flatpak or Snap may not be able to start it.
 
 Where it goes, and where your collection is kept:

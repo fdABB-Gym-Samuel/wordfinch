@@ -87,7 +87,7 @@
       </p>
     {/if}
     {#if anki && via === "helper" && (anki.state === "noHelper" || anki.state === "oldHelper")}
-      <HelperDownload old={anki.state === "oldHelper"} onCheck={() => useAnki("helper")} />
+      <HelperDownload old={anki.state === "oldHelper"} onFound={(s) => { anki = s; }} />
     {/if}
   </section>
 

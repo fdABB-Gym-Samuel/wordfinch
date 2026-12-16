@@ -115,7 +115,7 @@
     <p data-anki-state class:warn={status && ["noHelper", "oldHelper", "error", "offline", "fullSyncRequired"].includes(status.state)}>{stateText}</p>
 
     {#if !connect && (status?.state === "noHelper" || status?.state === "oldHelper")}
-      <HelperDownload old={status.state === "oldHelper"} onCheck={sync} />
+      <HelperDownload old={status.state === "oldHelper"} onFound={(s) => { status = s; }} />
     {/if}
     {#if connect && status && status.state !== "ready" && status.state !== "syncing"}
       <p class="muted small">In Anki: <em>Tools → Add-ons → Get Add-ons…</em>, code <code>2055492159</code>, then restart Anki.

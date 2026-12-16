@@ -15,3 +15,23 @@ export function helperDownload(os: string, arch: string): HelperDownload | null 
   else if (os === "linux" && (arm || arch === "x86-64")) { name = "linux"; file = `wordfinch-helper-linux-${arm ? "arm64" : "x64"}`; }
   return name && file ? { os: name, url: LATEST + file, file } : null;
 }
+
+/** Linux and macOS: one command that downloads the helper program and sets it up. No download folder to find,
+ *  nothing left behind, and on macOS a file curl downloads isn't marked as from the internet, so Gatekeeper
+ *  doesn't stop the unsigned program. Linux: straight into ~/.local/bin, where it sets itself up anyway; macOS:
+ *  a temporary file (it copies itself to ~/Library/Application Support/wordfinch). Null elsewhere. */
+export function installCommand(os: string, arch: string): string | null {
+  const dl = helperDownload(os, arch);
+  if (!dl || dl.os === "windows") return null;
+  if (dl.os === "macos") {
+    const file = dl.file.replace(/\.zip$/, "");   // the program itself (released next to the zip)
+    return `f="${"${TMPDIR:-/tmp}"}/wordfinch-helper" && curl -fL -o "$f" ${LATEST}${file} && chmod +x "$f" && "$f" install; rm -f "$f"`;
+  }
+  const bin = "~/.local/bin/wordfinch-helper";
+  return `mkdir -p ~/.local/bin && curl -fL -o ${bin} ${dl.url} && chmod +x ${bin} && ${bin} install`;
+}
+
+/** A Linux helper downloaded with the browser: set up from the downloads folder (XDG's, wherever it was moved). */
+export function downloadedCommand(file: string): string {
+  return `cd "$(xdg-user-dir DOWNLOAD 2>/dev/null || echo ~/Downloads)" && chmod +x ${file} && ./${file} install`;
+}

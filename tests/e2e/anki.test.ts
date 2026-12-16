@@ -46,6 +46,9 @@ describe.each(BROWSERS)("%s", (name) => {
       const href = await opts.$eval("[data-helper-link]", (a) => (a as HTMLAnchorElement).href);
       expect(href).toBe("https://github.com/fdABB-Gym-Samuel/wordfinch/releases/latest/download/wordfinch-helper-linux-x64");
       expect(await text(opts, "[data-helper-download]")).toMatch(/chmod \+x/);
+      // or one command that downloads and sets it up, wherever downloads go
+      expect(await text(opts, "[data-helper-command]")).toBe("mkdir -p ~/.local/bin && curl -fL -o ~/.local/bin/wordfinch-helper "
+        + "https://github.com/fdABB-Gym-Samuel/wordfinch/releases/latest/download/wordfinch-helper-linux-x64 && chmod +x ~/.local/bin/wordfinch-helper && ~/.local/bin/wordfinch-helper install");
     } finally { await ctx.close(); }
   });
 
