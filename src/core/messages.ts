@@ -27,7 +27,9 @@ export type Request =
   | { type: "videoTracks" }
   | { type: "fetchSubtitle"; url: string }
   | { type: "installedLanguages" }
-  | { type: "installDictionary"; id: string }
+  | { type: "installDictionary"; id: string;
+      /** The user's own copy of its first source: a link, or a file kept for the background (DictionaryStore.putUpload). */
+      url?: string; upload?: string; name?: string }
   | { type: "removeDictionary"; id: string }
   | { type: "addList"; id: string; status: Status }
   | { type: "ankiStatus" }

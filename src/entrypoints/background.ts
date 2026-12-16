@@ -145,10 +145,19 @@ export default defineBackground(() => {
   };
   const catalogue = {
     installed: () => dictionaries.installed(),
-    async install(id: string) {
-      const it = item(id, "dictionary");
-      const urls = new Map(await Promise.all(it.sources.map(async (s) => [s.url, await sourceUrl(s.url)] as const)));
+    async install(id: string, own?: { url?: string; upload?: string; name?: string }) {
+      const catalogued = item(id, "dictionary");
+      // the user's own copy of the first source: a link, or a file the settings page kept for us
+      const UPLOAD = "wordfinch-upload:";
+      const ownUrl = own?.upload ? UPLOAD + own.upload : own?.url;
+      if (ownUrl && !/^(https?:|wordfinch-upload:)/.test(ownUrl)) throw new Error("the link has to start with http:// or https://");
+      const it = ownUrl ? { ...catalogued, sources: [{ ...catalogued.sources[0], url: ownUrl }, ...catalogued.sources.slice(1)] } : catalogued;
+      const urls = new Map(await Promise.all(catalogued.sources.slice(ownUrl ? 1 : 0).map(async (s) => [s.url, await sourceUrl(s.url)] as const)));
+      const uploaded = own?.upload ? await dictionaries.takeUpload(own.upload) : null;
+      if (own?.upload && !uploaded) throw new Error("the file went missing; pick it again");
       const r = await installDictionary(it, dictionaries, {
+        fetch: (u, init) => (uploaded && String(u) === ownUrl ? Promise.resolve(new Response(uploaded)) : fetch(u, init)),
+        own: ownUrl ? { name: own?.name || own?.url || "your file", url: own?.url } : undefined,
         rewrite: (u) => urls.get(u) ?? u,
         progress: (done) => { browser.runtime.sendMessage({ type: "catalogueProgress", id, done }).catch(() => {}); },
       });

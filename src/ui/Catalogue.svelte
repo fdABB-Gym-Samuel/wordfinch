@@ -3,7 +3,7 @@
   // Used on the settings page and in the setup guide.
   import { onMount } from "svelte";
   import type { CatalogueItem, DictionaryItem, ListItem } from "../catalogue/catalogue";
-  import type { Installed } from "../catalogue/store";
+  import { DictionaryStore, type Installed } from "../catalogue/store";
   import { send } from "../core/messages";
   import { LANGUAGES } from "../packs/detect";
 
@@ -16,6 +16,9 @@
   /** Per item: what happened, shown next to it. */
   let note = $state<Record<string, string>>({});
   let busy = $state<Record<string, boolean>>({});
+  /** Per dictionary: the "your own copy" panel is open, and the link typed in it. */
+  let ownOpen = $state<Record<string, boolean>>({});
+  let ownLink = $state<Record<string, string>>({});
 
   const dictionaries = $derived(items.filter((i): i is DictionaryItem => i.kind === "dictionary")
     .sort((a, b) => a.name.localeCompare(b.name, "en")));
@@ -27,8 +30,11 @@
   });
   const langName = (id: string) => LANGUAGES.find((l) => l.id === id)?.name ?? id;
   let filter = $state("");
+  // One row per language: its installed dictionary, or (not installed) the catalogue's first for it. Other
+  // dictionaries for the same language are offered in the row's "your own copy" panel.
   const mine = $derived(dictionaries.filter((d) => installed[d.lang]?.id === d.id));
-  const others = $derived(dictionaries.filter((d) => installed[d.lang]?.id !== d.id));
+  const others = $derived(dictionaries.filter((d) => !installed[d.lang] && items.find((i) => i.kind === "dictionary" && i.lang === d.lang) === d));
+  const alternatives = (d: DictionaryItem) => dictionaries.filter((o) => o.lang === d.lang && o.id !== d.id);
   /** WikDict's dictionaries all say the same: a short line each, their credits once below the list. */
   const brief = (d: DictionaryItem) => d.sources[0]?.name === "WikDict";
   const credits = $derived.by(() => {
@@ -54,17 +60,30 @@
     return () => browser.runtime.onMessage.removeListener(listener);
   });
 
-  async function install(d: DictionaryItem) {
-    // access to the sources' sites (one of them doesn't allow downloads from other sites): asked now, while
-    // the click still counts as the person's own action
-    const origins = [...new Set(d.sources.map((s) => `${new URL(s.url).origin}/*`))];
-    const allowed = await browser.permissions.request({ origins }).catch(() => false);
-    if (!allowed) { note = { ...note, [d.id]: `Wordfinch needs access to ${origins.map((o) => new URL(o.replace("/*", "")).host).join(" and ")} to download it.` }; return; }
+  /** Access to the sites a dictionary is downloaded from (one of them doesn't allow downloads from other sites).
+   *  Asked while a click still counts as the person's own action; not asked when it's already there. */
+  async function allow(d: DictionaryItem, urls: string[]): Promise<boolean> {
+    const origins = [...new Set(urls.map((u) => `${new URL(u).origin}/*`))];
+    if (!origins.length || await browser.permissions.contains({ origins }).catch(() => false)) return true;
+    if (await browser.permissions.request({ origins }).catch(() => false)) return true;
+    note = { ...note, [d.id]: `Wordfinch needs access to ${origins.map((o) => new URL(o.replace("/*", "")).host).join(" and ")} to download it.` };
+    return false;
+  }
+
+  /** Install a dictionary from its sources, or with the user's own copy of the first one (a link or a file). */
+  async function install(d: DictionaryItem, own?: { url?: string; file?: File }) {
+    const urls = own?.url ? [own.url, ...d.sources.slice(1).map((s) => s.url)]
+      : own?.file ? d.sources.slice(1).map((s) => s.url) : d.sources.map((s) => s.url);
+    if (own?.url && !/^https?:\/\/[^/]/.test(own.url)) { note = { ...note, [d.id]: "The link has to start with http:// or https://." }; return; }
+    if (!(await allow(d, urls))) return;
     busy = { ...busy, [d.id]: true };
     note = { ...note, [d.id]: "" };
     progress = { ...progress, [d.id]: 0 };
     try {
-      const r = await send({ type: "installDictionary", id: d.id });
+      // a file goes to the background through the browser's storage (it can be large)
+      const upload = own?.file ? await new DictionaryStore().putUpload(await own.file.arrayBuffer()) : undefined;
+      const r = await send({ type: "installDictionary", id: d.id, url: own?.url, upload, name: own?.file?.name ?? own?.url });
+      ownOpen = { ...ownOpen, [d.id]: false };
       note = { ...note, [d.id]: `Installed: ${r.entries.toLocaleString("en")} entries.` };
     } catch (e) {
       note = { ...note, [d.id]: `Couldn't install it: ${e instanceof Error ? e.message : e}` };
@@ -73,6 +92,13 @@
       await refresh();
     }
   }
+
+  const ownFile = (d: DictionaryItem) => (e: Event) => {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) void install(d, { file });
+  };
 
   async function remove(d: DictionaryItem) {
     await send({ type: "removeDictionary", id: d.id });
@@ -97,7 +123,9 @@
   <li data-catalogue-item={d.id} class:have>
     <div class="what">
       <span class="name">{d.name}</span>
-      {#if brief(d) && !have}
+      {#if have && installed[d.lang]?.own}
+        <span class="desc" data-own-installed>Your own copy: {installed[d.lang].own}{d.sources.length > 1 ? `, with ${d.sources.slice(1).map((s) => s.name).join(" and ")}` : ""}.</span>
+      {:else if brief(d) && !have}
         <span class="desc">From Wiktionary{d.sources.length > 1 ? " · inflected forms looked up as their dictionary form" : ""}</span>
       {:else}
         <span class="desc">{d.description} From {#each d.sources as s, i (s.url)}{i ? " and " : ""}<a href={s.home} target="_blank" rel="noreferrer">{s.name}</a> ({s.licence}){/each}.</span>
@@ -110,12 +138,39 @@
         <progress max="1" value={progress[d.id] ?? 0} aria-label="Downloading {d.name}"></progress>
       {:else if have}
         <span class="badge" data-installed>installed</span>
-        <button data-update onclick={() => install(d)}>Update</button>
+        {#if !installed[d.lang]?.own || installed[d.lang]?.ownUrl}
+          <button data-update onclick={() => install(d, installed[d.lang]?.ownUrl ? { url: installed[d.lang].ownUrl } : undefined)}>Update</button>
+        {/if}
         <button data-remove onclick={() => remove(d)}>Remove</button>
       {:else}
         <button class="primary" data-install onclick={() => install(d)}>Install</button>
       {/if}
+      {#if !busy[d.id]}
+        <button class="more" data-own-toggle aria-expanded={!!ownOpen[d.id]} aria-label="Other ways to get the {langName(d.lang)} dictionary"
+          title={alternatives(d).length ? "Other dictionaries, or your own copy" : "Your own copy (a file or link)"}
+          onclick={() => { ownOpen = { ...ownOpen, [d.id]: !ownOpen[d.id] }; }}>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+      {/if}
     </span>
+    {#if !busy[d.id] && ownOpen[d.id]}
+      <div class="own">
+          <div class="own-panel" data-own-panel>
+            {#each alternatives(d) as o (o.id)}
+              <div class="row alt" data-alternative={o.id}><span><strong>{o.name}</strong> · {o.size}</span>
+                <button onclick={() => install(o)}>Use this instead</button></div>
+            {/each}
+            <p>Instead of downloading {d.sources[0].name} from its site: a file on your computer, or a link to one. It has to be
+              {d.format}.{#if d.sources.length > 1}{" "}Wordfinch still downloads {d.sources.slice(1).map((s) => s.name).join(" and ")} from {d.sources.length > 2 ? "their sites" : "its site"}.{/if}</p>
+            <label class="row">File <input type="file" data-own-file onchange={ownFile(d)} /></label>
+            <form class="row" onsubmit={(e) => { e.preventDefault(); void install(d, { url: (ownLink[d.id] ?? "").trim() }); }}>
+              <label class="row grow">Link <input type="url" data-own-url placeholder="https://…" value={ownLink[d.id] ?? ""}
+                oninput={(e) => { ownLink = { ...ownLink, [d.id]: (e.currentTarget as HTMLInputElement).value }; }} /></label>
+              <button type="submit" data-own-url-use disabled={!(ownLink[d.id] ?? "").trim()}>Use this link</button>
+            </form>
+          </div>
+      </div>
+    {/if}
   </li>
 {/snippet}
 
@@ -195,6 +250,17 @@
   .badge { font-size: 11.5px; padding: 1px 8px; border-radius: 99px; color: var(--wordfinch-green);
     border: 1px solid color-mix(in srgb, var(--wordfinch-green) 55%, transparent); }
   .note { font-size: 12.5px; color: var(--wordfinch-text); }
+  .own { grid-column: 1 / -1; }
+  .more { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--wordfinch-subtext0); }
+  .more svg { transition: transform 150ms var(--wf-ease, ease); }
+  .more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .more:hover:not(:disabled) { color: var(--wordfinch-text); }
+  .own-panel { margin-top: 6px; padding: 10px 12px; border-radius: 8px; background: var(--wordfinch-mantle); border: 1px solid var(--wordfinch-surface0);
+    font-size: 13px; }
+  .own-panel p { margin: 0 0 8px; color: var(--wordfinch-subtext1); }
+  .own-panel .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .own-panel .grow { flex: 1; }
+  .own-panel input[type="url"] { flex: 1; min-width: 200px; }
   .credits { margin: 8px 2px 0; font-size: 12px; color: var(--wordfinch-subtext0); }
   progress { width: 140px; accent-color: var(--wordfinch-blue); }
   @media (max-width: 560px) {

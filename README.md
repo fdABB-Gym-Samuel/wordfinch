@@ -29,7 +29,11 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
   from its sources and builds it in the browser, once: Chinese from CC-CEDICT
   with jieba's word counts (about 7 MB); Japanese from JMdict (about 11 MB);
   the other languages from WikDict (Wiktionary, to English, inflected forms
-  included; 2 MB for Danish up to 120 MB for German). Word lists mark their
+  included; 2 MB for Danish up to 120 MB for German). One dictionary per
+  language: the arrow next to it offers your own copy instead (a file on your
+  computer or a link, in the same format: CC-CEDICT's text file, JMdict's XML,
+  a TEI dictionary like WikDict's; gzipped or not), e.g. a newer or offline
+  copy. A file that isn't one is refused, and the installed dictionary stays. Word lists mark their
   words known or to learn: HSK 2.0 levels 1–6 and HSK 3.0 levels 1–9 for
   Chinese; for Japanese the most common words by JMdict's own ranking (from
   newspaper text); for every other language its most common words in films and

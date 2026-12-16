@@ -126,4 +126,52 @@ forEachBrowser((name) => {
     await page.bringToFront();
     await eventually(async () => !(await rangesIn(page, "wordfinch-unknown")).includes("私"), 5000, "common words known");
   });
+
+  /** A file picked in a file input (Firefox's driver can't set files on extension pages: made in the page). */
+  const pickFile = (p: Page, sel: string, path: string, fileName: string) => p.evaluate(async (s, url, n) => {
+    const bytes = await (await fetch(url)).arrayBuffer();
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], n));
+    const input = document.querySelector(s) as HTMLInputElement;
+    input.files = dt.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, sel, server.url(path), fileName);
+
+  const ownPanel = async (opts: Page, id: string) => {
+    if (name === "chromium") await opts.bringToFront();
+    await opts.waitForSelector(`[data-catalogue-item='${id}'] [data-own-toggle]`);
+    await opts.click(`[data-catalogue-item='${id}'] [data-own-toggle]`);
+    await opts.waitForSelector(`[data-catalogue-item='${id}'] [data-own-file]`);
+  };
+
+  test("your own copy of a dictionary, from a link: used instead of the catalogue's", async () => {
+    const opts = await ctx.extensionPage("options.html");
+    opened.push(opts);
+    await ownPanel(opts, "es-wikdict");
+    expect(await text(opts, "[data-catalogue-item='es-wikdict']")).toMatch(/TEI/);   // which format it takes
+    await opts.type("[data-catalogue-item='es-wikdict'] [data-own-url]", server.url("catalogue/download.wikdict.com/dictionaries/tei/recommended/spa-eng.tei"));
+    await opts.click("[data-catalogue-item='es-wikdict'] [data-own-url-use]");
+    await eventually(async () => /Installed: 4 entries/.test(await text(opts, "[data-catalogue-item='es-wikdict']")), 15_000, "installed");
+    await eventually(async () => /your own copy/i.test(await text(opts, "[data-catalogue-item='es-wikdict']")), 5000, "shown as your own");
+    const page = await ctx.open(server.url("es-tiny.html"));
+    opened.push(page);
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("perro"), 8000, "Spanish read");
+  });
+
+  test("your own file: Japanese from a JMdict file; a file that isn't one is refused and the dictionary stays", async () => {
+    const opts = await ctx.extensionPage("options.html");
+    opened.push(opts);
+    await ownPanel(opts, "ja-jmdict");
+    await pickFile(opts, "[data-catalogue-item='ja-jmdict'] [data-own-file]", "catalogue/www.edrdg.org/pub/Nihongo/JMdict_e.gz", "JMdict_e.gz");
+    await eventually(async () => /Installed: 78 entries/.test(await text(opts, "[data-catalogue-item='ja-jmdict']")), 15_000, "installed");
+    expect(await text(opts, "[data-catalogue-item='ja-jmdict']")).toMatch(/JMdict_e\.gz/);
+    const page = await ctx.open(server.url("ja-tiny.html"));
+    opened.push(page);
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("食べました"), 8000, "Japanese read");
+    // a page, not a dictionary
+    await ownPanel(opts, "ja-jmdict");
+    await pickFile(opts, "[data-catalogue-item='ja-jmdict'] [data-own-file]", "zh-simple.html", "zh-simple.html");
+    await eventually(async () => /Couldn't install it: .*JMdict/.test(await text(opts, "[data-catalogue-item='ja-jmdict']")), 15_000, "refused");
+    expect((await ctx.bg<Record<string, { entries: number }>>({ type: "catalogue" }) as unknown as { installed: Record<string, { entries: number }> }).installed.ja.entries).toBe(78);
+  });
 });

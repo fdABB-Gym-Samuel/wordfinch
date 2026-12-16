@@ -24,7 +24,7 @@ export interface HandlerDeps {
   /** Dictionaries and word lists downloaded on request (src/catalogue). */
   catalogue?: {
     installed(): Promise<Record<string, Installed>>;
-    install(id: string): Promise<{ entries: number }>;
+    install(id: string, own?: { url?: string; upload?: string; name?: string }): Promise<{ entries: number }>;
     remove(id: string): Promise<void>;
     listWords(id: string): Promise<{ lang: string; words: string[] }>;
   };
@@ -98,7 +98,7 @@ export function createHandler(deps: HandlerDeps) {
       case "installedLanguages":
         return deps.catalogue ? Object.keys(await deps.catalogue.installed()) : [];
       case "installDictionary": {
-        const r = await catalogue().install(req.id);
+        const r = await catalogue().install(req.id, req.url || req.upload ? { url: req.url, upload: req.upload, name: req.name } : undefined);
         deps.broadcast({ type: "languagesChanged" });
         return r;
       }

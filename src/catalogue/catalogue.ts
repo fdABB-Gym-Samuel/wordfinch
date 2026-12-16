@@ -13,6 +13,8 @@ export interface DictionaryItem {
   description: string;
   /** Roughly how much is downloaded. */
   size: string;
+  /** The first source can be the user's own copy (a file or link): what it has to be. */
+  format: string;
   sources: Source[];
 }
 
@@ -72,6 +74,7 @@ const NAMES: Record<string, string> = {
 const FORMS: Record<string, number> = { bg: 1, ca: 13, cs: 1, de: 9, es: 11, et: 1, fr: 4, it: 7, pt: 19, ru: 21, sv: 16 };
 const wikdict = ([lang, code, mb]: [string, string, number]): DictionaryItem => ({
   kind: "dictionary", id: `${lang}-wikdict`, lang, name: `${NAMES[lang]} (WikDict)`,
+  format: "a TEI dictionary, like WikDict's (.tei, or gzipped)",
   description: `${NAMES[lang]}–English, from Wiktionary.${FORMS[lang] ? " Inflected forms are looked up as their dictionary form." : ""}`,
   size: `about ${mb + (FORMS[lang] ?? 0)} MB`,
   sources: [
@@ -108,6 +111,7 @@ export const CATALOGUE: CatalogueItem[] = [
     kind: "dictionary", id: "zh-cedict", lang: "zh", name: "Chinese (CC-CEDICT)",
     description: "Chinese–English dictionary, simplified and traditional, with pinyin; jieba's word counts to split sentences into words.",
     size: "about 7 MB", sources: [CEDICT, JIEBA],
+    format: "CC-CEDICT's text file (cedict_1_0_ts_utf-8_mdbg.txt, or gzipped)",
   },
   ...[1, 2, 3, 4, 5, 6].map((n) => hsk("2.0", n)),
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => hsk("3.0", n)),
@@ -115,6 +119,7 @@ export const CATALOGUE: CatalogueItem[] = [
     kind: "dictionary", id: "ja-jmdict", lang: "ja", name: "Japanese (JMdict)",
     description: "Japanese–English, with readings (furigana); conjugated verbs and adjectives are looked up as their dictionary form.",
     size: "about 11 MB", sources: [JMDICT],
+    format: "JMdict's XML file (JMdict_e or JMdict, or gzipped)",
   },
   ...JA_RANGES.map(([name, lo, hi], i): ListItem => ({
     kind: "list", id: `ja-common-${i + 1}`, lang: "ja", group: "Japanese: most common words (JMdict's ranking)", name,

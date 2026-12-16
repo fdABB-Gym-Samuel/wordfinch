@@ -11,6 +11,8 @@ const BUILDERS: Record<string, (texts: string[]) => { tsv: string; entries: numb
 };
 
 export interface InstallOptions {
+  /** The first source is the user's own copy: its name (file name or link), and its link if it has one. */
+  own?: { name: string; url?: string };
   fetch?: typeof globalThis.fetch;
   /** Where a source URL is fetched from (tests use a stand-in server). */
   rewrite?: (url: string) => string;
@@ -38,14 +40,29 @@ async function download(url: string, fetch: typeof globalThis.fetch, onBytes: (n
   return new Response(gz ? stream.pipeThrough(new DecompressionStream("gzip")) : stream).text();
 }
 
+/** A response's text as it comes, gunzipped when it's gzip (looked at from its first bytes, not its name). */
+async function textOf(res: Response): Promise<ReadableStream<string>> {
+  const [peek, body] = res.body!.tee();
+  const reader = peek.getReader();
+  const { value } = await reader.read();
+  void reader.cancel();
+  const gz = !!value && value[0] === 0x1f && value[1] === 0x8b;
+  return (gz ? body.pipeThrough(new DecompressionStream("gzip")) : body).pipeThrough(new TextDecoderStream());
+}
+
+/** A built file with no entries: the source wasn't what it should be. Nothing is saved (the installed one stays). */
+function check(item: DictionaryItem, entries: number) {
+  if (!entries) throw new Error(`no entries found in it: is it ${item.format}?`);
+}
+
 /** TEI dictionaries (one source) are read as they come: some are over 100 MB. */
 async function installTei(item: DictionaryItem, store: DictionaryStore, fetch: typeof globalThis.fetch, url: string,
-    formsUrl: string | null, report: (share: number) => void, expected: number): Promise<{ entries: number }> {
+    formsUrl: string | null, report: (share: number) => void, expected: number, own?: InstallOptions["own"]): Promise<{ entries: number }> {
   const res = await fetch(url);
   if (!res.ok || !res.body) throw new Error(`couldn't download ${new URL(url).hostname} (${res.status})`);
   const total = Number(res.headers.get("content-length")) || expected;
   const builder = new TeiBuilder();
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const reader = (await textOf(res)).getReader();
   let got = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -59,18 +76,21 @@ async function installTei(item: DictionaryItem, store: DictionaryStore, fetch: t
     report(0.95);
   }
   const { tsv, entries } = builder.finish();
-  await store.save({ id: item.id, lang: item.lang, entries }, tsv);
+  check(item, entries);
+  await store.save({ id: item.id, lang: item.lang, entries, ...ownInfo(own) }, tsv);
   report(1);
   return { entries };
 }
 
+const ownInfo = (own?: InstallOptions["own"]) => (own ? { own: own.name, ...(own.url ? { ownUrl: own.url } : {}) } : {});
+
 /** JMdict: about 11 MB of gzip, 60 MB of XML, read as it comes. */
 async function installJmdict(item: DictionaryItem, store: DictionaryStore, fetch: typeof globalThis.fetch, url: string,
-    report: (share: number) => void): Promise<{ entries: number }> {
+    report: (share: number) => void, own?: InstallOptions["own"]): Promise<{ entries: number }> {
   const res = await fetch(url);
   if (!res.ok || !res.body) throw new Error(`couldn't download ${new URL(url).hostname} (${res.status})`);
   const builder = new JmdictBuilder();
-  const reader = res.body.pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream()).getReader();
+  const reader = (await textOf(res)).getReader();
   let got = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -80,8 +100,9 @@ async function installJmdict(item: DictionaryItem, store: DictionaryStore, fetch
     report(0.9 * Math.min(1, got / 60e6));
   }
   const { tsv, entries } = builder.finish();
+  check(item, entries);
   report(0.95);
-  await store.save({ id: item.id, lang: item.lang, entries }, tsv);
+  await store.save({ id: item.id, lang: item.lang, entries, ...ownInfo(own) }, tsv);
   report(1);
   return { entries };
 }
@@ -90,13 +111,13 @@ export async function installDictionary(item: DictionaryItem, store: DictionaryS
   const fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
   if (item.id === "ja-jmdict") {
     const rewrite = opts.rewrite ?? ((u: string) => u);
-    return installJmdict(item, store, fetch, rewrite(item.sources[0].url), (s) => opts.progress?.(Math.min(1, s)));
+    return installJmdict(item, store, fetch, rewrite(item.sources[0].url), (s) => opts.progress?.(Math.min(1, s)), opts.own);
   }
   if (item.id.endsWith("-wikdict")) {
     const mb = Number(/(\d+) MB/.exec(item.size)?.[1] ?? 10);
     const rewrite = opts.rewrite ?? ((u: string) => u);
     return installTei(item, store, fetch, rewrite(item.sources[0].url), item.sources[1] ? rewrite(item.sources[1].url) : null,
-      (s) => opts.progress?.(Math.min(1, s)), mb * 1e6);
+      (s) => opts.progress?.(Math.min(1, s)), mb * 1e6, opts.own);
   }
   const build = BUILDERS[item.id];
   if (!build) throw new Error(`Wordfinch can't build ${item.name}`);
@@ -111,7 +132,8 @@ export async function installDictionary(item: DictionaryItem, store: DictionaryS
   })));
   report(0.92);
   const { tsv, entries } = build(texts);
-  await store.save({ id: item.id, lang: item.lang, entries }, tsv);
+  check(item, entries);
+  await store.save({ id: item.id, lang: item.lang, entries, ...ownInfo(opts.own) }, tsv);
   report(1);
   return { entries };
 }
