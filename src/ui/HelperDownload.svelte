@@ -24,7 +24,7 @@
     // look for the helper now and then (not in a hidden tab), until it answers
     const look = setInterval(async () => {
       if (document.hidden) return;
-      const s = await send({ type: "ankiSync" }).catch(() => null);
+      const s = await send({ type: "ankiProbe" }).catch(() => null);
       if (s && s.state !== "noHelper" && s.state !== "oldHelper") onFound?.(s);
     }, POLL_MS);
     return () => clearInterval(look);

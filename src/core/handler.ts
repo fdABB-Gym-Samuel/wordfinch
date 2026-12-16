@@ -173,6 +173,7 @@ export function createHandler(deps: HandlerDeps) {
         return deps.translate(req.from, req.to, req.texts, sender.tabId);
       case "ankiStatus": return anki().status();
       case "ankiSync": return anki().sync();
+      case "ankiProbe": return anki().probe();
       case "ankiLogin": return anki().login(req.username, req.password, req.endpoint);
       case "ankiLogout": return anki().logout();
       case "ankiResolve": return anki().resolve(req.direction);

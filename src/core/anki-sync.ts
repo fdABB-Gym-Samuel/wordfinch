@@ -194,6 +194,18 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
   return {
     status: current,
 
+    /** Whether the helper answers now, without a sync or any status change while it doesn't (the settings
+     *  look for a helper being installed every few seconds); once it does, a sync. */
+    async probe(): Promise<AnkiStatus> {
+      if (running) return running;
+      try {
+        await checkVersion();
+      } catch (e) {
+        return { ...(await current()), ...failure(e) };
+      }
+      return this.sync();
+    },
+
     /** Sync now (joins a sync already running). */
     sync(): Promise<AnkiStatus> {
       return (running ??= run().finally(() => { running = null; }));

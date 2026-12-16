@@ -245,3 +245,18 @@ test("a helper that doesn't know this copy of Wordfinch asks for an update", asy
   const h = fakeHelper({ version: new Error(HELPER_FORBIDDEN) });
   expect((await make(h).sync()).state).toBe("oldHelper");
 });
+
+test("probe: asks whether the helper is there without a sync (nothing shown changes); once it answers, syncs", async () => {
+  const h = fakeHelper({ sync: READY });
+  h.uninstall();
+  const persisted: string[] = [];
+  const a = createAnkiSync({
+    link: h.link, store: async () => store, settings: async () => settings, languages: ["zh"], broadcast: () => {},
+    getPack: async () => { await pack.load(); return pack; }, persist: (s) => persisted.push(s.state),
+  });
+  expect((await a.probe()).state).toBe("noHelper");
+  expect(persisted).toEqual([]);   // no "syncing" in between: the settings page doesn't redraw
+  h.install();
+  expect((await a.probe()).state).toBe("ready");
+  expect(persisted).toContain("ready");
+});

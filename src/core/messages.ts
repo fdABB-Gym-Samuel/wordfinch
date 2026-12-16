@@ -34,6 +34,7 @@ export type Request =
   | { type: "addList"; id: string; status: Status }
   | { type: "ankiStatus" }
   | { type: "ankiSync" }
+  | { type: "ankiProbe" }
   | { type: "ankiLogin"; username: string; password: string; endpoint?: string }
   | { type: "ankiLogout" }
   | { type: "ankiResolve"; direction: "upload" | "download" }
@@ -48,7 +49,7 @@ export type ResponseOf<R extends Request> =
   : R extends { type: "exportStatuses" } ? StatusExport
   : R extends { type: "importStatuses" | "importWordList" } ? number
   : R extends { type: "stats" } ? { analyze: number }
-  : R extends { type: "ankiStatus" | "ankiSync" | "ankiLogin" | "ankiLogout" | "ankiResolve" } ? AnkiStatus
+  : R extends { type: "ankiStatus" | "ankiSync" | "ankiProbe" | "ankiLogin" | "ankiLogout" | "ankiResolve" } ? AnkiStatus
   : R extends { type: "saveCard" } ? { queued: boolean }
   : R extends { type: "listStatus" } ? string[]
   : R extends { type: "translate" } ? string[]
