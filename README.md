@@ -140,7 +140,7 @@ Policies can force-install it and set its settings the same way as Firefox
 
 ## Videos
 
-On YouTube, Bilibili, Netflix and Crunchyroll, and for video files on your computer, a video
+On YouTube, Bilibili, Netflix, Crunchyroll, iQIYI, WeTV, Youku and Viki, and for video files on your computer, a video
 with subtitles in a language you learn gets Wordfinch's own subtitles in place
 of the site's. Each site can be switched off in the settings (Videos).
 
@@ -202,6 +202,18 @@ Seeking goes through Netflix's own player. Netflix's video is copy-protected, so
 **cards from Netflix have no screenshot or audio**, only the line, its translation
 and a link. If something goes wrong, the browser console says why (filter on
 `wordfinch`).
+
+### iQIYI, WeTV, Youku and Viki
+
+One adapter for these four, needing as little of each site as possible, since
+their players change without notice. Wordfinch takes, in this order: the video's
+own subtitle tracks (every line up front, another track in your translation
+language as the second line); else the site's subtitle element at its known
+place; else it finds it: a line in a language you have installed, over the lower
+part of the video. Turn the site's subtitles on in the language you learn. Built
+against a stand-in page and how these players are known to work, not checked on
+the live sites; the browser console says which way it found the subtitles
+(filter on `wordfinch`).
 
 ### Crunchyroll
 

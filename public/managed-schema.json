@@ -177,6 +177,18 @@
             },
             "crunchyroll": {
               "type": "boolean"
+            },
+            "iqiyi": {
+              "type": "boolean"
+            },
+            "wetv": {
+              "type": "boolean"
+            },
+            "youku": {
+              "type": "boolean"
+            },
+            "viki": {
+              "type": "boolean"
             }
           }
         }

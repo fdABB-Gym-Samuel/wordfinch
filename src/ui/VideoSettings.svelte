@@ -9,7 +9,8 @@
 
   const value = (e: Event) => (e.currentTarget as HTMLInputElement | HTMLSelectElement).value;
   const checked = (e: Event) => (e.currentTarget as HTMLInputElement).checked;
-  const SITES = [["youtube", "YouTube"], ["bilibili", "Bilibili"], ["netflix", "Netflix"], ["crunchyroll", "Crunchyroll"]] as const;
+  const SITES = [["youtube", "YouTube"], ["bilibili", "Bilibili"], ["netflix", "Netflix"], ["crunchyroll", "Crunchyroll"],
+    ["iqiyi", "iQIYI"], ["wetv", "WeTV"], ["youku", "Youku"], ["viki", "Viki"]] as const;
 </script>
 
 

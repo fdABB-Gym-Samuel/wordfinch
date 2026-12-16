@@ -152,6 +152,11 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
 - Subtitle lines are analysed once up front (for the transcript and score); each
   line is then drawn with its words and readings immediately (`PageController.preset`)
   instead of after an analyse round trip.
+- `src/sites/stream/site.ts`: iQIYI, WeTV, Youku and Viki in one adapter (per site: hosts, known
+  subtitle and player selectors). Subtitles from the video's text tracks (cues up front; reloads
+  when a streamed track grows), else the subtitle element (known selector, else found: text in an
+  installed language over the lower half of the video that changed, appeared, or sits centred like
+  a subtitle), read live; its CSS hides the element it found.
 - Lines a site only shows as they come (Netflix, when its manifest can't be seen): the site's
   `load` returns `live` (`LiveSource` in `src/video/site.ts`) and no lines; `startLive` in the
   controller adds a line when the shown text changes (start: when it appeared; end: when it went),

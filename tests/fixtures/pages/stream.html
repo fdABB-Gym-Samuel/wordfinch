@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Episode 1 - Stream</title>
+<style>
+  body { margin: 0; background: #111; }
+  .player-box { position: relative; width: 800px; height: 450px; }
+  .player-box video { width: 100%; height: 100%; }
+  .sub-zz91 { position: absolute; bottom: 40px; left: 0; right: 0; text-align: center; color: #fff; font-size: 28px; }
+  .vjs-text-track-display { position: absolute; bottom: 40px; left: 0; right: 0; text-align: center; color: #fff; }
+</style></head>
+<body>
+<!-- Stands in for a streaming site's player (iQIYI, WeTV, Youku, Viki): ?site=viki|iqiyi|wetv|youku,
+     ?mode=track (subtitle tracks on the video), dom (lines drawn into an element no selector knows),
+     known (Viki's video.js element) -->
+<div data-wordfinch-fake="stream" class="player-box">
+  <video src="media/test.webm" playsinline muted crossorigin="anonymous"></video>
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const video = document.querySelector("video");
+  const mode = q.get("mode") || "track";
+  if (mode === "track") {
+    for (const [lang, label] of [["zh-CN", "中文"], ["en", "English"]]) {
+      const t = document.createElement("track");
+      Object.assign(t, { kind: "subtitles", srclang: lang, label, src: `stream/${lang.split("-")[0]}.vtt` });
+      video.append(t);
+    }
+  } else {
+    // the site draws its own lines (an element rebuilt each time, as players do)
+    const CUES = [{ start: 0.5, end: 3, text: "我想你们在家里学习中文。" }, { start: 3, end: 6, text: "今天天气很好。" }];
+    const box = document.createElement("div");
+    box.className = mode === "known" ? "vjs-text-track-display" : "sub-zz91";
+    document.querySelector(".player-box").append(box);
+    const draw = () => {
+      const c = CUES.find((x) => x.start <= video.currentTime && video.currentTime < x.end);
+      box.innerHTML = c ? `<span>${c.text}</span>` : "";
+    };
+    for (const type of ["timeupdate", "seeked"]) video.addEventListener(type, draw);
+    setInterval(draw, 250);
+  }
+</script>
+</body></html>
