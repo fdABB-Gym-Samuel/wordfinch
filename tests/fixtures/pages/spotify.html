@@ -13,7 +13,10 @@
      ?layout=style   no test ids: lines are div[dir=auto] in a container with inline --lyrics-color-* variables
      The playing line is only told apart by hashed class names (past k7Pq, current Zx3a, coming none).
      While playing, the next line comes every second (?auto=0: on window.__tick()). Clicking a line jumps there
-     (window.__seeked). The play/pause button's label is "Pause" while playing. window.__nextSong() changes the song. -->
+     (window.__seeked). The play/pause button's label is "Pause" while playing. window.__nextSong() changes the song.
+     ?player=media: as Spotify, the song is a media element made with createElement and never put in the page,
+     its lyrics data (line start times) is downloaded and read with Response.json() (&json=0: it isn't), the
+     line playing follows the element's time, and clicking a line sets the time to the line's start. -->
 <div data-wordfinch-fake="spotify" hidden></div>
 <nav>Home · Search · Your Library</nav>
 <main id="main"></main>
@@ -63,8 +66,32 @@
     mark();
   }
   // the next line comes (while playing): every second, or (?auto=0) when the test says
+  if (params.get("player") === "media") {
+    const media = document.createElement("video");
+    media.muted = true;
+    media.src = "media/test.webm";
+    window.__media = media;
+    const STARTS = [0, 1.5, 3];
+    window.__playing = false;
+    const sync = () => {
+      window.__playing = !media.paused;
+      button.setAttribute("aria-label", media.paused ? "Play" : "Pause");
+      let i = 0;
+      STARTS.forEach((s, k) => { if (s <= media.currentTime) i = k; });
+      if (i !== window.__active) { window.__active = i; mark(); }
+    };
+    for (const ev of ["play", "pause", "timeupdate", "seeked"]) media.addEventListener(ev, sync);
+    setInterval(sync, 50);
+    button.onclick = () => { if (media.paused) media.play(); else media.pause(); };
+    document.getElementById("main").addEventListener("click", (e) => {
+      const l = e.target.closest("#lyrics > div");
+      if (l) media.currentTime = STARTS[lines().indexOf(l)] ?? 0;
+    });
+    if (params.get("json") !== "0") fetch("spotify/lyrics.json").then((r) => r.json());
+    setTimeout(() => media.play(), 1200);   // once Wordfinch has had a look
+  }
   window.__tick = () => { if (window.__playing && window.__active < lines().length - 1) { window.__active++; mark(); } };
-  if (params.get("auto") !== "0") setInterval(window.__tick, 1000);
+  if (params.get("auto") !== "0" && params.get("player") !== "media") setInterval(window.__tick, 1000);
   let n = 0;
   window.__nextSong = () => render(SONGS[++n % SONGS.length]);
   setTimeout(() => render(SONGS[0]), 300);   // the lyrics come after the page

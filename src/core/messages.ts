@@ -18,7 +18,7 @@ export type Request =
   | { type: "importWordList"; lang: string; text: string; column?: number; status: Status }
   | { type: "stats" }
   | { type: "listStatus"; lang: string; status: Status }
-  | { type: "translate"; from: string; to: string; texts: string[] }
+  | { type: "translate"; from: string; to: string; texts: string[]; /** the texts' language pack, to prepare them */ lang?: string }
   | { type: "explain"; lang: string; word: string; sentence: string; reading?: string; meanings?: string[] }
   | { type: "setAiKey"; key: string }
   | { type: "aiKeyStatus" }

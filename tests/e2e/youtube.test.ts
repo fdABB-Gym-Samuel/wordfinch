@@ -93,15 +93,15 @@ forEachBrowser((name) => {
     return page;
   };
 
-  test("a, d and r move between lines", async () => {
+  test("a, d and r move between lines, starting each a little before it (0.3 s)", async () => {
     const page = await ready("vid1", 4);             // line 2: 3.5–6
     await page.keyboard.press("d");
-    await eventually(async () => Math.abs((await time(page)) - 6.5) < 0.3, 3000, "next line");
-    await page.keyboard.press("a");
-    await eventually(async () => Math.abs((await time(page)) - 3.5) < 0.3, 3000, "previous line");
+    await eventually(async () => Math.abs((await time(page)) - 6.2) < 0.2, 3000, "next line");
+    await page.keyboard.press("a");                  // still counts as on line 3 (just before it)
+    await eventually(async () => Math.abs((await time(page)) - 3.2) < 0.2, 3000, "previous line");
     await seek(page, 5);
     await page.keyboard.press("r");
-    await eventually(async () => Math.abs((await time(page)) - 3.5) < 0.6, 3000, "replay from the line's start");
+    await eventually(async () => Math.abs((await time(page)) - 3.2) < 0.5, 3000, "replay from just before the line's start");
     expect(await page.evaluate(() => document.querySelector("video")!.paused)).toBe(false);
   });
 

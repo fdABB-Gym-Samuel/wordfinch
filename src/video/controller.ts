@@ -61,6 +61,8 @@ const STYLE = `
 `;
 
 const MODES = ["shown", "blurred", "hidden"] as const;
+/** The study keys start a line this much before its start: lines are often timed a little late, cutting the first word. */
+const LEAD_IN = 0.3;
 
 /** What Wordfinch did on this video, for the browser console (filter on "wordfinch"). */
 
@@ -99,6 +101,8 @@ export class VideoController {
   private autoPaused = -1;
   /** Playback time at the previous render (-1 after a seek). */
   private lastT = -1;
+  /** The start of the line the keys last went to (the video is put a little before it), or -1. */
+  private floorT = -1;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private panel: HTMLElement | null = null;
   /** The floating transcript's place (sites without a column). */
@@ -229,7 +233,8 @@ export class VideoController {
     if (!e.isTrusted || !this.video || !this.lines.length || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
     if (this.recording || this.adShowing()) return;
     const v = this.video;
-    const t = v.currentTime;
+    // just put a little before a line by these keys: that line counts as here
+    const t = this.floorT >= 0 && v.currentTime < this.floorT && v.currentTime >= this.floorT - LEAD_IN - 0.1 ? this.floorT + 0.001 : v.currentTime;
     // the line we're in, or the last one before now
     let i = this.lines.findIndex((l) => l.start > t) - 1;
     if (i < -1) i = this.lines.length - 1;
@@ -237,15 +242,15 @@ export class VideoController {
       case "a": {
         const inLine = i >= 0 && t < this.lines[i].end;
         const target = inLine ? i - 1 : i;
-        this.seekTo(this.lines[Math.max(0, target)].start);
+        this.seekTo(this.lines[Math.max(0, target)].start, true);
         break;
       }
       case "d":
         if (i + 1 >= this.lines.length) { if (this.liveMode) this.toast("The next line hasn't been seen yet"); break; }
-        this.seekTo(this.lines[i + 1].start);
+        this.seekTo(this.lines[i + 1].start, true);
         break;
       case "r":
-        this.seekTo(this.lines[Math.max(0, i)].start);
+        this.seekTo(this.lines[Math.max(0, i)].start, true);
         void v.play().catch(() => {});
         break;
       case "q": {
@@ -334,8 +339,12 @@ export class VideoController {
     });
   }
 
-  private seekTo(t: number) {
+  /** lead: start a little before t (lines are often timed a little late; not for lines read off the
+   *  page as they show, whose times are when they were seen). */
+  private seekTo(t: number, lead = false) {
     if (!this.video) return;
+    this.floorT = lead && !this.liveMode ? t : -1;
+    if (this.floorT >= 0) t = Math.max(0, t - LEAD_IN);
     this.autoPaused = -1;
     this.lastT = -1;
     this.hold = false;
@@ -556,7 +565,7 @@ export class VideoController {
 
   private async translateLive(gen: number, line: Line, from: string, to: string) {
     try {
-      const [text] = await send({ type: "translate", from: mozillaLang(from), to: mozillaLang(to), texts: [line.text] });
+      const [text] = await send({ type: "translate", from: mozillaLang(from), to: mozillaLang(to), texts: [line.text], lang: this.lang ?? undefined });
       const i = this.lines.indexOf(line);
       if (gen !== this.generation || i < 0) return;
       this.liveTr.set(line, text);
@@ -631,7 +640,7 @@ export class VideoController {
       this.setStatus(`Translating… ${Math.min(i + BATCH, lines.length)}/${lines.length}`);
       let got: string[];
       try {
-        got = await send({ type: "translate", from: mozillaLang(from), to: mozillaLang(to), texts: lines.slice(i, i + BATCH).map((l) => l.text) });
+        got = await send({ type: "translate", from: mozillaLang(from), to: mozillaLang(to), texts: lines.slice(i, i + BATCH).map((l) => l.text), lang: this.lang ?? undefined });
       } catch (e) {
         this.log(`in-browser translation failed: ${e instanceof Error ? e.message : e}`);
         this.setStatus("");
@@ -801,8 +810,11 @@ export class VideoController {
     // auto-pause: playing (not seeking: seeks reset lastT) across a line's end stops there, once; playing on
     // continues. Up to 3 s between checks counts as playing (a busy machine can be slow to repaint).
     if (this.settings.video.autoPause && !this.recording && !this.video.paused && prev >= 0 && t > prev && t - prev < 3) {
-      const k = this.lines.findIndex((l) => prev < l.end - 0.08 && l.end - 0.08 <= t);
+      if (this.floorT >= 0 && t < this.floorT - LEAD_IN - 1) this.floorT = -1;   // went back before it
+      // lines ending before the line the keys went to don't count (the video starts a little before it)
+      const k = this.lines.findIndex((l) => prev < l.end - 0.08 && l.end - 0.08 <= t && l.end - 0.08 > this.floorT);
       if (k >= 0 && k !== this.autoPaused) {
+        this.floorT = -1;
         this.autoPaused = k;
         this.video.pause();
         this.hold = true;   // keep showing the line it paused on, also if the pause lands a frame past its end

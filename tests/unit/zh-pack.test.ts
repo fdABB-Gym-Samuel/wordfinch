@@ -55,3 +55,9 @@ test("cross-references in senses get readable pinyin", async () => {
   expect(formatSense("CL:個|个[ge4]")).toBe("CL:个 gè");
   expect(formatSense("to learn")).toBe("to learn");
 });
+
+test("text for the translation engine is in simplified characters (its model reads only those)", () => {
+  expect(pack.translateAs).toBe("zh-Hans");
+  expect(pack.forTranslation!("我在家裡學習中文。")).toBe("我在家里学习中文。");
+  expect(pack.forTranslation!("我學習 oh 龘")).toBe("我学习 oh 龘");   // what isn't a word stays
+});

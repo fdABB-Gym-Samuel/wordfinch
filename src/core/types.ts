@@ -48,6 +48,10 @@ export interface LanguagePack {
   readingOfSurface?(surface: string, key: string): ReadingSegment[] | null;
   /** Words ranked lo..hi by how common they are, in the dictionary's own ranking (for word lists). */
   ranked?(lo: number, hi: number): string[];
+  /** Text as the translation engine should get it (e.g. one script where the language has two), and the
+   *  engine's language code for it. */
+  forTranslation?(text: string): string;
+  translateAs?: string;
   /** Words the user studies (e.g. from Anki) that the segmenter should keep whole. */
   addWords?(words: string[]): void;
 }

@@ -162,6 +162,13 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   detects their language and has `runWordfinch` read the page in it (`use`: the page controller
   restarts in the new language), appends a translation element (`data-wordfinch-ui`, so it isn't
   read) to each line, and tells the popup to swallow a click that opened it on a line's word.
+  `src/entrypoints/spotify-main.content.ts` (page world) keeps the media elements Spotify makes
+  (`createElement`, `play`; the audio isn't in the page) and the lyrics data it reads (`JSON.parse`,
+  `Response.json`: `lyrics.lines[].startTimeMs`), and can move the song (`nudge`). The content side
+  polls it (100 ms), matches the data's lines to the page's by text, and shadows by time; without the
+  data, the line playing is the line whose look became unique when the lines' classes changed.
+- Packs can prepare text for the translation engine (`forTranslation`, `translateAs`): Chinese turns
+  traditional characters into simplified ones, as Mozilla's model only reads those.
 - Lines a site only shows as they come (Netflix, when its manifest can't be seen): the site's
   `load` returns `live` (`LiveSource` in `src/video/site.ts`) and no lines; `startLive` in the
   controller adds a line when the shown text changes (start: when it appeared; end: when it went),

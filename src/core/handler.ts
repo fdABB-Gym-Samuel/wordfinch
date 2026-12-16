@@ -165,6 +165,11 @@ export function createHandler(deps: HandlerDeps) {
       case "listStatus": return (await db()).keysWith(req.lang, req.status);
       case "translate":
         if (!deps.translate) throw new Error("translation isn't available here");
+        if (req.lang) {
+          const pack = await deps.getPack(req.lang);
+          await pack.load();
+          if (pack.forTranslation) return deps.translate(pack.translateAs ?? req.from, req.to, req.texts.map((t) => pack.forTranslation!(t)), sender.tabId);
+        }
         return deps.translate(req.from, req.to, req.texts, sender.tabId);
       case "ankiStatus": return anki().status();
       case "ankiSync": return anki().sync();

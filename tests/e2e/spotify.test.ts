@@ -123,4 +123,33 @@ forEachBrowser((name) => {
     await page.keyboard.press("e");
     await eventually(async () => (await translations(page)).length === 3, 3000, "shown again");
   });
+
+  const media = (page: Page) => page.evaluate(() => {
+    const m = (window as unknown as { __media: HTMLVideoElement }).__media;
+    return { paused: m.paused, time: m.currentTime };
+  });
+
+  test("shadowing by the song's own time: pauses just before the next line; d and r start a line a little early", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+    const page = await open("testid", "&player=media");
+    await eventually(async () => (await media(page)).time > 0.3, 8000, "playing");
+    await eventually(async () => (await media(page)).paused, 5000, "paused at the end of the first line");
+    expect((await media(page)).time).toBeGreaterThan(1.0);
+    expect((await media(page)).time).toBeLessThan(1.6);
+    await page.keyboard.press("d");   // the next line, from a little before it
+    await eventually(async () => Math.abs((await media(page)).time - 1.1) < 0.15, 3000, "at 1.1 s");
+    await page.keyboard.press("r");   // that line again, playing
+    await eventually(async () => !(await media(page)).paused, 3000, "playing again");
+    await eventually(async () => (await media(page)).paused, 5000, "paused at the end of the second line");
+    expect((await media(page)).time).toBeGreaterThan(2.5);
+    expect((await media(page)).time).toBeLessThan(3.1);
+  });
+
+  test("without Spotify's lyrics data, shadowing goes by how the lines look", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+    const page = await open("style", "&player=media&json=0");
+    await eventually(async () => (await media(page)).time > 0.3, 8000, "playing");
+    await eventually(async () => (await media(page)).paused, 5000, "paused after a line");
+    expect((await media(page)).time).toBeLessThan(2.4);
+  });
 });

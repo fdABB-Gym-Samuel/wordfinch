@@ -49,6 +49,17 @@ export function createZhPack(loadDictionary: () => Promise<ZhDictionary>): Langu
     },
     segment: (text) => segmentZh(d(), text),
     normalize: (surface) => d().toSimp(surface) ?? surface,
+    // Mozilla's model reads simplified characters only: traditional ones come out untranslated
+    translateAs: "zh-Hans",
+    forTranslation(text) {
+      let out = "";
+      for (const t of segmentZh(d(), text)) {
+        const surface = text.slice(t.start, t.end);
+        const simp = t.key !== null ? d().toSimp(surface) : null;
+        out += simp && Array.from(simp).length === Array.from(surface).length ? simp : surface;
+      }
+      return out;
+    },
     lookup(surface) {
       const chars = Array.from(surface.trim());
       for (let n = chars.length; n > 0; n--) {

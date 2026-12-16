@@ -143,7 +143,7 @@ forEachBrowser((name) => {
     await eventually(async () => page.evaluate(() => (window as unknown as { __seeks: number[] }).__seeks.some((ms) => ms >= 3000 && ms < 3100)), 3000, "seeked through Netflix");
     await lineShown(page, "今天天气很好。");
     await page.keyboard.press("a");
-    await eventually(async () => page.evaluate(() => (window as unknown as { __seeks: number[] }).__seeks.some((ms) => ms >= 500 && ms < 600)), 3000, "a: previous line");
+    await eventually(async () => page.evaluate(() => (window as unknown as { __seeks: number[] }).__seeks.some((ms) => ms >= 200 && ms < 300)), 3000, "a: previous line, from 0.3 s before it");
   });
 
   test("the next episode loads its own subtitles", async () => {

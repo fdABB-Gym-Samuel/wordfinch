@@ -204,3 +204,16 @@ test("video tracks seen in a tab's page reach the player frame of the same tab o
   expect(await h({ type: "fetchSubtitle", url: "https://v.vrv.co/a.ass" }, { tabId: 7 })).toBe("WEBVTT");
   expect(fetched).toEqual(["https://v.vrv.co/a.ass"]);
 });
+
+test("translate: the pack prepares the text for the engine when it says how (and the engine's language)", async () => {
+  const seen: [string, string, string[]][] = [];
+  const h = createHandler({
+    getPack: async () => ({ ...fakePack(), translateAs: "yy", forTranslation: (t: string) => t.toUpperCase() }),
+    store: () => StatusStore.open(db), setBadge: () => {}, broadcast: () => {},
+    translate: async (from, to, texts) => { seen.push([from, to, texts]); return texts; },
+  });
+  expect(await h({ type: "translate", from: "xx", to: "en", texts: ["foo bar"], lang: "xx" }, {})).toEqual(["FOO BAR"]);
+  expect(seen).toEqual([["yy", "en", ["FOO BAR"]]]);
+  await h({ type: "translate", from: "xx", to: "en", texts: ["foo"] }, {});   // no lang: as given
+  expect(seen[1]).toEqual(["xx", "en", ["foo"]]);
+});
