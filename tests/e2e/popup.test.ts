@@ -50,6 +50,22 @@ forEachBrowser((name) => {
     expect(await popupText(page)).toBeNull();
   });
 
+  test("clicking the word whose popup is open closes it; clicking another word opens that one", async () => {
+    const page = await ready("zh-simple.html");
+    const c = await wordCenter(page, "#s1", "学习");
+    await page.mouse.click(c.x, c.y);
+    await shown(page, "学习");
+    await page.mouse.click(c.x, c.y);
+    await eventually(async () => (await popupText(page)) === null, 2000, "popup closed");
+    await sleep(300);
+    expect(await popupText(page)).toBeNull();   // and stays closed
+    await page.mouse.click(c.x, c.y);
+    await shown(page, "学习");                 // a third click opens it again
+    const o = await wordCenter(page, "#s1", "中文");
+    await page.mouse.click(o.x, o.y);
+    await shown(page, "中文");
+  });
+
   test("keys set the status", async () => {
     const page = await ready("zh-simple.html");
     const c = await wordCenter(page, "#s1", "学习");

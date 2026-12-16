@@ -148,6 +148,13 @@ export class PopupController {
     const sel = getSelection();
     if (sel && !sel.isCollapsed) return;   // a selection: handled on mouseup
     const interactive = e.target instanceof Element && e.target.closest(INTERACTIVE);
+    // the word whose popup is open, clicked again: close it (and the click is still Wordfinch's alone)
+    const hit = wasOpen && !interactive && this.settings.popup.click ? this.page.wordAt(e.target) : null;
+    if (hit && hit.el === this.lastEl) {
+      this.close();
+      if (this.swallowClick(e.target)) { e.preventDefault(); e.stopPropagation(); }
+      return;
+    }
     if (!interactive && this.settings.popup.click && this.openAt(e.clientX, e.clientY, e.target, true)) {
       if (this.swallowClick(e.target)) { e.preventDefault(); e.stopPropagation(); }
       return;
