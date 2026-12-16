@@ -176,4 +176,15 @@ forEachBrowser((name) => {
     await page.keyboard.press("r");   // the second line, from a little before where it was seen to start (1.5 s)
     await eventually(async () => { const m = await media(page); return !m.paused && m.time > 0.9 && m.time < 1.45; }, 3000, "replaying from just before 1.5 s");
   });
+
+  test("a song in a language you don't have installed: shadowing and the keys leave it alone", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+    const page = await ctx.open(server.url("spotify.html?layout=testid&player=media&json=0&looks=lit&song=en"));
+    opened.push(page);
+    await eventually(async () => (await media(page)).time > 2.2, 8000, "played past the first line ends");
+    expect((await media(page)).paused).toBe(false);
+    await page.keyboard.press("r");
+    await sleep(500);
+    expect(await page.evaluate(() => (window as unknown as { __seeked: string | null }).__seeked)).toBeNull();
+  });
 });

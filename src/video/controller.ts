@@ -21,7 +21,8 @@ const STYLE = `
 [data-wordfinch-subs][data-placed] [data-wordfinch-line], [data-wordfinch-subs][data-placed] [data-wordfinch-translation] { max-width: 100%; }
 [data-wordfinch-subs][hidden] { display: none; }
 [data-wordfinch-grip] { pointer-events: auto; position: absolute; left: -26px; top: 50%; transform: translateY(-50%); width: 20px; height: 34px;
-  display: grid; place-items: center; border-radius: 6px; background: rgba(8, 8, 8, .78); color: #ddd; font: 16px sans-serif;
+  display: grid; place-items: center; border-radius: 6px; background: color-mix(in srgb, var(--wordfinch-crust, #080808) 80%, transparent);
+  color: var(--wordfinch-subtext1, #ddd);
   cursor: grab; opacity: 0; transition: opacity .15s; touch-action: none; user-select: none; }
 [data-wordfinch-subs]:hover [data-wordfinch-grip], [data-wordfinch-grip][data-dragging] { opacity: 1; }
 [data-wordfinch-grip][data-dragging] { cursor: grabbing; }
@@ -603,7 +604,21 @@ export class VideoController {
     grip.dataset.wordfinchGrip = "";
     grip.dataset.wordfinchUi = "";
     grip.title = "Drag to move the subtitles";
-    grip.textContent = "⠿";
+    // six dots, drawn (not a text glyph): they look the same in every font
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 10 16");
+    svg.setAttribute("width", "10");
+    svg.setAttribute("height", "16");
+    svg.setAttribute("aria-hidden", "true");
+    for (const [x, y] of [[2.5, 3], [7.5, 3], [2.5, 8], [7.5, 8], [2.5, 13], [7.5, 13]]) {
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("cx", String(x));
+      c.setAttribute("cy", String(y));
+      c.setAttribute("r", "1.4");
+      c.setAttribute("fill", "currentColor");
+      svg.append(c);
+    }
+    grip.append(svg);
     const wrap = document.createElement("div");
     wrap.dataset.wordfinchWrap = "";
     wrap.append(grip, this.lineEl);

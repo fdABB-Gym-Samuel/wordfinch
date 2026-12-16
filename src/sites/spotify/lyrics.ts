@@ -123,6 +123,8 @@ export class SpotifyLyrics {
   /** The song's time when shadowing paused it. */
   private pausedAt = -1;
   private told = "";
+  /** The lyrics on the page are in a language you have installed: only then shadowing and the keys act. */
+  private readable = false;
 
   static here(settings: Settings): SpotifyLyrics | null {
     return location.hostname === "open.spotify.com" || fake() ? new SpotifyLyrics(settings) : null;
@@ -217,7 +219,7 @@ export class SpotifyLyrics {
   private byTime() {
     const lines = this.lines();
     const starts = this.media && lines.length ? this.startsOf(lines) : [];
-    if (!this.media || !starts.length) { this.lastT = -1; return; }
+    if (!this.media || !starts.length || !this.readable) { this.lastT = -1; return; }
     const t = this.media.time, prev = this.lastT;
     this.lastT = this.media.paused ? -1 : t;
     this.active = this.lineAt(t, starts);
@@ -320,7 +322,8 @@ export class SpotifyLyrics {
       this.reported = true;
       console.info(`wordfinch (Spotify): ${lines.length} lyric lines (${this.shape}), language: ${lang ?? "none installed"}`);
     }
-    if (!lang) return;
+    this.readable = !!lang;
+    if (!lang) { this.pausedAfter = -1; this.lastT = -1; return; }   // a song in another language: leave it alone
     if (lang !== this.lang) { this.lang = lang; this.host.use(lang); }
     this.follow(lines);
     this.translate(lines, texts);
@@ -343,7 +346,7 @@ export class SpotifyLyrics {
 
   /** The line playing changed: pause at the end of a line when shadowing. */
   private track(records?: MutationRecord[]) {
-    if (this.timed()) return;
+    if (this.timed() || !this.readable) return;
     const lines = this.lines();
     let i = SpotifyLyrics.playing(lines);
     if (i < 0 && records) i = SpotifyLyrics.changedTo(lines, records, this.active);
@@ -460,6 +463,7 @@ export class SpotifyLyrics {
   private onKey(e: KeyboardEvent): boolean {
     if (this.handled.has(e) || !e.isTrusted || !this.on() || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return false;
     if (!"adrqe".includes(e.key.toLowerCase()) || e.key.length !== 1) return false;
+    if (!this.readable) return false;   // lyrics in a language you don't have: the keys are Spotify's (and the page's)
     const lines = this.lines();
     if (!lines.length) return false;
     this.handled.add(e);

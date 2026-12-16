@@ -32,6 +32,7 @@
   const SONGS = [
     { title: "学习 • 歌手", lines: ["我想你们在家里学习中文。", "今天天气很好。", "我们学习。"] },
     { title: "天气 • 歌手", lines: ["今天天气很好。", "今天我们学习中文。"] },
+    { title: "Rain • Singer", lines: ["The rain came down all night", "and we stayed inside", "talking until morning"] },
   ];
   window.__seeked = null;
   window.__playing = true;
@@ -103,6 +104,7 @@
   if (params.get("auto") !== "0" && params.get("player") !== "media") setInterval(window.__tick, 1000);
   let n = 0;
   window.__nextSong = () => render(SONGS[++n % SONGS.length]);
-  setTimeout(() => render(SONGS[0]), 300);   // the lyrics come after the page
+  // ?song=en: a song in English (no dictionary for it in the tests)
+  setTimeout(() => render(SONGS[params.get("song") === "en" ? 2 : 0]), 300);   // the lyrics come after the page
 </script>
 </body></html>

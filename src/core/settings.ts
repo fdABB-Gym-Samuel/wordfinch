@@ -15,7 +15,7 @@ export const FINCH: Record<CatppuccinColor, string> = {
   rosewater: "#F2D7C9", flamingo: "#EFB9C8", pink: "#E66B9D", mauve: "#A78BFA", red: "#E8596A",
   maroon: "#D98695", peach: "#F08A24", yellow: "#F5C400", green: "#4FC3A1", teal: "#5FD0C0",
   sky: "#7CC4F2", sapphire: "#4FA9E0", blue: "#5B8DEF", lavender: "#B9B2F5", text: "#ECE7DD",
-  subtext1: "#CDC7BA", subtext0: "#A8A397", overlay2: "#8E8A81", overlay1: "#78756E", overlay0: "#63615B",
+  subtext1: "#CDC7BA", subtext0: "#A8A397", overlay2: "#8E8A81", overlay1: "#7E7A72", overlay0: "#63615B",
   surface2: "#45464E", surface1: "#34363E", surface0: "#262830", base: "#17181C", mantle: "#1D1E23", crust: "#121317",
 };
 

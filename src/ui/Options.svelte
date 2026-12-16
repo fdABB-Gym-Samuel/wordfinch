@@ -247,7 +247,7 @@
       <Info>Finch is Wordfinch's own look, from its logo: a black notebook with a dot grid and bright gel pens. Picking a
         theme also sets its underline and tone colours; change any of them after.</Info></div>
     <label class="row">Font
-      <input type="text" data-setting="theme.font" value={settings.theme.font} disabled={locked("theme.font")} onchange={onInput("theme.font")} />
+      <input type="text" data-setting="theme.font" style="width: 34ch" value={settings.theme.font} disabled={locked("theme.font")} onchange={onInput("theme.font")} />
       {@render lock("theme.font")}</label>
     <details>
       <summary>Theme colours</summary>
@@ -337,9 +337,11 @@
   .toc a { color: var(--wordfinch-subtext0); text-decoration: none; padding: 5px 10px; border-radius: 6px; font-size: 13.5px; }
   .toc a:hover { color: var(--wordfinch-text); background: var(--wordfinch-mantle); }
   /* the section being read: circled in pen (Finch), boxed in flat themes */
-  .toc a { border: var(--wordfinch-pen-width, 1px) solid transparent; }
-  .toc a.current { color: var(--wordfinch-text); border-color: var(--wordfinch-accent); border-radius: var(--wordfinch-pen-radius, 6px);
-    transform: rotate(var(--wordfinch-pen-tilt, 0deg)); width: max-content; }
+  /* the oval is drawn around the label (tilted), the label itself stays upright and sharp */
+  .toc a.current { color: var(--wordfinch-text); position: relative; width: max-content; }
+  .toc a.current::before { content: ""; position: absolute; inset: 1px -3px; pointer-events: none;
+    border: var(--wordfinch-pen-width, 1px) solid var(--wordfinch-accent); border-radius: var(--wordfinch-pen-radius, 6px);
+    transform: rotate(var(--wordfinch-pen-tilt, 0deg)); }
   .toc .brand { display: flex; align-items: center; gap: 8px; color: var(--wordfinch-text); font-weight: 600; font-size: 15px; margin-bottom: 12px; padding-left: 8px; }
   .toc .brand:hover { background: none; }
   main { min-width: 0; }

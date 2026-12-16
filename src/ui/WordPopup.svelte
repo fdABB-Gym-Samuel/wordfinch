@@ -41,6 +41,8 @@
   });
 </script>
 
+{#snippet cross()}<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>{/snippet}
+
 {#if popup.open}
   <div
     data-popup
@@ -59,7 +61,7 @@
         <span class="reading">{first.reading}</span>
         <span class="right">
           {#if band}<span class="band">{band}</span>{/if}
-          <button class="close" data-close title="Close (Esc)" aria-label="Close" onclick={() => popup.onClose()}>✕</button>
+          <button class="close" data-close title="Close (Esc)" aria-label="Close" onclick={() => popup.onClose()}>{@render cross()}</button>
         </span>
       </div>
       <div class="entries">
@@ -72,7 +74,7 @@
       </div>
     {:else}
       <div class="head"><span data-headword class="headword">{popup.surface}</span>
-        <span class="right"><button class="close" data-close title="Close (Esc)" aria-label="Close" onclick={() => popup.onClose()}>✕</button></span></div>
+        <span class="right"><button class="close" data-close title="Close (Esc)" aria-label="Close" onclick={() => popup.onClose()}>{@render cross()}</button></span></div>
       <p class="none">Not in the dictionary.</p>
     {/if}
     {#if parts}
@@ -121,7 +123,7 @@
   .variants { color: var(--wordfinch-subtext0); font-size: 16px; }
   .reading { color: var(--wordfinch-accent); font-size: 16px; }
   .right { margin-left: auto; display: flex; align-items: baseline; gap: 8px; }
-  .band { color: var(--wordfinch-overlay1); font-size: 12px; }
+  .band { color: var(--wordfinch-subtext0); font-size: 12px; }
   .close { border: none; background: none; padding: 0 2px; font-size: 14px; color: var(--wordfinch-overlay1); }
   .close:hover { color: var(--wordfinch-text); background: none; }
   .alt { margin-top: 6px; }
@@ -129,7 +131,7 @@
   li { margin: 1px 0; }
   .none { color: var(--wordfinch-subtext0); margin: 6px 0; }
   .sentence { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--wordfinch-surface0); color: var(--wordfinch-subtext1); }
-  mark { background: none; color: var(--wordfinch-text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--wordfinch-accent); text-underline-offset: 3px; }
+  mark { background: none; color: var(--wordfinch-text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--wordfinch-subtext0); text-underline-offset: 3px; }
   .statuses { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
   .statuses button { flex: 1 1 auto; padding: 3px 6px; white-space: nowrap; }
   button {
@@ -145,10 +147,13 @@
   button:hover { background: var(--wordfinch-surface1); }
   button:focus-visible { outline: 2px solid var(--wordfinch-accent); outline-offset: 1px; }
   /* the word's status, circled in its colour (a pen circle in the Finch theme) */
-  button.current { border: var(--wordfinch-pen-width, 1px) solid var(--c); color: var(--c); font-weight: 650; padding-inline: 10px;
-    background: color-mix(in srgb, var(--c) 12%, var(--wordfinch-base));
-    border-radius: var(--wordfinch-pen-radius, 6px); transform: rotate(var(--wordfinch-pen-tilt, 0deg)); }
-  kbd { font: inherit; color: var(--wordfinch-overlay1); }
+  button.current { position: relative; border-color: transparent; color: var(--c); font-weight: 650;
+    background: color-mix(in srgb, var(--c) 12%, var(--wordfinch-base)); }
+  /* the oval around it (tilted); the label stays upright and the button keeps its size */
+  button.current::before { content: ""; position: absolute; inset: -2px -3px; pointer-events: none;
+    border: var(--wordfinch-pen-width, 1px) solid var(--c); border-radius: var(--wordfinch-pen-radius, 6px);
+    transform: rotate(var(--wordfinch-pen-tilt, 0deg)); }
+  kbd { font: inherit; color: var(--wordfinch-subtext0); }
   .save { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--wordfinch-green); }
   .save button { border-color: var(--wordfinch-green); }
   .save .explain { border-color: var(--wordfinch-accent); color: var(--wordfinch-accent); }

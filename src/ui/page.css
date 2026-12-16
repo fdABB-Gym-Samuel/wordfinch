@@ -39,7 +39,7 @@ button, select, input, textarea {
 input[type="text"], input[type="url"], input[type="search"], input[type="password"], input[type="number"], textarea, select {
   background: var(--wordfinch-crust);
 }
-input::placeholder, textarea::placeholder { color: var(--wordfinch-overlay1); }
+input::placeholder, textarea::placeholder { color: var(--wordfinch-subtext0); }
 input:hover:not(:disabled), select:hover:not(:disabled), textarea:hover:not(:disabled) { border-color: var(--wordfinch-overlay0, var(--wordfinch-surface1)); }
 button { cursor: pointer; }
 button:hover:not(:disabled) { background: var(--wordfinch-surface1); }
@@ -48,6 +48,13 @@ button.primary { background: var(--wordfinch-accent); color: var(--wordfinch-on-
 button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--wordfinch-accent) 85%, var(--wordfinch-text)); border-color: transparent; }
 button.danger { color: var(--wordfinch-red); border-color: color-mix(in srgb, var(--wordfinch-red) 60%, transparent); }
 :disabled { opacity: 0.5; cursor: not-allowed; }
+/* a disabled main button: plain, not a faded accent */
+button.primary:disabled { opacity: 1; background: var(--wordfinch-surface0); color: var(--wordfinch-subtext0);
+  border-color: color-mix(in srgb, var(--wordfinch-accent) 35%, var(--wordfinch-surface1)); }
+input[type="file"] { padding: 3px; background: transparent; border-color: transparent; color: var(--wordfinch-subtext0); }
+input[type="file"]::file-selector-button { font: inherit; font-size: 13px; color: var(--wordfinch-text); background: var(--wordfinch-surface0);
+  border: 1px solid var(--wordfinch-surface1); border-radius: var(--wf-radius); padding: 4px 10px; margin-right: 8px; cursor: pointer; }
+input[type="file"]::file-selector-button:hover { background: var(--wordfinch-surface1); }
 :focus-visible { outline: 2px solid var(--wordfinch-accent); outline-offset: 2px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; border-color: var(--wordfinch-accent); }
 input[type="color"] { padding: 0; width: 34px; height: 26px; border-radius: 6px; cursor: pointer; }
@@ -59,7 +66,9 @@ kbd {
 code { font-size: 0.92em; padding: 1px 4px; border-radius: 4px; background: var(--wordfinch-surface0); }
 .muted { color: var(--wordfinch-subtext0); }
 /* the current item, circled in pen (Finch) or boxed (flat themes) */
-.pen-current { border: var(--wordfinch-pen-width, 1px) solid var(--wordfinch-accent); border-radius: var(--wordfinch-pen-radius, 8px);
+.pen-current { position: relative; }
+.pen-current::before { content: ""; position: absolute; inset: -3px -5px; pointer-events: none;
+  border: var(--wordfinch-pen-width, 1px) solid var(--pen-colour, var(--wordfinch-accent)); border-radius: var(--wordfinch-pen-radius, 8px);
   transform: rotate(var(--wordfinch-pen-tilt, 0deg)); }
 .locked { color: var(--wordfinch-peach); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

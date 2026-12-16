@@ -47,7 +47,7 @@ one under **Appearance → Theme colours**.
 | `--wordfinch-mantle` | panels (settings sections) | `#1D1E23` |
 | `--wordfinch-crust` | inputs; subtitle background | `#121317` |
 | `--wordfinch-surface0` / `1` / `2` | buttons, borders, dividers (light to strong) | `#262830` / `#34363E` / `#45464E` |
-| `--wordfinch-overlay0` / `1` / `2` | faint text: hints, keys | `#63615B` / `#78756E` / `#8E8A81` |
+| `--wordfinch-overlay0` / `1` / `2` | faint text: hints, keys | `#63615B` / `#7E7A72` / `#8E8A81` |
 | `--wordfinch-text` | main text | `#ECE7DD` |
 | `--wordfinch-subtext0` / `1` | secondary text | `#A8A397` / `#CDC7BA` |
 | `--wordfinch-yellow` | the finch; Finch's accent | `#F5C400` |

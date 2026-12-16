@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T00:00:00Z",
+  "title": "Design System: Wordfinch",
+  "extensions": {
+    "source": { "commit": "4efd2af", "contract": "docs/THEMING.md", "presets": ["finch (default)", "catppuccin (Catppuccin Mocha)"] },
+    "colorMeta": {
+      "base": { "role": "neutral", "displayName": "Night Tile", "canonical": "#17181C", "variable": "--wordfinch-base", "tonalRamp": ["oklch(15% 0.007 275)", "oklch(25% 0.008 275)", "oklch(35% 0.007 275)", "oklch(45% 0.006 275)", "oklch(58% 0.004 275)", "oklch(70% 0.003 275)", "oklch(82% 0.002 275)", "oklch(95% 0.002 275)"] },
+      "mantle": { "role": "neutral", "displayName": "Panel Ink", "canonical": "#1D1E23", "variable": "--wordfinch-mantle" },
+      "crust": { "role": "neutral", "displayName": "Well", "canonical": "#121317", "variable": "--wordfinch-crust" },
+      "surface0": { "role": "neutral", "displayName": "Surface (light)", "canonical": "#262830", "variable": "--wordfinch-surface0" },
+      "surface1": { "role": "neutral", "displayName": "Surface (mid), dot colour", "canonical": "#34363E", "variable": "--wordfinch-surface1" },
+      "surface2": { "role": "neutral", "displayName": "Surface (strong)", "canonical": "#45464E", "variable": "--wordfinch-surface2" },
+      "overlay0": { "role": "neutral", "displayName": "Faint Ink 0", "canonical": "#63615B", "variable": "--wordfinch-overlay0" },
+      "overlay1": { "role": "neutral", "displayName": "Faint Ink 1", "canonical": "#7E7A72", "variable": "--wordfinch-overlay1" },
+      "overlay2": { "role": "neutral", "displayName": "Faint Ink 2", "canonical": "#8E8A81", "variable": "--wordfinch-overlay2" },
+      "text": { "role": "neutral", "displayName": "Paper White", "canonical": "#ECE7DD", "variable": "--wordfinch-text", "tonalRamp": ["oklch(15% 0.004 85)", "oklch(25% 0.004 85)", "oklch(35% 0.004 85)", "oklch(45% 0.006 85)", "oklch(58% 0.008 85)", "oklch(70% 0.010 85)", "oklch(82% 0.012 85)", "oklch(95% 0.014 85)"] },
+      "subtext1": { "role": "neutral", "displayName": "Soft Ink 1", "canonical": "#CDC7BA", "variable": "--wordfinch-subtext1" },
+      "subtext0": { "role": "neutral", "displayName": "Soft Ink 0", "canonical": "#A8A397", "variable": "--wordfinch-subtext0" },
+      "yellow": { "role": "primary", "displayName": "Finch Yellow", "canonical": "#F5C400", "variable": "--wordfinch-yellow (Finch's --wordfinch-accent)", "tonalRamp": ["oklch(15% 0.043 90)", "oklch(25% 0.045 90)", "oklch(35% 0.067 90)", "oklch(45% 0.088 90)", "oklch(58% 0.116 90)", "oklch(70% 0.142 90)", "oklch(82% 0.167 90)", "oklch(95% 0.148 90)"] },
+      "peach": { "role": "primary", "displayName": "Beak Orange", "canonical": "#F08A24", "variable": "--wordfinch-peach", "tonalRamp": ["oklch(15% 0.045 59)", "oklch(25% 0.065 59)", "oklch(35% 0.085 59)", "oklch(45% 0.105 59)", "oklch(58% 0.132 59)", "oklch(70% 0.156 59)", "oklch(82% 0.143 59)", "oklch(95% 0.117 59)"] },
+      "pink": { "role": "secondary", "displayName": "Letter Pink", "canonical": "#E66B9D", "variable": "--wordfinch-pink", "tonalRamp": ["oklch(15% 0.053 357)", "oklch(25% 0.073 357)", "oklch(35% 0.093 357)", "oklch(45% 0.113 357)", "oklch(58% 0.139 357)", "oklch(70% 0.159 357)", "oklch(82% 0.134 357)", "oklch(95% 0.108 357)"] },
+      "mauve": { "role": "secondary", "displayName": "Letter Violet", "canonical": "#A78BFA", "variable": "--wordfinch-mauve", "tonalRamp": ["oklch(15% 0.048 294)", "oklch(25% 0.068 294)", "oklch(35% 0.088 294)", "oklch(45% 0.108 294)", "oklch(58% 0.134 294)", "oklch(70% 0.157 294)", "oklch(82% 0.137 294)", "oklch(95% 0.111 294)"] },
+      "blue": { "role": "secondary", "displayName": "Letter Blue", "canonical": "#5B8DEF", "variable": "--wordfinch-blue", "tonalRamp": ["oklch(15% 0.058 263)", "oklch(25% 0.077 263)", "oklch(35% 0.097 263)", "oklch(45% 0.116 263)", "oklch(58% 0.142 263)", "oklch(70% 0.147 263)", "oklch(82% 0.124 263)", "oklch(95% 0.099 263)"] },
+      "green": { "role": "secondary", "displayName": "Letter Teal", "canonical": "#4FC3A1", "variable": "--wordfinch-green", "tonalRamp": ["oklch(15% 0.030 171)", "oklch(25% 0.045 171)", "oklch(35% 0.059 171)", "oklch(45% 0.074 171)", "oklch(58% 0.093 171)", "oklch(70% 0.110 171)", "oklch(82% 0.105 171)", "oklch(95% 0.086 171)"] },
+      "teal": { "role": "secondary", "displayName": "Teal", "canonical": "#5FD0C0", "variable": "--wordfinch-teal" },
+      "red": { "role": "secondary", "displayName": "Error Red", "canonical": "#E8596A", "variable": "--wordfinch-red", "tonalRamp": ["oklch(15% 0.065 16)", "oklch(25% 0.087 16)", "oklch(35% 0.110 16)", "oklch(45% 0.132 16)", "oklch(58% 0.160 16)", "oklch(70% 0.167 16)", "oklch(82% 0.140 16)", "oklch(95% 0.112 16)"] }
+    },
+    "semanticDefaults": {
+      "status": { "unknown": "pink", "learning": "yellow", "tracked": "mauve", "known": null, "ignored": null },
+      "tones": ["pink", "peach", "green", "blue", "subtext0"],
+      "accent": "yellow",
+      "onAccent": "base"
+    },
+    "alternatePresets": {
+      "catppuccin": {
+        "name": "Catppuccin Mocha",
+        "accent": "blue",
+        "font": "sans-serif",
+        "colors": { "base": "#1e1e2e", "mantle": "#181825", "crust": "#11111b", "surface0": "#313244", "surface1": "#45475a", "surface2": "#585b70", "text": "#cdd6f4", "blue": "#89b4fa", "red": "#f38ba8", "yellow": "#f9e2af", "mauve": "#cba6f7" },
+        "status": { "unknown": "red", "learning": "yellow", "tracked": "mauve" },
+        "look": { "panel-image": "none", "pen-radius": "8px", "pen-tilt": "0deg", "pen-width": "1px", "heading-line": "transparent", "heading-casual": "0" }
+      }
+    },
+    "look": [
+      { "name": "panel-image", "value": "radial-gradient(circle, var(--wordfinch-surface1) 1.15px, transparent 1.45px)", "purpose": "Dot grid on panels." },
+      { "name": "panel-image-size", "value": "18px 18px", "purpose": "Dot pitch." },
+      { "name": "pen-radius", "value": "50% 44% 52% 46% / 60% 52% 58% 48%", "purpose": "Hand-drawn oval around the current item." },
+      { "name": "pen-tilt", "value": "-1.5deg", "purpose": "Turn of the pen oval." },
+      { "name": "pen-width", "value": "2px", "purpose": "Pen line width." },
+      { "name": "heading-line", "value": "var(--wordfinch-accent)", "purpose": "Pen underline under section headings (2.5px)." },
+      { "name": "heading-casual", "value": "1", "purpose": "Recursive CASL axis on headings and the popup headword." }
+    ],
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Toolbar popup's known-share figure only." },
+      "headword": { "displayName": "Headword", "purpose": "The word in the dictionary popup, casual axis." },
+      "headline": { "displayName": "Headline", "purpose": "Page titles (h1)." },
+      "title": { "displayName": "Title", "purpose": "Section headings, underlined in pen." },
+      "body": { "displayName": "Body", "purpose": "All running text on Wordfinch's pages and popup." },
+      "label": { "displayName": "Label", "purpose": "Side list, toolbar notes, in-section sub-headings." },
+      "caption": { "displayName": "Caption", "purpose": "Descriptions, sizes, badges, popup buttons." },
+      "mono": { "displayName": "Mono", "purpose": "Keys, inline code, the custom-CSS editor." }
+    },
+    "shadows": [
+      { "name": "popup-ambient", "value": "0 14px 34px -10px rgb(0 0 0 / 0.55)", "purpose": "Word popup only, floating over someone else's page." }
+    ],
+    "motion": [
+      { "name": "wf-ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "All UI transitions." },
+      { "name": "control-state", "value": "120ms", "purpose": "Background, border and colour changes on controls." },
+      { "name": "chevron", "value": "150ms", "purpose": "Details chevron rotation." },
+      { "name": "meter", "value": "400ms", "purpose": "Toolbar meter width." },
+      { "name": "reduced-motion", "value": "transition: none", "purpose": "prefers-reduced-motion removes all transitions." }
+    ],
+    "focus": [
+      { "name": "focus-ring", "value": "2px solid var(--wordfinch-accent), offset 2px", "purpose": "Buttons and links; inputs use offset 0 with an accent border." }
+    ],
+    "breakpoints": [
+      { "name": "toc", "value": "1000px", "purpose": "Settings side list appears; two-column layout." },
+      { "name": "setup-stack", "value": "600px", "purpose": "Setup's two ways stack." },
+      { "name": "catalogue-stack", "value": "560px", "purpose": "Dictionary rows wrap size under name." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default quiet button on Wordfinch's pages.",
+      "html": "<button class=\"ds-btn\">Update</button>",
+      "css": ".ds-btn { font: 14px/1.5 var(--wordfinch-font, Recursive, system-ui, sans-serif); color: var(--wordfinch-text, #ECE7DD); background: var(--wordfinch-surface0, #262830); border: 1px solid var(--wordfinch-surface1, #34363E); border-radius: 8px; padding: 5px 10px; cursor: pointer; transition: background-color 120ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover { background: var(--wordfinch-surface1, #34363E); } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--wordfinch-accent, #F5C400); outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in a view, in Finch Yellow.",
+      "html": "<button class=\"ds-btn-primary\">Install</button>",
+      "css": ".ds-btn-primary { font: 700 14px/1.5 var(--wordfinch-font, Recursive, system-ui, sans-serif); color: var(--wordfinch-on-accent, #17181C); background: var(--wordfinch-accent, #F5C400); border: 1px solid var(--wordfinch-accent, #F5C400); border-radius: 8px; padding: 5px 10px; cursor: pointer; transition: background-color 120ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:disabled { cursor: not-allowed; transform: none; background: var(--wordfinch-surface0, #262830); color: var(--wordfinch-subtext0, #A8A397); border-color: color-mix(in srgb, var(--wordfinch-accent, #F5C400) 35%, var(--wordfinch-surface1, #34363E)); } .ds-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--wordfinch-accent, #F5C400) 85%, var(--wordfinch-text, #ECE7DD)); border-color: transparent; } .ds-btn-primary:active:not(:disabled) { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--wordfinch-accent, #F5C400); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive actions: plain fill, red text and border.",
+      "html": "<button class=\"ds-btn-danger\">Remove</button>",
+      "css": ".ds-btn-danger { font: 14px/1.5 var(--wordfinch-font, Recursive, system-ui, sans-serif); color: var(--wordfinch-red, #E8596A); background: var(--wordfinch-surface0, #262830); border: 1px solid color-mix(in srgb, var(--wordfinch-red, #E8596A) 60%, transparent); border-radius: 8px; padding: 5px 10px; cursor: pointer; } .ds-btn-danger:hover { background: var(--wordfinch-surface1, #34363E); } .ds-btn-danger:active { transform: translateY(1px); } .ds-btn-danger:focus-visible { outline: 2px solid var(--wordfinch-accent, #F5C400); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text fields and selects sit in the well.",
+      "html": "<input class=\"ds-input\" type=\"search\" placeholder=\"Find a language\">",
+      "css": ".ds-input { font: 14px/1.5 var(--wordfinch-font, Recursive, system-ui, sans-serif); color: var(--wordfinch-text, #ECE7DD); background: var(--wordfinch-crust, #121317); border: 1px solid var(--wordfinch-surface1, #34363E); border-radius: 8px; padding: 5px 10px; width: 220px; } .ds-input::placeholder { color: var(--wordfinch-overlay1, #7E7A72); } .ds-input:hover { border-color: var(--wordfinch-overlay0, #63615B); } .ds-input:focus-visible { outline: 2px solid var(--wordfinch-accent, #F5C400); outline-offset: 0; border-color: var(--wordfinch-accent, #F5C400); }"
+    },
+    {
+      "name": "Dot-Grid Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "A settings section: panel ink on the dot grid, heading underlined in pen.",
+      "html": "<section class=\"ds-panel\"><h2 class=\"ds-panel-title\">Underlines</h2><p class=\"ds-muted\">Each word is underlined by how well you know it.</p></section>",
+      "css": ".ds-panel { font: 14px/1.5 var(--wordfinch-font, Recursive, system-ui, sans-serif); color: var(--wordfinch-text, #ECE7DD); padding: 18px 20px; border: 1px solid var(--wordfinch-surface0, #262830); border-radius: 12px; background-color: var(--wordfinch-mantle, #1D1E23); background-image: radial-gradient(circle, var(--wordfinch-surface1, #34363E) 1.15px, transparent 1.45px); background-size: 18px 18px; background-position: 9px 9px; } .ds-panel-title { font-size: 17px; font-weight: 650; font-variation-settings: 'CASL' 1; margin: 0 0 10px -4px; width: max-content; padding: 0 4px 2px; border-bottom: 2.5px solid var(--wordfinch-accent, #F5C400); border-radius: 0 0 40% 60% / 0 0 6px 8px; } .ds-muted { color: var(--wordfinch-subtext0, #A8A397); margin: 0; }"
+    },
+    {
+      "name": "Side List with Pen Circle",
+      "kind": "nav",
+      "refersTo": "toc-link-current",
+      "description": "Settings section list; the section being read is circled in pen.",
+      "html": "<nav class=\"ds-toc\"><a class=\"ds-toc-link ds-current\" href=\"#\">Dictionaries</a><a class=\"ds-toc-link\" href=\"#\">Underlines</a><a class=\"ds-toc-link\" href=\"#\">Appearance</a></nav>",
+      "css": ".ds-toc { display: flex; flex-direction: column; gap: 2px; width: 190px; font-family: var(--wordfinch-font, Recursive, system-ui, sans-serif); } .ds-toc-link { color: var(--wordfinch-subtext0, #A8A397); text-decoration: none; padding: 5px 10px; border-radius: 6px; font-size: 13.5px; border: 2px solid transparent; } .ds-toc-link:hover { color: var(--wordfinch-text, #ECE7DD); background: var(--wordfinch-mantle, #1D1E23); } .ds-toc-link:focus-visible { outline: 2px solid var(--wordfinch-accent, #F5C400); outline-offset: 2px; } .ds-current { color: var(--wordfinch-text, #ECE7DD); position: relative; width: max-content; } .ds-current::before { content: ''; position: absolute; inset: 1px -3px; pointer-events: none; border: 2px solid var(--wordfinch-accent, #F5C400); border-radius: 50% 44% 52% 46% / 60% 52% 58% 48%; transform: rotate(-1.5deg); }"
+    },
+    {
+      "name": "Word Popup",
+      "kind": "custom",
+      "refersTo": "word-popup",
+      "description": "Signature: the dictionary popup on any page, with the word's status circled in its colour.",
+      "html": "<div class=\"ds-popup\"><div class=\"ds-head\"><span class=\"ds-headword\">learn</span><span class=\"ds-reading\">/lɜːn/</span><button class=\"ds-close\" aria-label=\"Close\"><svg viewBox=\"0 0 16 16\" width=\"12\" height=\"12\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" /></svg></button></div><ol class=\"ds-meanings\"><li>to gain knowledge or skill</li></ol><p class=\"ds-sentence\">I want to <mark>learn</mark> at home.</p><div class=\"ds-statuses\"><button class=\"ds-status ds-status-current\" style=\"--c:#E66B9D\">Unknown</button><button class=\"ds-status\">Learning</button><button class=\"ds-status\">Known</button></div></div>",
+      "css": ".ds-popup { width: 340px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--wordfinch-surface1, #34363E); background: var(--wordfinch-base, #17181C); color: var(--wordfinch-text, #ECE7DD); font: 14px/1.45 var(--wordfinch-font, Recursive, system-ui, sans-serif); box-shadow: 0 14px 34px -10px rgb(0 0 0 / 0.55); } .ds-head { display: flex; align-items: baseline; gap: 8px; } .ds-headword { font-size: 28px; line-height: 1.15; font-weight: 650; font-variation-settings: 'CASL' 1; } .ds-reading { color: var(--wordfinch-accent, #F5C400); font-size: 16px; } .ds-meanings { margin: 4px 0 0; padding-left: 20px; } .ds-sentence { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--wordfinch-surface0, #262830); color: var(--wordfinch-subtext1, #CDC7BA); } .ds-sentence mark { background: none; color: var(--wordfinch-text, #ECE7DD); font-weight: 600; text-decoration: underline; text-decoration-color: var(--wordfinch-subtext0, #A8A397); text-underline-offset: 3px; } .ds-statuses { display: flex; gap: 4px; margin-top: 10px; } .ds-status { flex: 1 1 auto; font: inherit; font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--wordfinch-surface1, #34363E); background: var(--wordfinch-surface0, #262830); color: var(--wordfinch-text, #ECE7DD); cursor: pointer; } .ds-status:hover { background: var(--wordfinch-surface1, #34363E); } .ds-status:active { transform: translateY(1px); } .ds-status:focus-visible { outline: 2px solid var(--wordfinch-accent, #F5C400); outline-offset: 1px; } .ds-status-current { position: relative; border-color: transparent; color: var(--c); font-weight: 650; background: color-mix(in srgb, var(--c) 12%, var(--wordfinch-base, #17181C)); } .ds-status-current::before { content: ''; position: absolute; inset: -2px -3px; pointer-events: none; border: 2px solid var(--c); border-radius: 50% 44% 52% 46% / 60% 52% 58% 48%; transform: rotate(-1.5deg); } .ds-close { margin-left: auto; border: none; background: none; padding: 0 2px; color: var(--wordfinch-overlay1, #7E7A72); cursor: pointer; } .ds-close:hover { color: var(--wordfinch-text, #ECE7DD); }"
+    },
+    {
+      "name": "Installed Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Teal outline pill marking an installed dictionary.",
+      "html": "<span class=\"ds-badge\">installed</span>",
+      "css": ".ds-badge { font: 11.5px/1.5 var(--wordfinch-font, Recursive, system-ui, sans-serif); padding: 1px 8px; border-radius: 99px; color: var(--wordfinch-green, #4FC3A1); border: 1px solid color-mix(in srgb, var(--wordfinch-green, #4FC3A1) 55%, transparent); }"
+    },
+    {
+      "name": "Subtitle Line",
+      "kind": "custom",
+      "refersTo": "subtitle-line",
+      "description": "Wordfinch's subtitle over video, with its translation below.",
+      "html": "<div class=\"ds-subs\"><span class=\"ds-line\">I want to <span class=\"ds-word\">learn</span> at home.</span><span class=\"ds-tr\">Quiero aprender en casa.</span></div>",
+      "css": ".ds-subs { text-align: center; padding: 24px; background: #333; font-family: var(--wordfinch-font, Recursive, system-ui, sans-serif); } .ds-line, .ds-tr { display: inline-block; border-radius: 6px; background: color-mix(in srgb, var(--wordfinch-crust, #121317) 80%, transparent); color: #fff; padding: 2px 12px; } .ds-line { font-size: 26px; line-height: 1.7; } .ds-tr { display: block; width: fit-content; margin: 6px auto 0; font-size: 16px; color: #e6e6e6; } .ds-word { background: linear-gradient(#E66B9D, #E66B9D) no-repeat 1px 100% / calc(100% - 2px) 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Gel-Pen Notebook",
+    "overview": "Wordfinch's own pages and its word popup are a learner's black-paper notebook written in gel pens. The ground is the logo's night tile; settings sections are panels of dotted paper; the pens are the logo's colours, finch yellow first, then the pink, violet, blue and teal of its letters and the orange of the beak. The one thing the learner is looking at right now (the section in the side list, a word's status) is circled by hand in pen, and every section heading is underlined once in the same pen. Headings and the popup's word are written in Recursive's casual axis; everything else is Recursive's plain text cut.\n\nThe notebook serves the content, never competes with it. On other people's pages Wordfinch draws only thin underlines and a compact popup; over video it draws subtitles on a translucent well of the theme's darkest ink. The look is carried entirely by CSS custom properties, so a person can keep Finch's colours and drop the notebook, or switch to the **Catppuccin Mocha** preset (Catppuccin's palette, flat panels, blue accent, boxed rather than circled current item). `docs/THEMING.md` is the public contract for every variable named here; this file records how Finch uses them and never overrides that contract.\n\nThe world rejects the grey-panel-plus-blue-accent browser-extension default: Finch's accent is yellow, blue is reserved for links.",
+    "keyCharacteristics": [
+      "Near-black warm ground (the night tile), warm off-white ink, no light mode in the shipped presets.",
+      "Gel-pen accents straight from the logo; yellow is the single action colour.",
+      "Dot-grid panels (18px pitch) on Wordfinch's own pages only.",
+      "A hand-drawn, slightly tilted pen oval marks the one current item.",
+      "Recursive throughout; casual axis on headings and the popup headword.",
+      "Flat surfaces; one ambient shadow, on the floating popup."
+    ],
+    "rules": [
+      { "name": "The One Pen Rule", "body": "Finch Yellow is the only action colour. Every primary button, focus ring, heading underline and current-section mark uses `--wordfinch-accent`; no second accent appears on Wordfinch's own pages.", "section": "colors" },
+      { "name": "The Colour Means Something Rule", "body": "A gel-pen colour other than the accent always carries a meaning (a word status, a tone, success, warning, error, link). Status colours come from `--wordfinch-status-*` and tone colours from `--wordfinch-class-*`, both user-configurable; the defaults are unknown pink, learning yellow, tracked violet, known and ignored with no underline, and tones pink, orange, teal, blue, then `subtext0` for the neutral tone.", "section": "colors" },
+      { "name": "The Paper Lies Flat Rule", "body": "Nothing on Wordfinch's own pages casts a shadow; only the word popup, which sits over someone else's page, is lifted.", "section": "elevation" },
+      { "name": "The Circled Once Rule", "body": "Only the current item gets the pen oval (the section being read, the word's status); one per group, never decorative.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do read every colour, radius and the font through the `--wordfinch-*` variables documented in `docs/THEMING.md`, so both presets and custom CSS keep working.",
+      "Do use Finch Yellow (#F5C400) for the single primary action in a view, with night-tile text.",
+      "Do mark the one current item with `.pen-current` (a `::before` oval from the pen variables, coloured by `--pen-colour`, accent by default), never a bespoke shape, and never by rotating the label itself.",
+      "Do draw icons as inline SVG with `currentColor` strokes (the chevron, the close cross).",
+      "Do put the dot grid on panels through `--wordfinch-panel-image`, so flat themes can turn it off.",
+      "Do keep injected UI (popup, subtitles, underlines) scoped to shadow DOM or `data-wordfinch-*` selectors.",
+      "Do right-align figures and set them in tabular numerals."
+    ],
+    "donts": [
+      "Don't add a second accent or make blue the accent in Finch; blue (#5B8DEF) is for links.",
+      "Don't use a gel-pen colour decoratively; each one already means a status, tone or state.",
+      "Don't add shadows to Wordfinch's own pages; only the word popup is lifted (`0 14px 34px -10px rgb(0 0 0 / 0.55)`).",
+      "Don't circle more than one item per group, or circle anything that is not current.",
+      "Don't let underlines change a word's box (no borders or padding on `wordfinch-word`); keep them as a background line.",
+      "Don't hard-code Finch hex values in components; the Catppuccin Mocha preset must restyle everything by swapping slot values."
+    ]
+  }
+}
