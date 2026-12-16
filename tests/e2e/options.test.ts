@@ -147,4 +147,31 @@ forEachBrowser((name) => {
     await opts.select("[data-setting='theme.preset']", "finch");
     await eventually(async () => (await ctx.bg<{ statusColors: { unknown: string } }>({ type: "__getSettings" })).statusColors.unknown === "#E66B9D", 3000, "Finch again");
   });
+
+  test("videos and lyrics: a site's row sets its own settings, and shows which ones are its own", async () => {
+    const opts = await options();
+    if (name === "chromium") await opts.bringToFront();
+    const sel = "[data-site='netflix'] [data-site-setting='autoPause']";
+    await opts.waitForSelector(sel);
+    await opts.select(sel, "on");
+    await eventually(async () => (await ctx.bg<{ video: { perSite: { netflix: { autoPause: string } } } }>({ type: "__getSettings" })).video.perSite.netflix.autoPause === "on", 3000, "saved");
+    await eventually(async () => opts.$eval(sel, (e) => e.classList.contains("set")), 3000, "marked as its own");
+    await opts.select(sel, "default");
+    await eventually(async () => (await ctx.bg<{ video: { perSite: { netflix: { autoPause: string } } } }>({ type: "__getSettings" })).video.perSite.netflix.autoPause === "default", 3000, "back to the general one");
+  });
+
+  test("Anki: each installed language can have its own deck", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { anki: { enabled: true, via: "ankiconnect", deck: "wordfinch" } } });
+    try {
+      const opts = await options();
+      if (name === "chromium") await opts.bringToFront();
+      const sel = "[data-setting='anki.decks.zh']";
+      await opts.waitForSelector(sel);
+      expect(await opts.$eval(sel, (e) => (e as HTMLInputElement).placeholder)).toMatch(/wordfinch/);   // the general deck until set
+      await setValue(opts, sel, "Chinese::Reading");
+      await eventually(async () => (await ctx.bg<{ anki: { decks: Record<string, string> } }>({ type: "__getSettings" })).anki.decks.zh === "Chinese::Reading", 3000, "saved");
+    } finally {
+      await ctx.bg({ type: "__saveSettings", patch: { anki: { enabled: false, via: "helper", decks: { zh: "" } } } });
+    }
+  });
 });

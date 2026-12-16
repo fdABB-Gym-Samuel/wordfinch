@@ -8,7 +8,7 @@
 import { ANKI_CLOSED } from "./anki-connect";
 import { HELPER_FORBIDDEN } from "./anki-link";
 import type { TabMessage } from "./messages";
-import type { Settings } from "./settings";
+import { deckFor, type Settings } from "./settings";
 import type { QueuedCard, StatusStore } from "./statuses";
 import type { LanguagePack, Status } from "./types";
 
@@ -158,7 +158,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
     const added: QueuedCard[] = [];
     for (const card of cards) {
       try {
-        await deps.link.request("addNote", { deck: settings.anki.deck, fields: card.fields, media: card.media ?? [], cardId: card.uid });
+        await deps.link.request("addNote", { deck: deckFor(settings, card.lang), fields: card.fields, media: card.media ?? [], cardId: card.uid });
         added.push(card);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);

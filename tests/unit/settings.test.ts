@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DEFAULT_SETTINGS, mergeSettings } from "../../src/core/settings";
+import { DEFAULT_SETTINGS, mergeSettings, deckFor, forSite, sitePatch } from "../../src/core/settings";
 
 test("defaults follow the design", () => {
   // the Finch theme: the logo's pink, yellow and violet for unknown, learning and tracked
@@ -40,7 +40,7 @@ test("merging never mutates the base", () => {
 });
 
 test("anki settings defaults and validation", () => {
-  expect(DEFAULT_SETTINGS.anki).toEqual({ enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true });
+  expect(DEFAULT_SETTINGS.anki).toEqual({ enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", decks: {}, noteTypes: [], syncMedia: true });
   const ok = mergeSettings(DEFAULT_SETTINGS, { anki: { noteTypes: [{ noteType: "HSK", field: "Hanzi", lang: "zh" }], knownInterval: 14 } });
   expect(ok.errors).toEqual([]);
   expect(ok.settings.anki.noteTypes).toEqual([{ noteType: "HSK", field: "Hanzi", lang: "zh" }]);
@@ -63,7 +63,7 @@ test("anki settings defaults and validation", () => {
 });
 
 test("video settings defaults and validation", () => {
-  expect(DEFAULT_SETTINGS.video).toEqual({ enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true, iqiyi: true, wetv: true, youku: true, viki: true }, translation: "en",
+  expect(DEFAULT_SETTINGS.video).toMatchObject({ enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true, iqiyi: true, wetv: true, youku: true, viki: true }, translation: "en",
     translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null });
   expect(mergeSettings(DEFAULT_SETTINGS, { video: { position: { x: 0.5, y: 0.1 } } }).settings.video.position).toEqual({ x: 0.5, y: 0.1 });
   expect(mergeSettings(DEFAULT_SETTINGS, { video: { position: { x: 2, y: 0 } } }).errors).toHaveLength(1);
@@ -86,4 +86,31 @@ test("AI explanations: off until turned on, Claude Opus 5.5 unless another model
   expect(mergeSettings(DEFAULT_SETTINGS, { ai: { enabled: true, model: "claude-haiku-5-5" } }).settings.ai).toEqual({ enabled: true, model: "claude-haiku-5-5" });
   expect(mergeSettings(DEFAULT_SETTINGS, { ai: { model: "gpt-9" } }).errors).toHaveLength(1);
   expect(mergeSettings(DEFAULT_SETTINGS, { ai: { apiKey: "sk-x" } }).errors).toEqual(["ai.apiKey: unknown setting"]);   // the key isn't a setting
+});
+
+test("per-site video settings: each can follow the general one or set its own", () => {
+  expect(DEFAULT_SETTINGS.video.perSite.netflix).toEqual({ translation: "default", translationMode: "default", showSubs: "default", autoPause: "default" });
+  const s = mergeSettings(DEFAULT_SETTINGS, { video: { translation: "en", autoPause: false,
+    perSite: { netflix: { translation: "sv", autoPause: "on" }, spotify: { translationMode: "hidden" } } } }).settings;
+  expect(forSite(s, "netflix").video).toMatchObject({ translation: "sv", autoPause: true, translationMode: "blurred" });
+  expect(forSite(s, "youtube").video).toMatchObject({ translation: "en", autoPause: false });
+  expect(forSite(s, "spotify").video.translationMode).toBe("hidden");
+  expect(mergeSettings(DEFAULT_SETTINGS, { video: { perSite: { netflix: { autoPause: "sometimes" } } } }).errors).toHaveLength(1);
+  expect(mergeSettings(DEFAULT_SETTINGS, { video: { perSite: { myspace: {} } } }).errors).toHaveLength(1);
+});
+
+test("a change made on a site (q, e) goes to that site's own setting if it has one, else the general one", () => {
+  const s = mergeSettings(DEFAULT_SETTINGS, { video: { perSite: { netflix: { autoPause: "on" } } } }).settings;
+  expect(sitePatch(s, "netflix", { autoPause: false, translationMode: "hidden" }))
+    .toEqual({ video: { translationMode: "hidden", perSite: { netflix: { autoPause: "off" } } } });
+  expect(sitePatch(s, "youtube", { autoPause: true })).toEqual({ video: { autoPause: true } });
+});
+
+test("a deck per language: blank follows the general deck; bad entries are refused", () => {
+  const s = mergeSettings(DEFAULT_SETTINGS, { anki: { deck: "wordfinch", decks: { ja: "日本語::Wordfinch", es: "  " } } }).settings;
+  expect(deckFor(s, "ja")).toBe("日本語::Wordfinch");
+  expect(deckFor(s, "es")).toBe("wordfinch");
+  expect(deckFor(s, "zh")).toBe("wordfinch");
+  expect(mergeSettings(DEFAULT_SETTINGS, { anki: { decks: { ja: 5 } } }).errors).toHaveLength(1);
+  expect(mergeSettings(DEFAULT_SETTINGS, { anki: { decks: { "not a language": "x" } } }).errors).toHaveLength(1);
 });

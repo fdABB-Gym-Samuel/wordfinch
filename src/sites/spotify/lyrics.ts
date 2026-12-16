@@ -6,7 +6,7 @@
 // (src/entrypoints/spotify-main.content.ts); without them, from how Spotify styles the lines. Spotify jumps to
 // a line when it's clicked; Wordfinch then moves the song a little earlier, so the first word isn't cut.
 import { send } from "../../core/messages";
-import { loadManagedSettings, lockedBy, saveSettings, type Settings } from "../../core/settings";
+import { forSite, loadManagedSettings, lockedBy, saveSettings, sitePatch, type Settings } from "../../core/settings";
 import { mozillaLang } from "../../mt/models";
 import { PageChannel } from "../../video/page-channel";
 import type { LyricTiming } from "../../entrypoints/spotify-main.content";
@@ -79,7 +79,9 @@ function textOf(line: Element): string {
 }
 
 export class SpotifyLyrics {
+  /** The settings as Spotify's lyrics use them (their own video settings where set), and as stored. */
   private settings: Settings;
+  private raw: Settings;
   private host: LyricsHost | null = null;
   private lang: string | null = null;
   private mo: MutationObserver | null = null;
@@ -130,7 +132,7 @@ export class SpotifyLyrics {
     return location.hostname === "open.spotify.com" || fake() ? new SpotifyLyrics(settings) : null;
   }
 
-  private constructor(settings: Settings) { this.settings = settings; }
+  private constructor(settings: Settings) { this.raw = settings; this.settings = forSite(settings, "spotify"); }
 
   start(host: LyricsHost): void {
     this.host = host;
@@ -249,6 +251,8 @@ export class SpotifyLyrics {
   private timed(): boolean { return !!this.media && this.starts.length > 0; }
 
   updateSettings(settings: Settings): void {
+    this.raw = settings;
+    settings = forSite(settings, "spotify");
     // changes made here by key stand until the stored settings have them (older saves may still arrive)
     for (const [k, v] of Object.entries(this.mine)) {
       if (settings.video[k as keyof Settings["video"]] === v) delete this.mine[k as keyof Settings["video"]];
@@ -510,7 +514,7 @@ export class SpotifyLyrics {
   private change(patch: Partial<Settings["video"]>) {
     Object.assign(this.mine, patch);
     this.settings = { ...this.settings, video: { ...this.settings.video, ...patch } };
-    void saveSettings({ video: patch });
+    void saveSettings(sitePatch(this.raw, "spotify", patch));   // Spotify's own setting, if it has one
     try { this.scan(); } catch (e) { console.warn("wordfinch (Spotify):", e); }
   }
 

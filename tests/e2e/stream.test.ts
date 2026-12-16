@@ -58,4 +58,20 @@ forEachBrowser((name) => {
     await new Promise((r) => setTimeout(r, 3000));
     expect(await subs(page)).toBeNull();
   });
+
+  test("a site's own settings: its translation hidden while the general setting shows it; q changes its own shadowing", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { translationMode: "shown", autoPause: false,
+      perSite: { viki: { translationMode: "hidden", autoPause: "off" } } } } });
+    try {
+      const page = await open("site=viki&mode=track");
+      await seek(page, 1);
+      await lineShown(page, "我想你们在家里学习中文。");
+      expect(await page.evaluate(() => (document.querySelector("[data-wordfinch-subs]") as HTMLElement).dataset.mode)).toBe("hidden");
+      await page.keyboard.press("q");
+      await eventually(async () => (await ctx.bg<{ video: { autoPause: boolean; perSite: { viki: { autoPause: string } } } }>({ type: "__getSettings" })).video.perSite.viki.autoPause === "on", 3000, "Viki's own shadowing on");
+      expect((await ctx.bg<{ video: { autoPause: boolean } }>({ type: "__getSettings" })).video.autoPause).toBe(false);   // the general one untouched
+    } finally {
+      await ctx.bg({ type: "__saveSettings", patch: { video: { perSite: { viki: { translationMode: "default", autoPause: "default" } } } } });
+    }
+  });
 });

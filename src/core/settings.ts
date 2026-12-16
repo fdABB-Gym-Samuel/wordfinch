@@ -19,6 +19,22 @@ export const FINCH: Record<CatppuccinColor, string> = {
   surface2: "#45464E", surface1: "#34363E", surface0: "#262830", base: "#17181C", mantle: "#1D1E23", crust: "#121317",
 };
 
+/** Where Wordfinch shows its subtitles or lyrics: the video sites, video files, and Spotify's lyrics. */
+export const MEDIA_SITES = [
+  ["youtube", "YouTube"], ["bilibili", "Bilibili"], ["netflix", "Netflix"], ["crunchyroll", "Crunchyroll"],
+  ["iqiyi", "iQIYI"], ["wetv", "WeTV"], ["youku", "Youku"], ["viki", "Viki"], ["local", "Video files"], ["spotify", "Spotify lyrics"],
+] as const;
+export type MediaSite = (typeof MEDIA_SITES)[number][0];
+/** A site's own video settings; "default" follows the general one. */
+export interface SiteVideo {
+  /** A language code, "" for no translation, or "default". */
+  translation: string;
+  translationMode: "default" | "shown" | "blurred" | "hidden";
+  showSubs: "default" | "always" | "unknown";
+  autoPause: "default" | "on" | "off";
+}
+const SITE_DEFAULT: SiteVideo = { translation: "default", translationMode: "default", showSubs: "default", autoPause: "default" };
+
 export type ThemePreset = "finch" | "catppuccin";
 /** What picking a theme sets: its colours, accent and font, and its underline and tone colours. */
 export const THEMES: Record<ThemePreset, {
@@ -79,6 +95,8 @@ export interface Settings {
     knownInterval: number;
     /** Deck for cards wordfinch adds. */
     deck: string;
+    /** Per language (pack id): its own deck; missing or blank follows deck. */
+    decks: Record<string, string>;
     /** Which field holds the word, for note types wordfinch can't guess. */
     noteTypes: { noteType: string; field: string; lang: string }[];
     /** Sync the collection's media (needed for screenshots and audio in cards; downloads the decks' media). */
@@ -94,6 +112,8 @@ export interface Settings {
     enabled: boolean;
     /** Per site, under enabled. */
     sites: { youtube: boolean; bilibili: boolean; netflix: boolean; crunchyroll: boolean; iqiyi: boolean; wetv: boolean; youku: boolean; viki: boolean };
+    /** Per site: its own translation, subtitles and shadowing, or the general ones ("default"). */
+    perSite: Record<MediaSite, SiteVideo>;
     /** Language of the second subtitle line (a YouTube track or YouTube's own translation); "" for none. */
     translation: string;
     translationMode: "shown" | "blurred" | "hidden";
@@ -125,13 +145,18 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   skipCode: true,
   disabledSites: [],
-  anki: { enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", noteTypes: [], syncMedia: true },
+  anki: { enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", decks: {}, noteTypes: [], syncMedia: true },
   ai: { enabled: false, model: "claude-opus-5-5" },
-  video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true, iqiyi: true, wetv: true, youku: true, viki: true }, translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
+  video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true, iqiyi: true, wetv: true, youku: true, viki: true },
+    perSite: Object.fromEntries(MEDIA_SITES.map(([id]) => [id, { ...SITE_DEFAULT }])) as Record<MediaSite, SiteVideo>,
+    translation: "en", translationMode: "blurred", autoPause: false, showSubs: "always", engine: true, position: null },
   lyrics: { spotify: true, translate: true },
 };
 
 const ENUMS: Record<string, readonly string[]> = {
+  "video.perSite.*.translationMode": ["default", "shown", "blurred", "hidden"],
+  "video.perSite.*.showSubs": ["default", "always", "unknown"],
+  "video.perSite.*.autoPause": ["default", "on", "off"],
   "theme.preset": Object.keys(THEMES),
   "theme.accent": Object.keys(MOCHA),
   "popup.hoverModifier": ["Shift", "Alt", "Control", "none", "off"],
@@ -150,6 +175,12 @@ const nullable = (p: string) => p.startsWith("statusColors.");
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function mergeValue(base: unknown, value: unknown, path: string, errors: string[]): unknown {
+  // a map keyed by language (before the generic objects, whose keys are fixed)
+  if (path === "anki.decks") {
+    const ok = isObj(value) && Object.entries(value).every(([k, v]) => /^[a-z]{2,3}$/.test(k) && typeof v === "string" && v.length <= 200);
+    if (!ok) { errors.push(`${path}: expected { language: deck name }`); return base; }
+    return { ...(base as Record<string, string>), ...(value as Record<string, string>) };
+  }
   if (isObj(base)) {
     if (!isObj(value)) { errors.push(`${path}: expected an object`); return base; }
     const out: Record<string, unknown> = { ...base };
@@ -195,8 +226,9 @@ function mergeValue(base: unknown, value: unknown, path: string, errors: string[
   }
   const expected = base === null ? "string" : typeof base;
   if (typeof value !== expected) { errors.push(`${path}: expected a ${expected}`); return base; }
-  if (ENUMS[path] && !ENUMS[path].includes(value as string)) {
-    errors.push(`${path}: expected one of ${ENUMS[path].join(", ")}`);
+  const allowed = ENUMS[path] ?? ENUMS[path.replace(/^video\.perSite\.[^.]+\./, "video.perSite.*.")];
+  if (allowed && !allowed.includes(value as string)) {
+    errors.push(`${path}: expected one of ${allowed.join(", ")}`);
     return base;
   }
   if (isColorPath(path) && !COLOR.test(value as string)) { errors.push(`${path}: expected a colour like #89b4fa`); return base; }
@@ -270,4 +302,34 @@ function deepMerge(a: Record<string, unknown>, b: unknown): Record<string, unkno
   const out = { ...a };
   for (const [k, v] of Object.entries(b)) out[k] = isObj(v) && isObj(out[k]) ? deepMerge(out[k] as Record<string, unknown>, v) : v;
   return out;
+}
+
+/** The settings as a site uses them: its own video settings where it has them. */
+export function forSite(settings: Settings, site: MediaSite): Settings {
+  const own = settings.video.perSite[site];
+  if (!own) return settings;
+  const video = { ...settings.video };
+  if (own.translation !== "default") video.translation = own.translation;
+  if (own.translationMode !== "default") video.translationMode = own.translationMode;
+  if (own.showSubs !== "default") video.showSubs = own.showSubs;
+  if (own.autoPause !== "default") video.autoPause = own.autoPause === "on";
+  return { ...settings, video };
+}
+
+/** What to save for a change made on a site (keys like q and e): each setting goes to the site's own value
+ *  when it has one, else to the general one. */
+export function sitePatch(settings: Settings, site: MediaSite, patch: Partial<Settings["video"]>): { video: Record<string, unknown> } {
+  const own = settings.video.perSite[site];
+  const general: Record<string, unknown> = {};
+  const mine: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (own && k in own && own[k as keyof SiteVideo] !== "default") mine[k] = k === "autoPause" ? (v ? "on" : "off") : v;
+    else general[k] = v;
+  }
+  return { video: { ...general, ...(Object.keys(mine).length ? { perSite: { [site]: mine } } : {}) } };
+}
+
+/** The deck a card in this language goes to: the language's own, else the general one. */
+export function deckFor(settings: Settings, lang: string): string {
+  return settings.anki.decks[lang]?.trim() || settings.anki.deck;
 }

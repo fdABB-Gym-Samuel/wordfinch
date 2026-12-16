@@ -260,3 +260,12 @@ test("probe: asks whether the helper is there without a sync (nothing shown chan
   expect((await a.probe()).state).toBe("ready");
   expect(persisted).toContain("ready");
 });
+
+test("a card goes to its language's own deck when it has one, else the general deck", async () => {
+  settings = mergeSettings(DEFAULT_SETTINGS, { anki: { enabled: true, deck: "wordfinch", decks: { zh: "Chinese::Reading" } } }).settings;
+  const h = fakeHelper({ sync: READY, wordStatuses: {} });
+  const a = make(h);
+  await a.saveCard(card);
+  await a.sync();
+  expect(h.calls.find((c) => c.cmd === "addNote")!.args.deck).toBe("Chinese::Reading");
+});

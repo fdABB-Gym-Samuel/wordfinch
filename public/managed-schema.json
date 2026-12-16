@@ -147,6 +147,13 @@
         },
         "syncMedia": {
           "type": "boolean"
+        },
+        "decks": {
+          "type": "object",
+          "description": "Per language (zh, ja, es, …): the deck its cards go to; blank uses deck.",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       }
     },
@@ -206,6 +213,352 @@
             },
             "viki": {
               "type": "boolean"
+            }
+          }
+        },
+        "perSite": {
+          "type": "object",
+          "description": "Per site (youtube, bilibili, netflix, crunchyroll, iqiyi, wetv, youku, viki, local, spotify): its own settings, or \"default\".",
+          "properties": {
+            "youtube": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
+            },
+            "bilibili": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
+            },
+            "netflix": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
+            },
+            "crunchyroll": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
+            },
+            "iqiyi": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
+            },
+            "wetv": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
+            },
+            "youku": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
+            },
+            "viki": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
+            },
+            "local": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
+            },
+            "spotify": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "string",
+                  "description": "A language code, \"\" for none, or \"default\" (the general setting)."
+                },
+                "translationMode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "shown",
+                    "blurred",
+                    "hidden"
+                  ]
+                },
+                "showSubs": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "always",
+                    "unknown"
+                  ]
+                },
+                "autoPause": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "on",
+                    "off"
+                  ]
+                }
+              }
             }
           }
         }

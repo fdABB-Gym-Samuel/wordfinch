@@ -37,7 +37,7 @@
     managed = lockedBy(await loadManagedSettings());
   }
   const TOC = [["dictionaries", "Dictionaries"], ["underlines", "Underlines"], ["popup", "Dictionary popup"], ["readings", "Reading aids"],
-    ["pages", "Pages"], ["appearance", "Appearance"], ["videos", "Videos"], ["lyrics", "Song lyrics"],["anki", "Anki"], ["ai", "AI explanations"],
+    ["pages", "Pages"], ["appearance", "Appearance"], ["videos", "Videos and lyrics"], ["anki", "Anki"], ["ai", "AI explanations"],
     ["words", "Your words"], ["about", "About"]] as const;
   let current = $state<string>("dictionaries");
   // the table of contents marks the section being read

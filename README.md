@@ -175,8 +175,11 @@ subtitles with its own:
 - **Save card** (`s`) on a subtitle word saves the line, its translation, a link
   to that moment, a screenshot and the line's audio (Wordfinch plays the line again
   to record it, then puts the video back as it was);
-- settings: translation language and mode, shadowing (pause after each line), show only
-  lines with unknown words.
+- settings (Settings → Videos and lyrics): translation language and how it shows,
+  which subtitles show (every line, or only lines with unknown words), shadowing
+  (pause after each line). Each site (and video files, and Spotify's lyrics) follows
+  these or has its own, in the per-site table; `q` and `e` on a site change that
+  site's own setting when it has one.
 
 ### YouTube
 
@@ -306,7 +309,8 @@ Either way:
   `Simplified`), and counts it for each of your installed languages whose
   dictionary has it. Other note types: name the field (and, if you like, the
   language) in the settings.
-- Cards go to the deck `wordfinch` (changeable), note type `wordfinch`: the sentence on
+- Cards go to the deck `wordfinch` (changeable, and per language: e.g. Chinese cards to
+  one deck and Japanese to another), note type `wordfinch`: the sentence on
   the front, the word, its reading (if the language has one) and meaning on the
   back. A card saved while Anki can't be reached waits and is sent later.
 - Wordfinch checks Anki when the browser starts, every 30 minutes, after saving a

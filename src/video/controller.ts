@@ -3,7 +3,7 @@
 // popup works on it), and keeps it in step with the video. Sites: src/sites/.
 import { send, type AnalyzedToken } from "../core/messages";
 import { computeScore, type Score } from "../core/score";
-import { loadManagedSettings, lockedBy, saveSettings, type Settings } from "../core/settings";
+import { forSite, loadManagedSettings, lockedBy, saveSettings, sitePatch, type Settings } from "../core/settings";
 import type { Status } from "../core/types";
 import { screenshot } from "./capture";
 import { lineAt, type Line } from "./lines";
@@ -141,7 +141,14 @@ export class VideoController {
   private watched: string | null = null;
   title = "";
 
-  constructor(private settings: Settings, private site: VideoSite, private hooks: VideoHooks) {}
+  /** The settings as this site uses them (its own video settings where it has them), and as stored. */
+  private settings: Settings;
+  private raw: Settings;
+
+  constructor(settings: Settings, private site: VideoSite, private hooks: VideoHooks) {
+    this.raw = settings;
+    this.settings = forSite(settings, site.id);
+  }
 
   /** What Wordfinch did on this video, for the browser console (filter on "wordfinch"). */
   private log(msg: string) { console.info(`wordfinch (${this.site.name}): ${msg}`); }
@@ -171,6 +178,8 @@ export class VideoController {
 
   updateSettings(settings: Settings): void {
     const old = this.settings;
+    this.raw = settings;
+    settings = forSite(settings, this.site.id);
     // changes made here (keys, dragging) stay until the stored settings have them: the stored ones can
     // lag behind (two quick presses of e) and would undo them for a moment
     void this.refreshLocks();
@@ -199,7 +208,7 @@ export class VideoController {
     }
     Object.assign(this.mine, patch);
     this.settings = { ...this.settings, video: { ...this.settings.video, ...patch } };
-    if (save) void saveSettings({ video: patch });
+    if (save) void saveSettings(sitePatch(this.raw, this.site.id, patch));   // the site's own setting, if it has one
     return true;
   }
 

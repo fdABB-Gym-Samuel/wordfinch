@@ -20,6 +20,10 @@
   let endpoint = $state("");
   let busy = $state(false);
   let tracked = $state<{ lang: string; word: string; saved?: string }[]>([]);
+  /** Installed languages: each can have its own deck. */
+  let installed = $state<string[]>([]);
+  const refreshLangs = async () => { installed = await send({ type: "installedLanguages" }).catch(() => []); };
+  const setDeck = (lang: string, deck: string) => save("anki.decks", { ...settings.anki.decks, [lang]: deck.trim() });
 
   const STATE_TEXT: Record<string, string> = {
     off: "Anki is off.",
@@ -53,11 +57,14 @@
     tracked = out;
   }
   onMount(() => {
+    void refreshLangs();
+    const onLangs = (m: unknown) => { if ((m as { type?: string })?.type === "languagesChanged") void refreshLangs(); };
+    browser.runtime.onMessage.addListener(onLangs);
     refresh();
     loadTracked();
     const onChange = (c: Record<string, unknown>) => { if ("ankiStatus" in c) refresh(); };
     browser.storage.onChanged.addListener(onChange);
-    return () => browser.storage.onChanged.removeListener(onChange);
+    return () => { browser.storage.onChanged.removeListener(onChange); browser.runtime.onMessage.removeListener(onLangs); };
   });
 
   async function act(fn: () => Promise<AnkiStatus>) {
@@ -160,6 +167,12 @@
       <label for="deck">Deck for new cards</label>
       <input id="deck" type="text" data-setting="anki.deck" value={settings.anki.deck} disabled={locked("anki.deck")}
         onchange={(e) => save("anki.deck", (e.currentTarget as HTMLInputElement).value.trim() || "wordfinch")} />
+      {#each LANGUAGES.filter((l) => installed.includes(l.id)) as l (l.id)}
+        <label class="per-lang" for="deck-{l.id}">{l.name} cards</label>
+        <input id="deck-{l.id}" type="text" data-setting="anki.decks.{l.id}" value={settings.anki.decks[l.id] ?? ""}
+          placeholder="{settings.anki.deck} (the deck above)" disabled={locked("anki.decks")}
+          onchange={(e) => setDeck(l.id, (e.currentTarget as HTMLInputElement).value)} />
+      {/each}
       <label for="known">Known from an interval of (days)</label>
       <input id="known" type="number" min="1" data-setting="anki.knownInterval" value={settings.anki.knownInterval} disabled={locked("anki.knownInterval")}
         onchange={(e) => save("anki.knownInterval", Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value))))} />
@@ -220,6 +233,9 @@
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   .grid { display: grid; grid-template-columns: max-content minmax(12em, 1fr); gap: 8px 18px; align-items: center; margin: 12px 0; }
   .grid input[type="text"], .grid input[type="number"], .grid input[type="url"] { width: 14em; }
+  /* a language's own deck: under the general one, a step in */
+  .per-lang { padding-left: 14px; color: var(--wordfinch-subtext0); font-size: 13px; }
+  .grid input::placeholder { font-size: 12.5px; }
   .warn { color: var(--wordfinch-peach); }
   .via { border: 0; padding: 0; margin: 8px 0; }
   .via .row { align-items: flex-start; flex-wrap: nowrap; gap: 10px; padding: 8px 10px; margin: 0 0 6px; border-radius: var(--wf-radius);
