@@ -95,4 +95,35 @@ forEachBrowser((name) => {
     await eventually(async () => !(await rangesIn(page, "wordfinch-unknown")).includes("pero"), 5000, "common words known");
     expect(await rangesIn(page, "wordfinch-unknown")).toContain("perro");
   });
+
+  test("Japanese from JMdict: conjugated words as one, their dictionary form in the popup, furigana, common words known", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { readings: { ruby: "off", colors: "off" } } });
+    const opts = await ctx.extensionPage("options.html");
+    opened.push(opts);
+    if (name === "chromium") await opts.bringToFront();
+    await opts.waitForSelector("[data-catalogue-item='ja-jmdict'] [data-install]");
+    await opts.click("[data-catalogue-item='ja-jmdict'] [data-install]");
+    await eventually(async () => /Installed: 78 entries/.test(await text(opts, "[data-catalogue-item='ja-jmdict']")), 15_000, "installed");
+    const page = await ctx.open(server.url("ja-tiny.html"));
+    opened.push(page);
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("食べました"), 8000, "Japanese page read");
+    expect(await rangesIn(page, "wordfinch-unknown")).toContain("勉強しています");
+    const c = await wordCenter(page, "#t", "食べました");
+    await page.mouse.click(c.x, c.y);
+    await eventually(async () => /polite past of 食べる[\s\S]*eat/.test((await popupText(page)) ?? ""), 3000, "popup: 食べました → 食べる");
+    await page.keyboard.press("Escape");
+    // furigana over the kanji only, for the form on the page
+    await ctx.bg({ type: "__saveSettings", patch: { readings: { ruby: "all" } } });
+    await eventually(async () => (await page.evaluate(() => Array.from(document.querySelectorAll("#t rt"), (r) => r.textContent))).includes("た"), 5000, "furigana");
+    const ruby = await page.evaluate(() => Array.from(document.querySelectorAll("#t ruby"), (r) => r.textContent));
+    expect(ruby).toContain("食たべました");   // 食 with た above it, then べました with nothing above
+    await ctx.bg({ type: "__saveSettings", patch: { readings: { ruby: "off" } } });
+    // the most common words (from the dictionary's own ranking, nothing downloaded)
+    if (name === "chromium") await opts.bringToFront();
+    await opts.waitForSelector("[data-catalogue-item='ja-common-1'] [data-known]");
+    await opts.click("[data-catalogue-item='ja-common-1'] [data-known]");
+    await eventually(async () => /words marked known/.test(await text(opts, "[data-catalogue-item='ja-common-1']")), 8000, "marked");
+    await page.bringToFront();
+    await eventually(async () => !(await rangesIn(page, "wordfinch-unknown")).includes("私"), 5000, "common words known");
+  });
 });

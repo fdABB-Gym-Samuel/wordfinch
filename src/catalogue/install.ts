@@ -1,6 +1,7 @@
 // Downloading a dictionary's sources and building its language pack's file (in the background).
 import { buildZhTsv } from "../packs/zh/build";
 import { TeiBuilder } from "../packs/spaced/tei";
+import { JmdictBuilder } from "../packs/ja/jmdict";
 import type { DictionaryItem } from "./catalogue";
 import type { DictionaryStore } from "./store";
 
@@ -63,8 +64,34 @@ async function installTei(item: DictionaryItem, store: DictionaryStore, fetch: t
   return { entries };
 }
 
+/** JMdict: about 11 MB of gzip, 60 MB of XML, read as it comes. */
+async function installJmdict(item: DictionaryItem, store: DictionaryStore, fetch: typeof globalThis.fetch, url: string,
+    report: (share: number) => void): Promise<{ entries: number }> {
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error(`couldn't download ${new URL(url).hostname} (${res.status})`);
+  const builder = new JmdictBuilder();
+  const reader = res.body.pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream()).getReader();
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    builder.push(value);
+    got += value.length;
+    report(0.9 * Math.min(1, got / 60e6));
+  }
+  const { tsv, entries } = builder.finish();
+  report(0.95);
+  await store.save({ id: item.id, lang: item.lang, entries }, tsv);
+  report(1);
+  return { entries };
+}
+
 export async function installDictionary(item: DictionaryItem, store: DictionaryStore, opts: InstallOptions = {}): Promise<{ entries: number }> {
   const fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
+  if (item.id === "ja-jmdict") {
+    const rewrite = opts.rewrite ?? ((u: string) => u);
+    return installJmdict(item, store, fetch, rewrite(item.sources[0].url), (s) => opts.progress?.(Math.min(1, s)));
+  }
   if (item.id.endsWith("-wikdict")) {
     const mb = Number(/(\d+) MB/.exec(item.size)?.[1] ?? 10);
     const rewrite = opts.rewrite ?? ((u: string) => u);

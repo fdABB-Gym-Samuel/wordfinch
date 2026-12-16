@@ -43,6 +43,11 @@ export interface LanguagePack {
   lookup(surface: string): Entry[];
   /** Preferred reading for a word, for ruby and reading colours. */
   readingOf?(key: string): ReadingSegment[] | null;
+  /** The reading for the word as written on the page, when it differs from its key's (an inflected
+   *  form: 食べました under 食べる). Segments cover the surface exactly. Preferred over readingOf. */
+  readingOfSurface?(surface: string, key: string): ReadingSegment[] | null;
+  /** Words ranked lo..hi by how common they are, in the dictionary's own ranking (for word lists). */
+  ranked?(lo: number, hi: number): string[];
   /** Words the user studies (e.g. from Anki) that the segmenter should keep whole. */
   addWords?(words: string[]): void;
 }

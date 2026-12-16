@@ -24,12 +24,19 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
 - **Dictionaries and word lists:** Wordfinch ships without language data.
   A catalogue (settings, and the setup guide) downloads a language's dictionary
   from its sources and builds it in the browser, once: Chinese from CC-CEDICT
-  with jieba's word counts (about 7 MB); the other languages from WikDict
-  (Wiktionary, to English, inflected forms included; 2 MB for Danish up to
-  111 MB for German). Word lists mark their words known or to learn: HSK 2.0
-  levels 1–6 and HSK 3.0 levels 1–9 for Chinese, and for every other language
-  but Japanese its most common words in films and TV (top 1000, 1001–2000,
-  2001–5000, 5001–10 000).
+  with jieba's word counts (about 7 MB); Japanese from JMdict (about 11 MB);
+  the other languages from WikDict (Wiktionary, to English, inflected forms
+  included; 2 MB for Danish up to 120 MB for German). Word lists mark their
+  words known or to learn: HSK 2.0 levels 1–6 and HSK 3.0 levels 1–9 for
+  Chinese; for Japanese the most common words by JMdict's own ranking (from
+  newspaper text); for every other language its most common words in films and
+  TV (each in ranges: top 1000, 1001–2000, 2001–5000, 5001–10 000).
+- **Japanese:** sentences are cut into words with the dictionary: the browser's
+  word breaks, then the best way to cut each run (longer and more common words
+  first, conjugated forms joined: 食べました is one word, counted as 食べる). The
+  conjugation rules are Wordfinch's own (polite, past, negative, te-form and
+  what builds on it, potential, passive, causative, volitional, conditional,
+  たい, adjective forms, する and 来る, nouns with する).
 - **Which language a page is in:** only installed languages count. The page's
   own `lang` attribute first; else the script (kana for Japanese, Han
   characters for Chinese) or how many of a language's most common words it has.
@@ -52,13 +59,15 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
 - **Dictionary popup:** hold Shift and point at a word, or click a word that
   isn't a link. It shows the word, every meaning, and the sentence it's in,
   plus whatever else the language's dictionary has (for Chinese: the
-  traditional form, pinyin and how common the word is). Select text to look
+  traditional form, pinyin and how common the word is; for Japanese: the
+  reading, and how a conjugated word was formed, e.g. "polite past of 食べる").
+  Select text to look
   up a phrase. In the popup: `1` unknown, `2` learning, `3` known,
   `t` track, `i` ignore, `Esc` close.
 - **Reading aids:** for languages whose pack has readings, the reading above
   unknown or all words, and colours per syllable (always or for the word under
-  the pointer). Both off by default. So far only Chinese has them (pinyin and
-  tone colours); Japanese has no furigana yet.
+  the pointer). Both off by default. Chinese has pinyin and tone colours,
+  Japanese furigana (over the kanji of the word as written, 食[た]べました).
 - **Toolbar button:** the page's comprehension score (share of words you know),
   how many unknown words it has, "mark remaining unknown as known" (with undo),
   and a switch to turn Wordfinch off for the site. The badge on the button shows
@@ -384,4 +393,7 @@ in `data/` for the tests only (see `data/SOURCES.md`).
 - Inflected forms: [lemmatization-lists](https://github.com/michmech/lemmatization-lists), ODbL.
 - Most common words (word lists, and recognising a page's language):
   [FrequencyWords](https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0.
+- Japanese: [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) by the
+  Electronic Dictionary Research and Development Group, CC BY-SA 4.0 (its word ranking too). A
+  small extract is in `tests/fixtures` for the tests.
 - HSK word lists: [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary), MIT.

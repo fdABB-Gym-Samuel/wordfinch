@@ -18,6 +18,7 @@
           ./package.json ./pnpm-lock.yaml ./wxt.config.ts ./tsconfig.json ./vitest.config.ts
           ./src ./scripts ./data ./tests/unit ./tests/fixtures/mt ./public/managed-schema.json ./public/translator ./public/icon
           ./tests/fake-ankiconnect.ts ./helper/wordfinch_helper/notes.py   # for the AnkiConnect unit tests
+          ./tests/fixtures/pages/catalogue/www.edrdg.org   # a JMdict extract, for the Japanese unit tests
         ];
       };
 

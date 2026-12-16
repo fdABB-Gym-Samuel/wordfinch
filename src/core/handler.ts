@@ -69,9 +69,18 @@ export function createHandler(deps: HandlerDeps) {
         const keys = [...new Set(tokens.flat().flatMap((t) => (t.key === null ? [] : [t.key])))];
         const statuses = await (await db()).get(req.lang, keys);
         const readings = new Map(keys.map((k) => [k, pack.readingOf?.(k) ?? null]));
-        return tokens.map((list) => list.map((t): AnalyzedToken => {
+        const bySurface = new Map<string, ReturnType<NonNullable<typeof pack.readingOfSurface>>>();
+        return tokens.map((list, n) => list.map((t): AnalyzedToken => {
           if (t.key === null) return { ...t, status: "unknown" };
-          const segments = readings.get(t.key);
+          let segments = readings.get(t.key);
+          if (pack.readingOfSurface) {
+            const surface = req.texts[n].slice(t.start, t.end);
+            if (surface !== t.key) {
+              const k = `${surface}\u0000${t.key}`;
+              if (!bySurface.has(k)) bySurface.set(k, pack.readingOfSurface(surface, t.key));
+              segments = bySurface.get(k) ?? null;
+            }
+          }
           return segments ? { ...t, status: statuses.get(t.key)!, segments } : { ...t, status: statuses.get(t.key)! };
         }));
       }

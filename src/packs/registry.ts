@@ -2,6 +2,8 @@ import { DictionaryStore } from "../catalogue/store";
 import type { LanguagePack } from "../core/types";
 import { LANGUAGES } from "./detect";
 import { createSpacedPack, SpacedDictionary } from "./spaced";
+import { createJaPack } from "./ja";
+import { JaDictionary } from "./ja/dictionary";
 import { createZhPack } from "./zh";
 import { ZhDictionary } from "./zh/dictionary";
 
@@ -20,8 +22,15 @@ const FACTORIES: Record<string, () => LanguagePack> = {
     if (!text) throw new NotInstalledError("zh", "Chinese");
     return ZhDictionary.fromTsv(text);
   }),
+  ja: () => createJaPack(async () => {
+    // an older Japanese dictionary (WikDict) doesn't fit this pack: install JMdict instead
+    if ((await store.installed()).ja?.id !== "ja-jmdict") throw new NotInstalledError("ja", "Japanese");
+    const text = await store.text("ja");
+    if (!text) throw new NotInstalledError("ja", "Japanese");
+    return JaDictionary.fromTsv(text);
+  }),
   // every other language: the browser's word breaks and a bilingual dictionary
-  ...Object.fromEntries(LANGUAGES.filter((l) => l.id !== "zh").map((l) => [l.id, () => createSpacedPack(l, async () => {
+  ...Object.fromEntries(LANGUAGES.filter((l) => l.id !== "zh" && l.id !== "ja").map((l) => [l.id, () => createSpacedPack(l, async () => {
     const text = await store.text(l.id);
     if (!text) throw new NotInstalledError(l.id, l.name);
     return SpacedDictionary.fromTsv(text, l.bcp47);

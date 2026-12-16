@@ -22,7 +22,7 @@ These requests fetch public files. They send nothing about you beyond what any d
 does (your IP address and browser version reach the server).
 
 - **Dictionaries and word lists**, when you install them, from their publishers:
-  download.wikdict.com, www.mdbg.net (CC-CEDICT) and raw.githubusercontent.com
+  download.wikdict.com, www.mdbg.net (CC-CEDICT), www.edrdg.org (JMdict) and raw.githubusercontent.com
   (jieba, lemmatization-lists, FrequencyWords, complete-hsk-vocabulary).
 - **In-browser translation**: the first time it's needed for a language pair, that
   pair's translation model from Mozilla (firefox.settings.services.mozilla.com,

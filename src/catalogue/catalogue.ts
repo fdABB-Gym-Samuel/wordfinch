@@ -24,8 +24,9 @@ export interface ListItem {
   group: string;
   name: string;
   url: string;
-  /** complete-hsk: JSON entries; frequency: "word count" lines, most common first (range: which ranks). */
-  format: "complete-hsk" | "frequency";
+  /** complete-hsk: JSON entries; frequency: "word count" lines, most common first (range: which ranks);
+   *  dictionary-rank: the installed dictionary's own frequency ranks (range: ranks, nothing downloaded). */
+  format: "complete-hsk" | "frequency" | "dictionary-rank";
   range?: [number, number];
   source: Source;
 }
@@ -58,7 +59,7 @@ const hsk = (version: "2.0" | "3.0", level: number): ListItem => {
 /** WikDict (Wiktionary, via DBnary): bilingual TEI dictionaries to English. Sizes in MB. */
 const WIKDICT: [string, string, number][] = [
   ["bg", "bul", 2], ["ca", "cat", 20], ["cs", "ces", 8], ["da", "dan", 2], ["de", "deu", 111], ["el", "ell", 13], ["et", "est", 4],
-  ["fi", "fin", 19], ["fr", "fra", 57], ["it", "ita", 11], ["ja", "jpn", 4], ["nl", "nld", 15], ["no", "nor", 3], ["pl", "pol", 22],
+  ["fi", "fin", 19], ["fr", "fra", 57], ["it", "ita", 11], ["nl", "nld", 15], ["no", "nor", 3], ["pl", "pol", 22],
   ["pt", "por", 4], ["ru", "rus", 15], ["es", "spa", 8], ["sv", "swe", 22], ["tr", "tur", 4],
 ];
 /** The languages, for names (kept here so this file needs nothing from the packs). */
@@ -95,6 +96,13 @@ const frequency = (lang: string): ListItem[] => {
   }));
 };
 
+/** Japanese: JMdict (EDRDG). Its priority tags rank words (nfXX: the XXth 500 most common, from newspaper text). */
+const JMDICT: Source = {
+  name: "JMdict", url: "https://www.edrdg.org/pub/Nihongo/JMdict_e.gz",
+  licence: "CC BY-SA 4.0", home: "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project",
+};
+const JA_RANGES: [string, number, number][] = [["Top 1000", 1, 2], ["1001–2000", 3, 4], ["2001–5000", 5, 10], ["5001–10 000", 11, 20]];
+
 export const CATALOGUE: CatalogueItem[] = [
   {
     kind: "dictionary", id: "zh-cedict", lang: "zh", name: "Chinese (CC-CEDICT)",
@@ -103,9 +111,17 @@ export const CATALOGUE: CatalogueItem[] = [
   },
   ...[1, 2, 3, 4, 5, 6].map((n) => hsk("2.0", n)),
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => hsk("3.0", n)),
+  {
+    kind: "dictionary", id: "ja-jmdict", lang: "ja", name: "Japanese (JMdict)",
+    description: "Japanese–English, with readings (furigana); conjugated verbs and adjectives are looked up as their dictionary form.",
+    size: "about 11 MB", sources: [JMDICT],
+  },
+  ...JA_RANGES.map(([name, lo, hi], i): ListItem => ({
+    kind: "list", id: `ja-common-${i + 1}`, lang: "ja", group: "Japanese: most common words (JMdict's ranking)", name,
+    url: "", format: "dictionary-rank", range: [lo, hi], source: JMDICT,
+  })),
   ...WIKDICT.map(wikdict),
-  // Japanese's list isn't usable (its words are cut stems, not what's on a page)
-  ...WIKDICT.map(([lang]) => lang).filter((l) => l !== "ja").flatMap(frequency),
+  ...WIKDICT.map(([lang]) => lang).flatMap(frequency),
 ];
 
 /** The words of a downloaded list file. */

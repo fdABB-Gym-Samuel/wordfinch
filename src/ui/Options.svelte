@@ -135,13 +135,15 @@
 
   <section>
     <h2>Reading aids</h2>
+    <p class="muted">For languages whose dictionary has readings: pinyin for Chinese, furigana for Japanese. Colours are per
+      syllable class (Chinese tones).</p>
     <label class="row">Reading above words
       <select data-setting="readings.ruby" value={settings.readings.ruby} disabled={locked("readings.ruby")} onchange={onInput("readings.ruby")}>
         <option value="off">off</option><option value="unknown">unknown words</option><option value="all">all words</option>
       </select>
       {@render lock("readings.ruby")}
     </label>
-    <label class="row">Reading colours (tones)
+    <label class="row">Reading colours
       <select data-setting="readings.colors" value={settings.readings.colors} disabled={locked("readings.colors")} onchange={onInput("readings.colors")}>
         <option value="off">off</option><option value="hover">on hover</option><option value="always">always</option>
       </select>
@@ -219,7 +221,7 @@
   <section>
     <h2>About</h2>
     <p class="muted">Language data is downloaded from its sources when you install it:
-      dictionaries from <a href="https://www.wikdict.com/">WikDict</a> (CC BY-SA 4.0) and <a href="https://cc-cedict.org/">CC-CEDICT</a> (CC BY-SA 4.0) with <a href="https://github.com/fxsjy/jieba">jieba</a> (MIT);
+      dictionaries from <a href="https://www.wikdict.com/">WikDict</a> (CC BY-SA 4.0), <a href="https://cc-cedict.org/">CC-CEDICT</a> (CC BY-SA 4.0) with <a href="https://github.com/fxsjy/jieba">jieba</a> (MIT), and <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a> (EDRDG, CC BY-SA 4.0);
       inflected forms from <a href="https://github.com/michmech/lemmatization-lists">lemmatization-lists</a> (ODbL);
       word lists from <a href="https://github.com/hermitdave/FrequencyWords">FrequencyWords</a> (CC BY-SA 4.0) and <a href="https://github.com/drkameleon/complete-hsk-vocabulary">complete-hsk-vocabulary</a> (MIT).</p>
   </section>

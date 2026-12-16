@@ -142,9 +142,10 @@ export class WordLayer {
     const ruby = segs.length > 0 && (mode === "all" || (mode === "unknown" && t.status === "unknown"));
     const colors = this.settings.readings.colors !== "off" && segs.some((s) => s.cls > 0);
     if (!ruby && !colors) { el.replaceChildren(text); return; }
-    // the page's own characters (e.g. traditional), not the dictionary form the readings came with
+    // the page's own characters (e.g. traditional), not the dictionary form the readings came with: one
+    // reading per character (Chinese), or per run when the pieces spell the word (Japanese: 食|べました)
     const chars = Array.from(text);
-    const pieces = segs.length === chars.length ? chars : [text];
+    const pieces = segs.map((x) => x.text).join("") === text ? segs.map((x) => x.text) : segs.length === chars.length ? chars : [text];
     const parts: Node[] = [];
     segs.slice(0, pieces.length).forEach((s, i) => {
       let base: Node = document.createTextNode(pieces.length === 1 ? text : pieces[i]);
@@ -156,7 +157,7 @@ export class WordLayer {
       }
       parts.push(base);
       if (ruby) {
-        const rt = document.createElement("rt");
+        const rt = document.createElement("rt");   // empty over kana (Japanese): nothing to read there
         // lower case above the characters (CC-CEDICT capitalises names: Zhōngwén → zhōngwén)
         rt.textContent = (pieces.length === 1 ? segs.map((x) => x.reading).join("") : s.reading).toLowerCase();
         parts.push(rt);

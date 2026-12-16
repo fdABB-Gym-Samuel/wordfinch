@@ -161,6 +161,11 @@ export default defineBackground(() => {
     },
     async listWords(id: string) {
       const it = item(id, "list");
+      if (it.format === "dictionary-rank") {   // from the installed dictionary itself
+        const p = await pack(it.lang);
+        if (!p.ranked) throw new Error(`${it.group}: the dictionary has no ranking`);
+        return { lang: it.lang, words: p.ranked(...(it.range ?? [1, 48]) as [number, number]) };
+      }
       const res = await fetch(await sourceUrl(it.url));
       if (!res.ok) throw new Error(`couldn't download ${it.group} ${it.name} (${res.status})`);
       return { lang: it.lang, words: listWords(it, await res.text()) };
