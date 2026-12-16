@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Settings } from "../core/settings";
+  import Info from "./Info.svelte";
 
   let { settings, locked, save }: {
     settings: Settings;
@@ -19,7 +20,10 @@
 {/snippet}
 
 <section id="videos">
-  <h2>Videos</h2>
+  <div class="head"><h2>Videos</h2>
+    <Info>Keys on a video: <kbd>a</kbd> previous line, <kbd>d</kbd> next line, <kbd>r</kbd> replay the line (each starts a
+      little before the line), <kbd>q</kbd> shadowing, <kbd>e</kbd> translation, <kbd>h</kbd> hide the subtitles.
+      <kbd>s</kbd> in the popup saves a card with a screenshot and the line's audio.</Info></div>
   <label class="row"><input type="checkbox" data-setting="video.enabled" checked={settings.video.enabled}
     disabled={locked("video.enabled")} onchange={(e) => save("video.enabled", checked(e))} />
     Wordfinch's subtitles on videos with subtitles in a language you learn {@render lock("video.enabled")}</label>
@@ -39,11 +43,12 @@
     </select>
     {@render lock("video.translation")}
   </label>
-  <label class="row"><input type="checkbox" data-setting="video.engine" checked={settings.video.engine}
+  <div class="row"><label class="row inline"><input type="checkbox" data-setting="video.engine" checked={settings.video.engine}
     disabled={locked("video.engine")} onchange={(e) => save("video.engine", checked(e))} />
-    When YouTube has no translation, translate in the browser
-    <span class="muted">(Mozilla's engine, as in Firefox, comes with Wordfinch; each language pair's model, a few tens of MB, is downloaded once. Nothing you watch leaves your computer.)</span>
+    When the site has no translation, translate in the browser
     {@render lock("video.engine")}</label>
+    <Info>Mozilla's engine, as in Firefox, comes with Wordfinch; each language pair's model, a few tens of MB, is downloaded
+      once. Nothing you watch leaves your computer.</Info></div>
   <label class="row">Show it
     <select data-setting="video.translationMode" value={settings.video.translationMode} disabled={locked("video.translationMode")}
       onchange={(e) => save("video.translationMode", value(e))}>
@@ -62,24 +67,25 @@
   <label class="row"><input type="checkbox" data-setting="video.autoPause" checked={settings.video.autoPause}
     disabled={locked("video.autoPause")} onchange={(e) => save("video.autoPause", checked(e))} />
     Shadowing: pause after each line, to repeat it <span class="muted">(<kbd>q</kbd> on a video or Spotify's lyrics)</span> {@render lock("video.autoPause")}</label>
-  <p class="muted">Keys on a video: <kbd>a</kbd> previous line, <kbd>d</kbd> next line, <kbd>r</kbd> replay the line,
-    <kbd>s</kbd> in the popup saves a card with a screenshot and the line's audio.</p>
 </section>
 
 <section id="lyrics">
-  <h2>Song lyrics</h2>
+  <div class="head"><h2>Song lyrics</h2>
+    <Info>Into the language of the translation line above, shown the same way, by Mozilla's engine in the browser.
+      Clicking a word opens the dictionary instead of jumping to that line; click beside the words to jump.
+      Shadowing and the keys (<kbd>a</kbd> <kbd>d</kbd> <kbd>r</kbd> <kbd>q</kbd> <kbd>e</kbd>) work on synced lyrics too.</Info></div>
   <label class="row"><input type="checkbox" data-setting="lyrics.spotify" checked={settings.lyrics.spotify}
     disabled={locked("lyrics.spotify")} onchange={(e) => save("lyrics.spotify", checked(e))} />
     Spotify's lyrics view, read in the song's language {@render lock("lyrics.spotify")}</label>
   <label class="row"><input type="checkbox" data-setting="lyrics.translate" checked={settings.lyrics.translate}
     disabled={!settings.lyrics.spotify || locked("lyrics.translate")} onchange={(e) => save("lyrics.translate", checked(e))} />
     A translation under each line {@render lock("lyrics.translate")}</label>
-  <p class="muted">Into the language of the translation line above, shown the same way, by Mozilla's engine in the browser.
-    Clicking a word opens the dictionary instead of jumping to that line; click beside the words to jump.
-    Shadowing and the keys above (<kbd>a</kbd> <kbd>d</kbd> <kbd>r</kbd> <kbd>q</kbd> <kbd>e</kbd>) work on synced lyrics too.</p>
 </section>
 
 <style>
+  .head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 10px; }
+  .head h2 { margin: 0; }
+  .inline { margin: 0; }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   .sites { gap: 14px; }
   .sites label { display: inline-flex; gap: 4px; align-items: center; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Info from "./Info.svelte";
   import { onMount } from "svelte";
   import { browserConsent, FOR_AI } from "../core/data-consent";
   import { send } from "../core/messages";
@@ -36,9 +37,10 @@
 {/snippet}
 
 <section id="ai">
-  <h2>AI explanations</h2>
-  <p class="muted">An “Explain” button in the word popup (<kbd>x</kbd>) asks Claude what the word means in its sentence.
-    It uses your own Anthropic API key and is billed to it. Only the word, its sentence and the dictionary's entry are sent.</p>
+  <div class="head"><h2>AI explanations</h2>
+    <Info>An “Explain” button in the word popup (<kbd>x</kbd>) asks Claude what the word means in its sentence.
+      Only the word, its sentence and the dictionary's entry are sent, to Anthropic.</Info></div>
+  <p class="muted">Uses your own Anthropic API key, and is billed to it.</p>
   <label class="row"><input type="checkbox" data-setting="ai.enabled" checked={settings.ai.enabled}
     disabled={locked("ai.enabled")} onchange={async (e) => {
       const box = e.currentTarget as HTMLInputElement;
@@ -67,10 +69,13 @@
     <button type="submit" disabled={!entered.trim()}>Save key</button>
     {#if note}<span class="muted" role="status">{note}</span>{/if}
   </form>
-  <p class="muted">Get a key at console.anthropic.com. It stays in this browser's Wordfinch storage and is only sent to Anthropic.</p>
+  <p class="muted small">Get a key at console.anthropic.com. It stays in this browser's Wordfinch storage and is only sent to Anthropic.</p>
 </section>
 
 <style>
+  .head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 10px; }
+  .head h2 { margin: 0; }
+  .small { font-size: 12.5px; }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   input[type="password"] { min-width: 280px; }
 </style>

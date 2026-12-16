@@ -93,4 +93,27 @@ forEachBrowser((name) => {
     await eventually(async () => opts.$eval("[data-setting='video.translation']", (e) => (e as HTMLSelectElement).disabled), 3000, "locked");
     expect(await opts.$eval("[data-setting='video.translation']", (e) => (e as HTMLSelectElement).value)).toBe("de");
   });
+
+  test("explanations open from their (i) button", async () => {
+    const opts = await options();
+    const box = await opts.$("#popup [data-info-box]");
+    expect(await box!.isVisible()).toBe(false);
+    await opts.click("#popup [data-info]");
+    await eventually(async () => box!.isVisible(), 2000, "explanation shown");
+    expect(await box!.evaluate((e) => e.textContent)).toMatch(/Hold this key/);
+    await opts.click("#popup [data-info]");
+    await eventually(async () => !(await box!.isVisible()), 2000, "explanation hidden");
+  });
+
+  test("tone colours only show with a language that has tones installed", async () => {
+    const opts = await options();
+    await opts.waitForSelector("[data-tone-colours]");   // Chinese is installed
+    await ctx.bg({ type: "removeDictionary", id: "zh-cedict" });
+    try {
+      await eventually(async () => !(await opts.$("[data-tone-colours]")), 5000, "tone colours hidden");
+      expect(await opts.$("[data-readings-none]")).not.toBeNull();
+    } finally {
+      await ctx.bg({ type: "__preinstall", id: "zh-cedict", lang: "zh", url: server.url("packs/zh/dict.tsv.gz") });
+    }
+  });
 });

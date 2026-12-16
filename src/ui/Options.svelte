@@ -8,6 +8,7 @@
   import AiSettings from "./AiSettings.svelte";
   import Catalogue from "./Catalogue.svelte";
   import VideoSettings from "./VideoSettings.svelte";
+  import Info from "./Info.svelte";
 
   let settings = $state<Settings | null>(null);
   let managed = $state<(path: string) => boolean>(() => false);
@@ -19,6 +20,11 @@
   let wordlistColumn = $state(1);
   let wordlistStatus = $state<Status>("known");
   let wordlistResult = $state("");
+  /** Installed languages: reading aids only matter for those with readings (and colours for those with tones). */
+  let installedLangs = $state<string[]>([]);
+  const withReadings = $derived(LANGUAGES.filter((l) => l.readings && installedLangs.includes(l.id)));
+  const withTones = $derived(withReadings.filter((l) => l.tones));
+  const listNames = (ls: { name: string }[]) => ls.map((l) => l.name).join(" and ");
 
   const COLORS = Object.keys(MOCHA) as CatppuccinColor[];
   const STATUS_LABEL: Record<Status, string> = { unknown: "Unknown", learning: "Learning", known: "Known", tracked: "Tracked", ignored: "Ignored" };
@@ -46,7 +52,10 @@
     return () => io.disconnect();
   });
 
+  const refreshLangs = async () => { installedLangs = await send({ type: "installedLanguages" }).catch(() => []); };
   onMount(() => {
+    void refreshLangs();
+    browser.runtime.onMessage.addListener((m: unknown) => { if ((m as { type?: string })?.type === "languagesChanged") void refreshLangs(); });
     reload();
     browser.storage.onChanged.addListener((c) => { if ("settings" in c || "__managedStub" in c) reload(); });
   });
@@ -123,9 +132,10 @@
   </header>
 
   <section id="dictionaries" data-dictionaries>
-    <h2>Dictionaries and word lists</h2>
-    <p class="muted">Wordfinch needs a dictionary for each language it reads. They're downloaded from their sources,
-      not shipped with Wordfinch. Word lists mark many words at once (your own list: “Import a word list” below).</p>
+    <div class="head"><h2>Dictionaries and word lists</h2>
+      <Info>Wordfinch needs a dictionary for each language it reads. They're downloaded from their sources, not shipped
+        with Wordfinch, and kept in your browser. Word lists mark many words at once (your own list: “Import a word list”
+        below).</Info></div>
     <Catalogue />
   </section>
 
@@ -148,47 +158,59 @@
 
   <section id="popup">
     <h2>Dictionary popup</h2>
-    <label class="row">Open while holding
+    <div class="row"><label class="row inline">Open on hover while holding
       <select data-setting="popup.hoverModifier" value={settings.popup.hoverModifier} disabled={locked("popup.hoverModifier")} onchange={onInput("popup.hoverModifier")}>
         <option value="Shift">Shift</option><option value="Alt">Alt</option><option value="Control">Ctrl</option>
         <option value="none">nothing (any hover)</option><option value="off">never on hover</option>
       </select>
-      {@render lock("popup.hoverModifier")}
-    </label>
-    <label class="row"><input type="checkbox" data-setting="popup.click" checked={settings.popup.click} disabled={locked("popup.click")} onchange={onInput("popup.click")} />
-      Open by clicking a word (not inside links or buttons) {@render lock("popup.click")}</label>
+      {@render lock("popup.hoverModifier")}</label>
+      <Info>Hold this key and point at a word: its popup opens without a click. “Nothing” opens it on any hover; “never”
+        leaves hovering alone.</Info></div>
+    <div class="row"><label class="row inline"><input type="checkbox" data-setting="popup.click" checked={settings.popup.click} disabled={locked("popup.click")} onchange={onInput("popup.click")} />
+      Open by clicking a word {@render lock("popup.click")}</label>
+      <Info>Clicking the word again closes it. Words inside links and buttons don't open it, so those still work.</Info></div>
   </section>
 
   <section id="readings">
-    <h2>Reading aids</h2>
-    <p class="muted">For languages whose dictionary has readings: pinyin for Chinese, furigana for Japanese. Colours are per
-      syllable class (Chinese tones).</p>
+    <div class="head"><h2>Reading aids</h2>
+      <Info>How a word is read, above it: {LANGUAGES.filter((l) => l.readings).map((l) => `${l.readings} for ${l.name}`).join(", ")}.
+        Colours mark {LANGUAGES.filter((l) => l.tones).map((l) => `${l.name} ${l.tones}`).join("; ")}.</Info></div>
+    {#if !withReadings.length}
+      <p class="muted" data-readings-none>Only for languages whose words have a reading to show
+        ({listNames(LANGUAGES.filter((l) => l.readings))}); none of them is installed.</p>
+    {/if}
     <label class="row">Reading above words
       <select data-setting="readings.ruby" value={settings.readings.ruby} disabled={locked("readings.ruby")} onchange={onInput("readings.ruby")}>
         <option value="off">off</option><option value="unknown">unknown words</option><option value="all">all words</option>
       </select>
       {@render lock("readings.ruby")}
     </label>
-    <label class="row">Reading colours
-      <select data-setting="readings.colors" value={settings.readings.colors} disabled={locked("readings.colors")} onchange={onInput("readings.colors")}>
-        <option value="off">off</option><option value="hover">on hover</option><option value="always">always</option>
-      </select>
-      {@render lock("readings.colors")}
-    </label>
-    <div class="row">
-      {#each settings.readings.classColors as c, i}
-        <label class="row small">{i + 1}<input type="color" data-setting="readings.classColors.{i}" value={c}
-          disabled={locked("readings.classColors")} onchange={onInput(`readings.classColors.${i}`)} /></label>
-      {/each}
-      {@render lock("readings.classColors")}
-    </div>
+    {#if withTones.length}
+      <div class="row" data-tone-colours><label class="row inline">Colours by tone
+        <select data-setting="readings.colors" value={settings.readings.colors} disabled={locked("readings.colors")} onchange={onInput("readings.colors")}>
+          <option value="off">off</option><option value="hover">on hover</option><option value="always">always</option>
+        </select>
+        {@render lock("readings.colors")}</label>
+        <Info>For {listNames(withTones)}: each syllable is coloured by its tone, 1–4, and 5 for the neutral tone.</Info>
+      </div>
+      <div class="row">
+        {#each settings.readings.classColors as c, i}
+          <label class="row small">{i + 1}<input type="color" data-setting="readings.classColors.{i}" value={c}
+            disabled={locked("readings.classColors")} onchange={onInput(`readings.classColors.${i}`)} /></label>
+        {/each}
+        {@render lock("readings.classColors")}
+      </div>
+    {/if}
   </section>
 
   <section id="pages">
     <h2>Pages</h2>
-    <label class="row"><input type="checkbox" data-setting="skipCode" checked={settings.skipCode} disabled={locked("skipCode")} onchange={onInput("skipCode")} />
-      Skip code blocks {@render lock("skipCode")}</label>
-    <label for="sites">Switched off on these sites (one per line) {@render lock("disabledSites")}</label>
+    <div class="row"><label class="row inline"><input type="checkbox" data-setting="skipCode" checked={settings.skipCode} disabled={locked("skipCode")} onchange={onInput("skipCode")} />
+      Leave code alone {@render lock("skipCode")}</label>
+      <Info>Text in code boxes, as on programming sites and documentation, isn't read or underlined.</Info></div>
+    <div class="row"><label for="sites">Sites Wordfinch stays off on (one per line)</label> {@render lock("disabledSites")}
+      <Info>Wordfinch does nothing on these sites. The quickest way to add or remove one is the switch in Wordfinch's toolbar
+        button, on that site.</Info></div>
     <textarea id="sites" rows="3" data-setting="disabledSites" value={settings.disabledSites.join("\n")} disabled={locked("disabledSites")}
       onchange={(e) => save("disabledSites", (e.currentTarget as HTMLTextAreaElement).value.split("\n").map((s) => s.trim()).filter(Boolean))}></textarea>
   </section>
@@ -215,8 +237,8 @@
   <AiSettings {settings} {locked} {save} />
 
   <section id="words">
-    <h2>Your words</h2>
-    <p class="muted">Statuses are stored in this browser. Export them to keep a backup or move them to another browser.</p>
+    <div class="head"><h2>Your words</h2>
+      <Info>Statuses are stored in this browser. Export them to keep a backup or to move them to another browser.</Info></div>
     <div class="row">
       <button data-export onclick={exportStatuses}>Export statuses</button>
       {#if exportLink}<a data-export-link href={exportLink.href} download={exportLink.name}>{exportLink.name}</a>{/if}
@@ -282,9 +304,12 @@
     background: var(--wordfinch-mantle); scroll-margin-top: 20px;
   }
   main :global(section > h2) { margin-bottom: 10px; }
+  .head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 10px; }
+  .head h2 { margin: 0; }
   main :global(section > p.muted:first-of-type) { margin-top: 0; }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
   .small { gap: 4px; margin: 0; }
+  .inline { margin: 0; }
   .grid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; align-items: center; }
   .grid .row { margin: 0; }
   .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-top: 8px; }

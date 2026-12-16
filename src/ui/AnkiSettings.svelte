@@ -6,6 +6,7 @@
   import type { Settings } from "../core/settings";
   import { LANGUAGES } from "../packs/detect";
   import HelperDownload from "./HelperDownload.svelte";
+  import Info from "./Info.svelte";
 
   let { settings, locked, save }: {
     settings: Settings;
@@ -94,11 +95,11 @@
 
 <section id="anki">
   <h2>Anki</h2>
-  <label class="row"><input type="checkbox" data-setting="anki.enabled" checked={settings.anki.enabled} disabled={locked("anki.enabled")}
+  <div class="row"><label class="row inline"><input type="checkbox" data-setting="anki.enabled" checked={settings.anki.enabled} disabled={locked("anki.enabled")}
     onchange={(e) => save("anki.enabled", (e.currentTarget as HTMLInputElement).checked)} />
     Take word statuses from my Anki reviews, and save words as cards</label>
-  <p class="muted">A word is known when one of its cards has an interval of {settings.anki.knownInterval} days or more, and
-    learning once you've studied it.</p>
+    <Info>A word is known when one of its cards has an interval of {settings.anki.knownInterval} days or more, and
+      learning once you've studied it. Words you save from the popup (<kbd>s</kbd>) become cards in your deck.</Info></div>
 
   {#if settings.anki.enabled}
     <fieldset class="via" disabled={locked("anki.via")}>
@@ -177,9 +178,9 @@
         onchange={(e) => save("anki.syncMinutes", Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value))))} />
     </div>
 
-    <h2>Note types</h2>
-    <p class="muted">Wordfinch finds the word in a field named Word (or Hanzi or Simplified), and counts it for each of your
-      languages whose dictionary has it. For other note types, name the field (and optionally the language) here.</p>
+    <div class="head"><h2>Note types</h2>
+      <Info>Wordfinch finds the word in a field named Word (or Hanzi or Simplified), and counts it for each of your
+        languages whose dictionary has it. For other note types, name the field (and optionally the language) here.</Info></div>
     {#each settings.anki.noteTypes as m, i}
       <div class="row">
         <input type="text" aria-label="Note type" value={m.noteType} disabled={locked("anki.noteTypes")} onchange={(e) => setNoteType(i, "noteType", (e.currentTarget as HTMLInputElement).value)} />
@@ -213,6 +214,9 @@
 </section>
 
 <style>
+  .head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 10px; }
+  .head h2 { margin: 0; }
+  .inline { margin: 0; }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   .grid { display: grid; grid-template-columns: max-content minmax(12em, 1fr); gap: 8px 18px; align-items: center; margin: 12px 0; }
   .grid input[type="text"], .grid input[type="number"], .grid input[type="url"] { width: 14em; }

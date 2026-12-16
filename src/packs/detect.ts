@@ -6,6 +6,10 @@ export interface LanguageInfo {
   name: string;
   /** For word breaks and lower case. */
   bcp47: string;
+  /** What its dictionary's readings are called (shown above words), if it has any. */
+  readings?: string;
+  /** Its readings have classes worth colouring (tones). */
+  tones?: string;
   /** Its most common words (from film subtitles, hermitdave/FrequencyWords, CC BY-SA 4.0): how pages are recognised. */
   words?: string[];
 }
@@ -14,8 +18,8 @@ const w = (s: string) => s.split(" ");
 
 /** Every language Wordfinch can read (each needs its dictionary installed). */
 export const LANGUAGES: LanguageInfo[] = [
-  { id: "zh", name: "Chinese", bcp47: "zh" },
-  { id: "ja", name: "Japanese", bcp47: "ja" },
+  { id: "zh", name: "Chinese", bcp47: "zh", readings: "pinyin", tones: "tones 1–4 and the neutral tone" },
+  { id: "ja", name: "Japanese", bcp47: "ja", readings: "furigana" },
   { id: "bg", name: "Bulgarian", bcp47: "bg", words: w("да е не се и на си за ще че това ли в ти от ми с какво го съм но аз те трябва добре") },
   { id: "ca", name: "Catalan", bcp47: "ca", words: w("que no de la el a i és un per en una què ho ha els amb va això si com les em") },
   { id: "cs", name: "Czech", bcp47: "cs", words: w("to se je a že jsem na co v si tak ale ne s jsi já mi mě o do jak ty z jo jste") },
