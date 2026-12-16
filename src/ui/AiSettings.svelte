@@ -35,7 +35,7 @@
   {#if locked(path)}<span class="locked">set by your system configuration</span>{/if}
 {/snippet}
 
-<section>
+<section id="ai">
   <h2>AI explanations</h2>
   <p class="muted">An “Explain” button in the word popup (<kbd>x</kbd>) asks Claude what the word means in its sentence.
     It uses your own Anthropic API key and is billed to it. Only the word, its sentence and the dictionary's entry are sent.</p>
@@ -71,7 +71,6 @@
 </section>
 
 <style>
-  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--wordfinch-surface0); border-radius: 10px; background: var(--wordfinch-mantle); }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   input[type="password"] { min-width: 280px; }
 </style>

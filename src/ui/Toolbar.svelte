@@ -79,54 +79,91 @@
 </script>
 
 <main data-loaded={loaded ? "" : undefined}>
+  <header>
+    <img src="/icon/32.png" alt="" width="22" height="22" />
+    <strong>Wordfinch</strong>
+    {#if host}<span class="host" title={host}>{host}</span>{/if}
+  </header>
+
   {#if installed && !installed.length}
     <p class="setup" data-setup-note>Wordfinch has no dictionary yet, so it can't read any language.
       <a href="/setup.html" target="_blank" data-open-setup>Set up Wordfinch</a></p>
   {/if}
-  <div class="score" data-score>
-    <span class="big">{score && score.percent !== null ? `${score.percent}%` : "—"}</span>
-    <span class="muted">understood</span>
-  </div>
+
+  <section class="score" data-score aria-live="polite">
+    {#if score && score.percent !== null}
+      <div class="figure"><span class="big">{score.percent}%</span><span class="muted">understood</span></div>
+      <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={score.percent} aria-label="Share of words you know">
+        <span style="width: {score.percent}%"></span>
+      </div>
+    {:else}
+      <div class="figure"><span class="big dim">–</span><span class="muted">understood</span></div>
+    {/if}
+    <p data-unknown class="muted">
+      {#if score && score.total}{score.unknownUnique} unknown word{score.unknownUnique === 1 ? "" : "s"} on this page{:else}No text in a language you've installed here.{/if}
+    </p>
+  </section>
+
   {#if video?.state === "none"}
-    <p class="muted" data-video-note>This video has no subtitles in a language you learn, so Wordfinch leaves it alone.</p>
+    <p class="note" data-video-note>This video has no subtitles in a language you learn, so Wordfinch leaves it alone.</p>
   {:else if video?.state === "noDictionary"}
-    <p class="muted" data-video-note>This video's subtitles are in a language whose dictionary isn't installed.
+    <p class="note" data-video-note>This video's subtitles are in a language whose dictionary isn't installed.
       <a href="/setup.html" target="_blank">Add it</a></p>
   {/if}
-  <p data-unknown class="muted">
-    {#if score && score.total}{score.unknownUnique} unknown words on this page{:else}No text in a supported language here.{/if}
-  </p>
 
   <div class="actions">
-    <button class="primary" data-bulk-known onclick={markKnown} disabled={!score?.unknownUnique}>Mark remaining unknown as known</button>
+    <button class="primary" data-bulk-known onclick={markKnown} disabled={!score?.unknownUnique}>Mark the rest as known</button>
     {#if bulk}<button data-undo onclick={undo}>Undo</button>{/if}
   </div>
-  {#if message}<p class="muted msg">{message}</p>{/if}
+  {#if message}<p class="msg" role="status">{message}</p>{/if}
 
   {#if host}
     <label class="site">
       <input type="checkbox" data-site-toggle checked={enabled} onchange={toggleSite} />
-      Enabled on {host}
+      <span>Read words on this site</span>
     </label>
   {/if}
   {#if anki}
-    <p class="anki muted" data-anki-line>Anki: {ankiText}
-      <button class="mini" title="Sync with Anki now" disabled={anki.state === "syncing" || anki.state === "noHelper"} onclick={syncAnki}>↻</button></p>
+    <p class="anki" data-anki-line data-state={anki.state}>
+      <span class="dot" aria-hidden="true"></span>
+      <span>Anki: {ankiText}</span>
+      <button class="mini" title="Sync with Anki now" aria-label="Sync with Anki now"
+        disabled={anki.state === "syncing" || anki.state === "noHelper"} onclick={syncAnki}>↻</button>
+    </p>
   {/if}
-  <p><a href="#options" onclick={(e) => { e.preventDefault(); browser.runtime.openOptionsPage(); }}>Settings</a>
-    · <a href="/player.html" target="_blank" data-open-player>Watch a video file</a>
-    · <a href="/setup.html" target="_blank">Setup guide</a></p>
+  <nav>
+    <a href="#options" onclick={(e) => { e.preventDefault(); browser.runtime.openOptionsPage(); }}>Settings</a>
+    <a href="/player.html" target="_blank" data-open-player>Watch a video file</a>
+    <a href="/setup.html" target="_blank">Setup guide</a>
+  </nav>
 </main>
 
 <style>
-  main { width: 300px; padding: 14px 16px; }
-  .setup { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--wordfinch-surface0); }
-  .score { display: flex; align-items: baseline; gap: 8px; }
-  .big { font-size: 34px; font-weight: 600; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-  .msg { margin: 0 0 8px; }
-  .site { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; }
-  p { margin: 4px 0; }
-  .anki { display: flex; align-items: center; gap: 6px; }
-  .mini { padding: 0 6px; }
+  main { width: 320px; padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; align-items: center; gap: 8px; }
+  header strong { font-size: 15px; }
+  .host { margin-left: auto; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 12px; color: var(--wordfinch-subtext0); padding: 2px 8px; border-radius: 99px; background: var(--wordfinch-surface0); }
+  .setup { margin: 0; padding: 10px 12px; border-radius: var(--wf-radius); background: var(--wordfinch-surface0); }
+  .score { padding: 12px 14px; border-radius: var(--wf-radius-lg); background: var(--wordfinch-mantle); border: 1px solid var(--wordfinch-surface0); }
+  .figure { display: flex; align-items: baseline; gap: 8px; }
+  .big { font-size: 36px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .big.dim { color: var(--wordfinch-overlay1); }
+  .meter { height: 6px; margin: 10px 0 8px; border-radius: 99px; background: color-mix(in srgb, var(--wordfinch-red) 30%, var(--wordfinch-surface0)); overflow: hidden; }
+  .meter span { display: block; height: 100%; border-radius: inherit; background: var(--wordfinch-green); transition: width 400ms var(--wf-ease); }
+  .score p { margin: 6px 0 0; font-size: 13px; }
+  .note { margin: 0; font-size: 13px; color: var(--wordfinch-subtext1); }
+  .actions { display: flex; gap: 8px; }
+  .actions .primary { flex: 1; padding: 7px 10px; }
+  .msg { margin: -4px 0 0; font-size: 13px; color: var(--wordfinch-subtext1); }
+  .site { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+  .anki { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--wordfinch-subtext1); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wordfinch-green); flex: none; }
+  .anki[data-state="syncing"] .dot { background: var(--wordfinch-blue); }
+  .anki[data-state="offline"] .dot, .anki[data-state="loggedOut"] .dot, .anki[data-state="fullSyncRequired"] .dot { background: var(--wordfinch-peach); }
+  .anki[data-state="noHelper"] .dot, .anki[data-state="oldHelper"] .dot, .anki[data-state="error"] .dot { background: var(--wordfinch-red); }
+  .mini { margin-left: auto; padding: 0 7px; line-height: 22px; }
+  nav { display: flex; gap: 14px; padding-top: 10px; border-top: 1px solid var(--wordfinch-surface0); font-size: 13px; }
+  nav a { color: var(--wordfinch-subtext1); text-decoration: none; }
+  nav a:hover { color: var(--wordfinch-blue); text-decoration: underline; }
 </style>

@@ -69,7 +69,7 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
   the pointer). Both off by default. Chinese has pinyin and tone colours,
   Japanese furigana (over the kanji of the word as written, 食[た]べました).
 - **Toolbar button:** the page's comprehension score (share of words you know),
-  how many unknown words it has, "mark remaining unknown as known" (with undo),
+  how many unknown words it has, "Mark the rest as known" (with undo),
   and a switch to turn Wordfinch off for the site. The badge on the button shows
   the score.
 - **Settings page:** everything above, plus export/import of your word statuses

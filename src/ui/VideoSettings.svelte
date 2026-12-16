@@ -18,7 +18,7 @@
   {#if locked(path)}<span class="locked">set by your system configuration</span>{/if}
 {/snippet}
 
-<section>
+<section id="videos">
   <h2>Videos</h2>
   <label class="row"><input type="checkbox" data-setting="video.enabled" checked={settings.video.enabled}
     disabled={locked("video.enabled")} onchange={(e) => save("video.enabled", checked(e))} />
@@ -42,7 +42,7 @@
   <label class="row"><input type="checkbox" data-setting="video.engine" checked={settings.video.engine}
     disabled={locked("video.engine")} onchange={(e) => save("video.engine", checked(e))} />
     When YouTube has no translation, translate in the browser
-    <span class="muted">(Mozilla's engine, as in Firefox: about 75 MB downloaded once; nothing you watch leaves your computer)</span>
+    <span class="muted">(Mozilla's engine, as in Firefox, comes with Wordfinch; each language pair's model, a few tens of MB, is downloaded once. Nothing you watch leaves your computer.)</span>
     {@render lock("video.engine")}</label>
   <label class="row">Show it
     <select data-setting="video.translationMode" value={settings.video.translationMode} disabled={locked("video.translationMode")}
@@ -67,7 +67,6 @@
 </section>
 
 <style>
-  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--wordfinch-surface0); border-radius: 10px; background: var(--wordfinch-mantle); }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   .sites { gap: 14px; }
   .sites label { display: inline-flex; gap: 4px; align-items: center; }

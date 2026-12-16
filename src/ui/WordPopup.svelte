@@ -116,7 +116,7 @@
     text-align: left;
   }
   .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-  .headword { font-size: 28px; color: var(--wordfinch-text); }
+  .headword { font-size: 28px; line-height: 1.15; color: var(--wordfinch-text); }
   .variants { color: var(--wordfinch-subtext0); font-size: 16px; }
   .reading { color: var(--wordfinch-subtext1); font-size: 16px; }
   .right { margin-left: auto; display: flex; align-items: baseline; gap: 8px; }
@@ -128,8 +128,9 @@
   li { margin: 1px 0; }
   .none { color: var(--wordfinch-subtext0); margin: 6px 0; }
   .sentence { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--wordfinch-surface0); color: var(--wordfinch-subtext1); }
-  mark { background: none; color: var(--wordfinch-text); font-weight: 600; }
-  .statuses { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  mark { background: none; color: var(--wordfinch-text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--wordfinch-blue); text-underline-offset: 3px; }
+  .statuses { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+  .statuses button { flex: 1 1 auto; padding: 3px 6px; white-space: nowrap; }
   button {
     font: inherit;
     font-size: 12px;
@@ -140,10 +141,12 @@
     color: var(--wordfinch-text);
     cursor: pointer;
   }
-  button.current { border-color: var(--c); box-shadow: inset 0 -2px 0 var(--c); }
+  button:hover { background: var(--wordfinch-surface1); }
+  button:focus-visible { outline: 2px solid var(--wordfinch-blue); outline-offset: 1px; }
+  button.current { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, var(--wordfinch-surface0)); }
   kbd { font: inherit; color: var(--wordfinch-overlay1); }
-  .save { margin-top: 10px; font-size: 12px; color: var(--wordfinch-green); }
+  .save { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--wordfinch-green); }
   .save button { border-color: var(--wordfinch-green); }
-  .save .explain { margin-left: 6px; border-color: var(--wordfinch-blue); color: var(--wordfinch-blue); }
+  .save .explain { border-color: var(--wordfinch-blue); color: var(--wordfinch-blue); }
   .explanation { margin: 8px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--wordfinch-surface0); font-size: 13px; line-height: 1.45; white-space: pre-line; }
 </style>

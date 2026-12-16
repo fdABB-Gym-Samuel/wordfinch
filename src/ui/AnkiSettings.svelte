@@ -40,7 +40,7 @@
   const stateText = $derived(!status ? "" : [
     (connect && status.state === "ready" ? "Connected to Anki." : STATE_TEXT[status.state]) || status.message,
     status.state !== "fullSyncRequired" && status.message && status.message !== STATE_TEXT[status.state]
-      && status.message !== "not logged in to AnkiWeb" ? status.message : "",
+      && status.message !== "not logged in to AnkiWeb" && status.state !== "noHelper" ? status.message : "",
     status.lastSync && !connect ? `Last sync ${when(status.lastSync)}.` : "",
     status.queued ? `${status.queued} card${status.queued === 1 ? "" : "s"} waiting to be sent.` : "",
   ].filter(Boolean).join(" "));
@@ -92,7 +92,7 @@
   const removeNoteType = (i: number) => save("anki.noteTypes", settings.anki.noteTypes.filter((_, j) => j !== i));
 </script>
 
-<section>
+<section id="anki">
   <h2>Anki</h2>
   <label class="row"><input type="checkbox" data-setting="anki.enabled" checked={settings.anki.enabled} disabled={locked("anki.enabled")}
     onchange={(e) => save("anki.enabled", (e.currentTarget as HTMLInputElement).checked)} />
@@ -213,12 +213,15 @@
 </section>
 
 <style>
-  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--wordfinch-surface0); border-radius: 10px; background: var(--wordfinch-mantle); }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
-  .grid { display: grid; grid-template-columns: max-content 12em; gap: 6px 16px; align-items: center; margin: 10px 0; }
+  .grid { display: grid; grid-template-columns: max-content minmax(12em, 1fr); gap: 8px 18px; align-items: center; margin: 12px 0; }
+  .grid input[type="text"], .grid input[type="number"], .grid input[type="url"] { width: 14em; }
   .warn { color: var(--wordfinch-peach); }
   .via { border: 0; padding: 0; margin: 8px 0; }
-  .via .row { align-items: flex-start; }
+  .via .row { align-items: flex-start; flex-wrap: nowrap; gap: 10px; padding: 8px 10px; margin: 0 0 6px; border-radius: var(--wf-radius);
+    border: 1px solid var(--wordfinch-surface0); cursor: pointer; }
+  .via .row:has(input:checked) { border-color: var(--wordfinch-blue); background: color-mix(in srgb, var(--wordfinch-blue) 7%, transparent); }
+  .via .row input { margin-top: 3px; flex: none; }
   .choice { padding: 8px 10px; border: 1px solid var(--wordfinch-peach); border-radius: 8px; margin: 8px 0; }
   .choice p { margin: 6px 0; }
   .danger { border-color: var(--wordfinch-red); color: var(--wordfinch-red); }

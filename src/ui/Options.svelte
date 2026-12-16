@@ -29,6 +29,23 @@
     settings = await loadSettings();
     managed = lockedBy(await loadManagedSettings());
   }
+  const TOC = [["dictionaries", "Dictionaries"], ["underlines", "Underlines"], ["popup", "Dictionary popup"], ["readings", "Reading aids"],
+    ["pages", "Pages"], ["appearance", "Appearance"], ["videos", "Videos"], ["anki", "Anki"], ["ai", "AI explanations"],
+    ["words", "Your words"], ["about", "About"]] as const;
+  let current = $state<string>("dictionaries");
+  // the table of contents marks the section being read
+  $effect(() => {
+    if (!settings) return;
+    const seen = new Map<string, boolean>();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) seen.set(e.target.id, e.isIntersecting);
+      const first = TOC.find(([id]) => seen.get(id));
+      if (first) current = first[0];
+    }, { rootMargin: "-10% 0px -60% 0px" });
+    queueMicrotask(() => { for (const [id] of TOC) { const el = document.getElementById(id); if (el) io.observe(el); } });
+    return () => io.disconnect();
+  });
+
   onMount(() => {
     reload();
     browser.storage.onChanged.addListener((c) => { if ("settings" in c || "__managedStub" in c) reload(); });
@@ -92,18 +109,27 @@
 {/snippet}
 
 {#if settings}
-<main data-loaded>
-  <h1>Wordfinch settings</h1>
-  <p class="muted">New here? The <a href="/setup.html" data-open-setup>setup guide</a> walks through everything.</p>
+<div class="layout">
+<nav class="toc" aria-label="Settings sections">
+  <a class="brand" href="#top"><img src="/icon/32.png" alt="" width="20" height="20" /> Wordfinch</a>
+  {#each TOC as [id, label] (id)}
+    <a href="#{id}" class:current={current === id} aria-current={current === id ? "true" : undefined}>{label}</a>
+  {/each}
+</nav>
+<main data-loaded id="top">
+  <header>
+    <h1>Settings</h1>
+    <p class="muted">New here? The <a href="/setup.html" data-open-setup>setup guide</a> walks through everything.</p>
+  </header>
 
-  <section data-dictionaries>
+  <section id="dictionaries" data-dictionaries>
     <h2>Dictionaries and word lists</h2>
     <p class="muted">Wordfinch needs a dictionary for each language it reads. They're downloaded from their sources,
       not shipped with Wordfinch. Word lists mark many words at once (your own list: “Import a word list” below).</p>
     <Catalogue />
   </section>
 
-  <section>
+  <section id="underlines">
     <h2>Underlines</h2>
     <div class="grid">
       {#each STATUSES as s}
@@ -120,7 +146,7 @@
     </div>
   </section>
 
-  <section>
+  <section id="popup">
     <h2>Dictionary popup</h2>
     <label class="row">Open while holding
       <select data-setting="popup.hoverModifier" value={settings.popup.hoverModifier} disabled={locked("popup.hoverModifier")} onchange={onInput("popup.hoverModifier")}>
@@ -133,7 +159,7 @@
       Open by clicking a word (not inside links or buttons) {@render lock("popup.click")}</label>
   </section>
 
-  <section>
+  <section id="readings">
     <h2>Reading aids</h2>
     <p class="muted">For languages whose dictionary has readings: pinyin for Chinese, furigana for Japanese. Colours are per
       syllable class (Chinese tones).</p>
@@ -158,7 +184,7 @@
     </div>
   </section>
 
-  <section>
+  <section id="pages">
     <h2>Pages</h2>
     <label class="row"><input type="checkbox" data-setting="skipCode" checked={settings.skipCode} disabled={locked("skipCode")} onchange={onInput("skipCode")} />
       Skip code blocks {@render lock("skipCode")}</label>
@@ -167,7 +193,7 @@
       onchange={(e) => save("disabledSites", (e.currentTarget as HTMLTextAreaElement).value.split("\n").map((s) => s.trim()).filter(Boolean))}></textarea>
   </section>
 
-  <section>
+  <section id="appearance">
     <h2>Appearance</h2>
     <label class="row">Font
       <input type="text" data-setting="theme.font" value={settings.theme.font} disabled={locked("theme.font")} onchange={onInput("theme.font")} />
@@ -188,7 +214,7 @@
   <AnkiSettings {settings} {locked} {save} />
   <AiSettings {settings} {locked} {save} />
 
-  <section>
+  <section id="words">
     <h2>Your words</h2>
     <p class="muted">Statuses are stored in this browser. Export them to keep a backup or move them to another browser.</p>
     <div class="row">
@@ -218,7 +244,7 @@
     {#if wordlistResult}<p data-wordlist-result>{wordlistResult}</p>{/if}
   </section>
 
-  <section>
+  <section id="about">
     <h2>About</h2>
     <p class="muted">Language data is downloaded from its sources when you install it:
       dictionaries from <a href="https://www.wikdict.com/">WikDict</a> (CC BY-SA 4.0), <a href="https://cc-cedict.org/">CC-CEDICT</a> (CC BY-SA 4.0) with <a href="https://github.com/fxsjy/jieba">jieba</a> (MIT), and <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a> (EDRDG, CC BY-SA 4.0);
@@ -226,6 +252,7 @@
       word lists from <a href="https://github.com/hermitdave/FrequencyWords">FrequencyWords</a> (CC BY-SA 4.0) and <a href="https://github.com/drkameleon/complete-hsk-vocabulary">complete-hsk-vocabulary</a> (MIT).</p>
   </section>
 </main>
+</div>
 {/if}
 
 <script lang="ts" module>
@@ -236,11 +263,29 @@
 </script>
 
 <style>
-  main { max-width: 720px; margin: 0 auto; padding: 24px; }
-  section { margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--wordfinch-surface0); border-radius: 10px; background: var(--wordfinch-mantle); }
-  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .layout { display: grid; grid-template-columns: 1fr; max-width: 1080px; margin: 0 auto; padding: 28px 24px 64px; gap: 40px; }
+  .toc { display: none; }
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: 190px minmax(0, 760px); justify-content: center; }
+    .toc { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 28px; align-self: start; }
+  }
+  .toc a { color: var(--wordfinch-subtext0); text-decoration: none; padding: 5px 10px; border-radius: 6px; font-size: 13.5px; }
+  .toc a:hover { color: var(--wordfinch-text); background: var(--wordfinch-mantle); }
+  .toc a.current { color: var(--wordfinch-text); background: var(--wordfinch-surface0); }
+  .toc .brand { display: flex; align-items: center; gap: 8px; color: var(--wordfinch-text); font-weight: 600; font-size: 15px; margin-bottom: 12px; padding-left: 8px; }
+  .toc .brand:hover { background: none; }
+  main { min-width: 0; }
+  header { margin-bottom: 20px; }
+  header p { margin: 0; }
+  :global(main > section), main :global(section) {
+    margin: 0 0 18px; padding: 18px 20px; border: 1px solid var(--wordfinch-surface0); border-radius: var(--wf-radius-lg);
+    background: var(--wordfinch-mantle); scroll-margin-top: 20px;
+  }
+  main :global(section > h2) { margin-bottom: 10px; }
+  main :global(section > p.muted:first-of-type) { margin-top: 0; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
   .small { gap: 4px; margin: 0; }
-  .grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; align-items: center; }
+  .grid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; align-items: center; }
   .grid .row { margin: 0; }
   .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-top: 8px; }
   textarea { width: 100%; }
