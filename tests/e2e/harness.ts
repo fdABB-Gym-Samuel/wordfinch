@@ -95,6 +95,14 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       res.writeHead(200, { "content-type": "text/javascript" }).end("/* slow */");
       return;
     }
+    // Spotify's lyrics service: protobuf by default, JSON when asked with format=json (and the player's token)
+    if (u.pathname.startsWith("/color-lyrics/v2/track/")) {
+      if (req.headers.authorization !== "Bearer t0k") { res.writeHead(401).end(); return; }
+      if (u.searchParams.get("format") === "json") {
+        res.writeHead(200, { "content-type": "application/json" }).end(await readFile(resolve(FIXTURES, "spotify/lyrics.json")));
+      } else res.writeHead(200, { "content-type": "application/protobuf" }).end(Buffer.from([0x0a, 0x03, 0x01, 0x02, 0x03]));
+      return;
+    }
     // Crunchyroll's play service: an episode's subtitle and caption tracks (G1: Chinese + English, G2: Chinese, G3: English)
     const play = /^\/v1\/(G\d)\/web\/[^/]+\/play$/.exec(u.pathname);
     if (play) {

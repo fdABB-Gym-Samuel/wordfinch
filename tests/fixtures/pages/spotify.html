@@ -16,12 +16,17 @@
      (window.__seeked). The play/pause button's label is "Pause" while playing. window.__nextSong() changes the song.
      ?player=media: as Spotify, the song is a media element made with createElement and never put in the page,
      its lyrics data (line start times) is downloaded and read with Response.json() (&json=0: it isn't), the
-     line playing follows the element's time, and clicking a line sets the time to the line's start. -->
+     line playing follows the element's time, and clicking a line sets the time to the line's start.
+     &looks=lit: as Spotify in December 2026, lines played and the line playing share a class (JraMq), lines to come don't.
+     &data=protobuf: the player's own lyrics request answers in protobuf (not JSON); asked with format=json and the
+     same Authorization header, it answers JSON (the test server's /color-lyrics/v2/track/…).
+     The page takes the key "q" for itself before anything else (window capture, stopImmediatePropagation). -->
 <div data-wordfinch-fake="spotify" hidden></div>
 <nav>Home · Search · Your Library</nav>
 <main id="main"></main>
 <footer><button data-testid="control-button-playpause" aria-label="Pause">⏯</button></footer>
 <script>
+  addEventListener("keydown", (e) => { if (e.key === "q") e.stopImmediatePropagation(); }, { capture: true });
   const params = new URLSearchParams(location.search);
   const layout = params.get("layout") ?? "testid";
   const SONGS = [
@@ -35,7 +40,10 @@
   button.onclick = () => { window.__playing = !window.__playing; button.setAttribute("aria-label", window.__playing ? "Pause" : "Play"); };
   const lines = () => Array.from(document.querySelectorAll("#lyrics > div"));
   function mark() {
-    lines().forEach((l, i) => { l.className = "ln" + (i < window.__active ? " k7Pq" : i === window.__active ? " Zx3a" : ""); });
+    const lit = params.get("looks") === "lit";
+    lines().forEach((l, i) => {
+      l.className = "ln" + (lit ? (i <= window.__active ? " JraMq" : "") : i < window.__active ? " k7Pq" : i === window.__active ? " Zx3a" : "");
+    });
   }
   function render(song) {
     document.title = song.title;
@@ -87,7 +95,8 @@
       const l = e.target.closest("#lyrics > div");
       if (l) media.currentTime = STARTS[lines().indexOf(l)] ?? 0;
     });
-    if (params.get("json") !== "0") fetch("spotify/lyrics.json").then((r) => r.json());
+    if (params.get("data") === "protobuf") fetch("/color-lyrics/v2/track/4uLU6hMCjMI75M1A2tKUQC/image/x?format=protobuf&vocalRemoval=false", { headers: { authorization: "Bearer t0k" } }).then((r) => r.arrayBuffer());
+    else if (params.get("json") !== "0") fetch("spotify/lyrics.json").then((r) => r.json());
     setTimeout(() => media.play(), 1200);   // once Wordfinch has had a look
   }
   window.__tick = () => { if (window.__playing && window.__active < lines().length - 1) { window.__active++; mark(); } };

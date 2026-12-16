@@ -10,6 +10,7 @@ import { loadManagedSettings, lockedBy, saveSettings, type Settings } from "../.
 import { mozillaLang } from "../../mt/models";
 import { PageChannel } from "../../video/page-channel";
 import type { LyricTiming } from "../../entrypoints/spotify-main.content";
+import { KEY_HANDLER } from "../../entrypoints/spotify-keys.content";
 import { detectLanguage } from "../../packs/detect";
 
 /** Lyric lines, newest known shapes last. The first that finds any is used. */
@@ -112,6 +113,13 @@ export class SpotifyLyrics {
   private lastT = -1;
   /** After Wordfinch jumps to line i (a little before it), the lines before i don't end: shadowing starts at i. */
   private floor = -1;
+  /** Without Spotify's lyrics data: where lines were seen to start (line → the song's time), as the song plays. */
+  private seenStart = new Map<number, number>();
+  private requests = 0;
+  private requestError = "";
+  private handled = new WeakSet<Event>();
+  /** The song's time when shadowing paused it. */
+  private pausedAt = -1;
   private told = "";
 
   static here(settings: Settings): SpotifyLyrics | null {
@@ -124,7 +132,9 @@ export class SpotifyLyrics {
     this.host = host;
     this.mo = new MutationObserver(() => this.schedule());
     this.mo.observe(document.body ?? document.documentElement, { childList: true, subtree: true });
-    addEventListener("keydown", (e) => this.onKey(e), { capture: true });
+    // keys: from the listener that runs before Spotify's scripts (spotify-keys.content.ts), else from here
+    (globalThis as Record<string, unknown>)[KEY_HANDLER] = (e: KeyboardEvent) => this.onKey(e);
+    addEventListener("keydown", (e) => { if (this.onKey(e)) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     // the user clicking a line jumps there: not a line ending
     addEventListener("click", (e) => {
       if (e.isTrusted && e.target instanceof Element && e.target.closest(LINE)) { this.jumpedAt = Date.now(); this.pausedAfter = -1; this.lastT = -1; this.floor = -1; }
@@ -142,6 +152,10 @@ export class SpotifyLyrics {
     try {
       const st = await this.channel.ask("state", {}, 1000);
       this.media = st.media ? { paused: st.paused === true, time: Number(st.time) } : null;
+      this.requests = Number(st.requests) || 0;
+      this.requestError = typeof st.lyricsError === "string" ? st.lyricsError : "";
+      // played on after a shadowing pause: the line that ended isn't "here" any more
+      if (this.pausedAfter >= 0 && this.media && !this.media.paused && this.pausedAt >= 0 && this.media.time > this.pausedAt + 0.4) this.pausedAfter = -1;
       if (typeof st.lyricsN === "number" && st.lyricsN !== this.timingsN) {
         const l = await this.channel.ask("lyrics", {}, 1000);
         this.timingsN = st.lyricsN;
@@ -181,7 +195,7 @@ export class SpotifyLyrics {
   private tell(how: string) {
     if (how === this.told) return;
     this.told = how;
-    console.info(`wordfinch (Spotify): ${how}; the song's audio: ${this.media ? "found" : "not found"}`);
+    console.info(`wordfinch (Spotify): ${how}; the song's audio: ${this.media ? "found" : "not found"}; lyrics requests seen: ${this.requests}${this.requestError ? ` (${this.requestError})` : ""}`);
   }
 
   /** The line playing by the song's position, or -1. */
@@ -206,6 +220,7 @@ export class SpotifyLyrics {
     this.lastT = this.media.paused ? -1 : t;
     this.active = this.lineAt(t, starts);
     if (this.pausedAfter >= 0 && !(t >= starts[this.pausedAfter])) this.pausedAfter = -1;   // went back before it
+    if (this.pausedAfter >= 0 && !this.media.paused && t > this.endOf(this.pausedAfter, starts) + 0.5) this.pausedAfter = -1;   // played on
     if (!this.settings.video.autoPause || this.media.paused || prev < 0 || t <= prev || t - prev > 1.5) return;
     for (let k = Math.max(0, this.floor); k < starts.length; k++) {
       if (!Number.isFinite(starts[k])) continue;
@@ -221,6 +236,7 @@ export class SpotifyLyrics {
   }
 
   private pause() {
+    this.pausedAt = this.media?.time ?? -1;
     const b = this.playButton();
     if (b) b.click();
   }
@@ -314,11 +330,12 @@ export class SpotifyLyrics {
     while (box && !lines.every((l) => box!.contains(l))) box = box.parentElement;
     if (!box || box === this.box) { this.track(); return; }
     this.box = box;
+    this.seenStart.clear();
     this.active = -1;
     this.pausedAfter = -1;
     this.lineMo?.disconnect();
     this.lineMo = new MutationObserver((records) => this.track(records));
-    this.lineMo.observe(box, { attributes: true, subtree: true, attributeFilter: ["class", "aria-current", "data-active"] });
+    this.lineMo.observe(box, { attributes: true, subtree: true, attributeFilter: ["class", "aria-current", "data-active"], attributeOldValue: true });
     this.track();
   }
 
@@ -327,17 +344,21 @@ export class SpotifyLyrics {
     if (this.timed()) return;
     const lines = this.lines();
     let i = SpotifyLyrics.playing(lines);
-    if (i < 0 && records) i = SpotifyLyrics.changedTo(lines, records);
+    if (i < 0 && records) i = SpotifyLyrics.changedTo(lines, records, this.active);
     if (i < 0 || i === this.active) return;
     const prev = this.active;
     this.active = i;
+    // a line seen starting while playing on (not jumped to): where it starts, for replaying it early
+    if (i === prev + 1 && this.media && !this.media.paused && Date.now() - this.jumpedAt >= JUMP_MS) this.seenStart.set(i, Math.max(0, this.media.time - POLL_MS / 1000));
+    if (prev < this.floor) return;   // the lead-in before a line jumped to
+    this.floor = -1;
     if (i !== prev + 1 || prev < 0 || !this.settings.video.autoPause || Date.now() - this.jumpedAt < JUMP_MS) {
       this.pausedAfter = -1;
       return;
     }
     if (!this.isPlaying()) return;
     this.pausedAfter = prev;
-    this.playButton()?.click();
+    this.pause();
   }
 
   /** Which line is playing: by a known marker, else by the classes. Lines that played, the line playing and
@@ -352,10 +373,18 @@ export class SpotifyLyrics {
     looks.forEach((s, i) => { if (i && s === looks[i - 1]) runs[runs.length - 1].len++; else runs.push({ start: i, len: 1 }); });
     if (runs.length === 3 && runs[1].len === 1) return runs[1].start;
     if (runs.length === 2) {
-      if (runs[0].len === 1 && runs[1].len > 1) return 0;
-      if (runs[1].len === 1 && runs[0].len > 1) return runs[1].start;
+      if (runs[1].len === 1 && runs[0].len > 1 && !SpotifyLyrics.marks(looks[runs[0].start], looks[runs[1].start])) return runs[1].start;
+      // lines played and the line playing look alike (Spotify, December 2026: an extra class), lines to come don't
+      return runs[0].len - 1;
     }
     return -1;
+  }
+
+  /** Whether look a has every class look b has, and more (lines lit up so far, against lines to come). */
+  private static marks(a: string, b: string): boolean {
+    const classes = (x: string) => new Set(x.split(/[\s|>]+/).filter(Boolean));
+    const ca = classes(a), cb = classes(b);
+    return ca.size > cb.size && [...cb].every((c) => ca.has(c));
   }
 
   /** How a line looks: its classes, its own wrappers' (up to the box the other lines are in) and its children's. */
@@ -367,12 +396,14 @@ export class SpotifyLyrics {
   }
 
   /** The line that became the playing one, from the lines whose look just changed: the one that now looks
-   *  like no other (the last of them, as a line ending changes it and the one before). -1 if none. */
-  static changedTo(lines: Element[], records: MutationRecord[]): number {
+   *  like no other (the last of them, as a line ending changes it and the one before); else the line after the
+   *  one playing, when only it changed (the last line lit up, when all lines then look alike). -1 if none. */
+  static changedTo(lines: Element[], records: MutationRecord[], active = -1): number {
     const changed = new Set<number>();
     for (const r of records) {
       const t = r.target as Element;
       if (t.closest?.("wordfinch-word, [data-wordfinch-ui]")) continue;
+      if (r.attributeName && r.oldValue === t.getAttribute(r.attributeName)) continue;   // set to what it was
       const i = lines.findIndex((l) => l === t || l.contains(t) || t.contains(l));
       if (i >= 0 && !(t.contains(lines[i]) && t !== lines[i] && lines.some((o) => o !== lines[i] && t.contains(o)))) changed.add(i);
     }
@@ -381,7 +412,8 @@ export class SpotifyLyrics {
     const count = new Map<string, number>();
     for (const x of looks) count.set(x, (count.get(x) ?? 0) + 1);
     const unique = [...changed].filter((i) => count.get(looks[i]) === 1);
-    return unique.length ? Math.max(...unique) : -1;
+    if (unique.length) return Math.max(...unique);
+    return changed.size === 1 && changed.has(active + 1) && active >= 0 ? active + 1 : -1;
   }
 
   private playButton(): HTMLElement | null { return document.querySelector<HTMLElement>(PLAY); }
@@ -400,7 +432,7 @@ export class SpotifyLyrics {
     this.lastT = -1;
     this.floor = i;
     (lines[i] as HTMLElement).click();
-    const start = this.timed() ? this.starts[i] : NaN;
+    const start = this.timed() ? this.starts[i] : this.seenStart.get(i) ?? NaN;
     if (Number.isFinite(start) && start > 0) {
       void this.channel?.ask("nudge", { near: start, to: start - LEAD_IN }, 3000).then((r) => {
         if (!r.done) console.info(`wordfinch (Spotify): couldn't start the line earlier (the song was at ${r.before ?? "?"} s, the line starts at ${start} s)`);
@@ -410,20 +442,25 @@ export class SpotifyLyrics {
 
   /** The line playing (or that just ended, when shadowing paused the song), or -1. */
   private here(lines: Element[]): number {
-    if (this.pausedAfter >= 0 && !this.isPlaying()) return this.pausedAfter;
+    // the line shadowing paused after, until the song plays on (pausedAfter is cleared then): the state
+    // polled may not show the pause yet
+    if (this.pausedAfter >= 0) return this.pausedAfter;
     if (this.timed()) {
       const i = this.lineAt(this.media!.time, this.starts);
       return this.floor > i ? this.floor : i;   // just jumped to a little before line floor
     }
-    const i = SpotifyLyrics.playing(lines);
-    return i >= 0 ? i : this.active;
+    let i = SpotifyLyrics.playing(lines);
+    if (i < 0) i = this.active;
+    return this.floor > i ? this.floor : i;
   }
 
   /** Study keys, as on videos: a previous line, d next line, r replay, q shadowing, e translation. */
-  private onKey(e: KeyboardEvent) {
-    if (!e.isTrusted || !this.on() || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
+  private onKey(e: KeyboardEvent): boolean {
+    if (this.handled.has(e) || !e.isTrusted || !this.on() || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return false;
+    if (!"adrqe".includes(e.key.toLowerCase()) || e.key.length !== 1) return false;
     const lines = this.lines();
-    if (!lines.length) return;
+    if (!lines.length) return false;
+    this.handled.add(e);
     const here = this.here(lines);
     const key = e.key.toLowerCase();
     if (here < 0 && "adr".includes(key) && !this.told.startsWith("line times")) this.describe(lines);
@@ -440,21 +477,19 @@ export class SpotifyLyrics {
       case "q": {
         if (this.locked("video.autoPause")) { this.toast("Set by your system configuration"); break; }
         const on = !this.settings.video.autoPause;
-        this.change({ autoPause: on });
         this.toast(on ? "Shadowing (pause after each line): on" : "Shadowing (pause after each line): off");
+        this.change({ autoPause: on });
         break;
       }
       case "e": {
         if (this.locked("video.translationMode")) { this.toast("Set by your system configuration"); break; }
         const next = MODES[(MODES.indexOf(this.settings.video.translationMode) + 1) % MODES.length];
-        this.change({ translationMode: next });
         this.toast(`Translation: ${next}`);
+        this.change({ translationMode: next });
         break;
       }
-      default: return;
     }
-    e.preventDefault();
-    e.stopPropagation();
+    return true;
   }
 
   /** The line playing can't be told: say what the lines look like (to fix this for Spotify's current page). */
@@ -462,7 +497,7 @@ export class SpotifyLyrics {
     const look = (l: Element) => [l, ...Array.from(l.children).filter((c) => !c.matches("wordfinch-word, [data-wordfinch-ui]"))]
       .map((e) => e.tagName.toLowerCase() + (e.className ? "." + String(e.className).trim().split(/\s+/).join(".") : "")).join(" > ");
     const sample = lines.slice(0, 4).map(look);
-    console.info(`wordfinch (Spotify): can't tell which line is playing. The song's audio: ${this.media ? "found" : "not found"}; Spotify's lyrics data: ${this.timings.length} lines. The first lines look like:\n${sample.join("\n")}`);
+    console.info(`wordfinch (Spotify): can't tell which line is playing. The song's audio: ${this.media ? "found" : "not found"}; Spotify's lyrics data: ${this.timings.length} lines (lyrics requests seen: ${this.requests}${this.requestError ? `, ${this.requestError}` : ""}). The first lines look like:\n${sample.join("\n")}`);
   }
 
   /** A video setting changed here: now, and saved (the same settings as on videos). */
@@ -470,7 +505,7 @@ export class SpotifyLyrics {
     Object.assign(this.mine, patch);
     this.settings = { ...this.settings, video: { ...this.settings.video, ...patch } };
     void saveSettings({ video: patch });
-    this.scan();
+    try { this.scan(); } catch (e) { console.warn("wordfinch (Spotify):", e); }
   }
 
   private toast(text: string) {

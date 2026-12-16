@@ -242,8 +242,10 @@ that line. Shadowing and the keys work as on videos: `q` shadowing (the song
 pauses when a line ends), `r` plays the line again, `a`/`d` previous and next
 line, `e` translation shown → blurred → hidden. Wordfinch reads where the song is
 and each line's start time from Spotify's own lyrics data, so it pauses just
-before the next line and starts a line 0.4 s early; when it can't see those, it
-tells the line playing by how Spotify styles it. Either way this needs synced
+before the next line and starts a line 0.4 s early (if Spotify's player gets the
+lyrics in another format, Wordfinch asks Spotify again for them as JSON); when it
+can't see those, it tells the line playing by how Spotify styles it, and learns
+where each line starts as the song plays. Either way this needs synced
 lyrics. Traditional characters are translated as simplified ones (the
 translation model reads only those). Cards have the line, its
 translation and the song's title. Spotify

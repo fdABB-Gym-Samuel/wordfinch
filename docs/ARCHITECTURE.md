@@ -167,6 +167,10 @@ content script: src/youtube/bridge.ts → src/youtube/controller.ts
   `Response.json`: `lyrics.lines[].startTimeMs`), and can move the song (`nudge`). The content side
   polls it (100 ms), matches the data's lines to the page's by text, and shadows by time; without the
   data, the line playing is the line whose look became unique when the lines' classes changed.
+  The player may get the lyrics as protobuf: the script then asks the same URL again with
+  `format=json` and the player's own headers (its token). Spotify takes some keys (`q`) before
+  other listeners: `spotify-keys.content.ts` listens at `document_start`, before Spotify's scripts,
+  and calls the adapter through a global in the content scripts' shared world.
 - Packs can prepare text for the translation engine (`forTranslation`, `translateAs`): Chinese turns
   traditional characters into simplified ones, as Mozilla's model only reads those.
 - Lines a site only shows as they come (Netflix, when its manifest can't be seen): the site's

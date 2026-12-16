@@ -152,4 +152,28 @@ forEachBrowser((name) => {
     await eventually(async () => (await media(page)).paused, 5000, "paused after a line");
     expect((await media(page)).time).toBeLessThan(2.4);
   });
+
+  test("the player's lyrics come as protobuf: Wordfinch asks again for JSON, with the player's token", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+    const page = await open("testid", "&player=media&data=protobuf");
+    await eventually(async () => (await media(page)).time > 0.3, 8000, "playing");
+    await eventually(async () => (await media(page)).paused, 5000, "paused at the end of the first line");
+    expect((await media(page)).time).toBeLessThan(1.6);
+    await page.keyboard.press("d");
+    await eventually(async () => Math.abs((await media(page)).time - 1.1) < 0.15, 3000, "the next line, from 1.1 s");
+  });
+
+  test("Spotify's current looks (lines played and the line playing alike): shadowing, and r from the line's start as seen", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+    const page = await open("testid", "&player=media&json=0&looks=lit");
+    await eventually(async () => (await media(page)).time > 0.3, 8000, "playing");
+    await eventually(async () => (await media(page)).paused, 5000, "paused after the first line");
+    expect((await media(page)).time).toBeLessThan(2.4);
+    await page.click("[data-testid=control-button-playpause]");   // play on
+    await eventually(async () => !(await media(page)).paused, 3000, "playing again");
+    await eventually(async () => (await media(page)).paused, 5000, "paused after the second line");
+    expect((await media(page)).time).toBeGreaterThan(2.9);
+    await page.keyboard.press("r");   // the second line, from a little before where it was seen to start (1.5 s)
+    await eventually(async () => { const m = await media(page); return !m.paused && m.time > 0.9 && m.time < 1.45; }, 3000, "replaying from just before 1.5 s");
+  });
 });

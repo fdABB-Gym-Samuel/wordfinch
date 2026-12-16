@@ -1,8 +1,9 @@
 // Runs in Spotify's page world. The lyrics view doesn't say in the page which line is playing, and the
 // audio element isn't in the page either (it's made with createElement and kept by the player), so this
 // keeps both: the media elements the player makes (for where the song is and whether it plays) and the
-// lyrics data it downloads (each line's start time). It can also move the song a little earlier, so
-// replaying a line doesn't cut its first word.
+// lyrics data it downloads (each line's start time). The player may ask for the lyrics in protobuf: then this
+// asks the same service again for JSON, with the player's own request headers. It can also move the song a
+// little earlier, so replaying a line doesn't cut its first word.
 // Talks to Wordfinch's content script through src/video/page-channel.ts (tag "wordfinch-spfy").
 import { servePage } from "../video/page-channel";
 
@@ -59,11 +60,42 @@ export default defineContentScript({
       return value;
     };
 
+    // the player's lyrics request (color-lyrics/v2/track/<id>…): read its answer; not JSON, ask for JSON
+    const seen = { requests: 0, error: "" };
+    const LYRICS = /\/color-lyrics\/v2\/track\//;
+    const fetch0 = window.fetch;
+    const readLyrics = async (res: Response, url: string, input: RequestInfo | URL, init?: RequestInit) => {
+      const before = lyrics.n;
+      try { consider(await json.call(res)); } catch { /* protobuf */ }
+      if (lyrics.n !== before) return;
+      try {
+        const u = new URL(url, location.href);
+        u.searchParams.set("format", "json");
+        const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
+        headers.set("accept", "application/json");
+        const again = await fetch0.call(window, u.toString(), { headers, credentials: init?.credentials ?? "same-origin" });
+        if (!again.ok) { seen.error = `asked for JSON: HTTP ${again.status}`; return; }
+        consider(await json.call(again));
+        if (lyrics.n === before) seen.error = "the answer had no synced lines";
+      } catch (e) {
+        seen.error = String(e instanceof Error ? e.message : e);
+      }
+    };
+    window.fetch = async function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+      const res = await fetch0.call(this ?? window, input, init);
+      try {
+        const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+        if (LYRICS.test(url) && res.ok) { seen.requests++; void readLyrics(res.clone(), url, input, init); }
+      } catch { /* not ours to break */ }
+      return res;
+    } as typeof window.fetch;
+
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     servePage("wordfinch-spfy", {
       state: async () => {
         const m = el();
-        return { media: !!m, paused: m ? m.paused : null, time: m ? m.currentTime : null, lyricsN: lyrics.n };
+        return { media: !!m, paused: m ? m.paused : null, time: m ? m.currentTime : null, lyricsN: lyrics.n,
+          requests: seen.requests, lyricsError: seen.error };   // not "error": that means the request failed
       },
       lyrics: async () => ({ lines: lyrics.lines, n: lyrics.n }),
       /** After the player has jumped to a line (near `near`), put the song at `to`. */
