@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DEFAULT_SETTINGS, mergeSettings, deckFor, forSite, sitePatch } from "../../src/core/settings";
+import { DEFAULT_SETTINGS, mergeSettings, actionOf, deckFor, forSite, sitePatch } from "../../src/core/settings";
 
 test("defaults follow the design", () => {
   // the Finch theme: the logo's pink, yellow and violet for unknown, learning and tracked
@@ -123,4 +123,17 @@ test("AI: Claude by default; another provider, a model per provider, an address 
   expect(mergeSettings(DEFAULT_SETTINGS, { ai: { provider: "skynet" } }).errors).toHaveLength(1);
   expect(mergeSettings(DEFAULT_SETTINGS, { ai: { models: { skynet: "x" } } }).errors).toHaveLength(1);
   expect(mergeSettings(DEFAULT_SETTINGS, { ai: { customBase: "ftp://x" } }).errors).toHaveLength(1);
+});
+
+test("keys: each action has a key, changeable; a pressed key finds its action", () => {
+  expect(DEFAULT_SETTINGS.keys).toMatchObject({ prev: "a", next: "d", replay: "r", shadow: "q", translation: "e", hide: "h",
+    save: "s", explain: "x", unknown: "1", learning: "2", known: "3", track: "t", ignore: "i" });
+  const s = mergeSettings(DEFAULT_SETTINGS, { keys: { replay: "F", shadow: "ArrowDown" } }).settings;
+  expect(actionOf(s, "f", ["prev", "next", "replay"])).toBe("replay");   // letters in either case
+  expect(actionOf(s, "F", ["replay"])).toBe("replay");
+  expect(actionOf(s, "r", ["replay"])).toBeNull();
+  expect(actionOf(s, "ArrowDown", ["shadow"])).toBe("shadow");
+  expect(actionOf(s, "s", ["prev", "next"])).toBeNull();   // only the actions asked about
+  expect(mergeSettings(DEFAULT_SETTINGS, { keys: { replay: "" } }).errors).toHaveLength(1);
+  expect(mergeSettings(DEFAULT_SETTINGS, { keys: { replay: "two words" } }).errors).toHaveLength(1);
 });

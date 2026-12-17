@@ -9,6 +9,7 @@
   import AiSettings from "./AiSettings.svelte";
   import Catalogue from "./Catalogue.svelte";
   import VideoSettings from "./VideoSettings.svelte";
+  import KeySettings from "./KeySettings.svelte";
   import Info from "./Info.svelte";
 
   let settings = $state<Settings | null>(null);
@@ -37,7 +38,7 @@
     managed = lockedBy(await loadManagedSettings());
   }
   const TOC = [["dictionaries", "Dictionaries"], ["underlines", "Underlines"], ["popup", "Dictionary popup"], ["readings", "Reading aids"],
-    ["pages", "Pages"], ["appearance", "Appearance"], ["videos", "Videos and lyrics"], ["anki", "Anki"], ["ai", "AI explanations"],
+    ["pages", "Pages"], ["appearance", "Appearance"], ["videos", "Videos and lyrics"], ["keys", "Keys"], ["anki", "Anki"], ["ai", "AI explanations"],
     ["words", "Your words"], ["about", "About"]] as const;
   let current = $state<string>("dictionaries");
   // the table of contents marks the section being read
@@ -275,6 +276,7 @@
   </section>
 
   <VideoSettings {settings} {locked} {save} />
+  <KeySettings {settings} {locked} {save} />
 
   <AnkiSettings {settings} {locked} {save} />
   <AiSettings {settings} {locked} {save} />

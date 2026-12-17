@@ -6,6 +6,7 @@
 // turn the next sync into a full-sync conflict), and they leave the queue only once a later
 // sync has sent them. Adding is idempotent per card (its uid), so re-sending is safe.
 import { ANKI_CLOSED } from "./anki-connect";
+import { ttsTag } from "./anki-note";
 import { HELPER_FORBIDDEN } from "./anki-link";
 import type { TabMessage } from "./messages";
 import { deckFor, type Settings } from "./settings";
@@ -248,7 +249,8 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
       const pack = await deps.getPack(c.lang);
       const [entry] = pack.lookup(c.word);
       const fields: Record<string, string> = {
-        Word: c.word, Reading: entry?.reading ?? "", Meaning: entry?.senses.join("; ") ?? "",
+        // the reading, and the word spoken by Anki's own text-to-speech (the system's voice for the language)
+        Word: c.word, Reading: `${entry?.reading ?? ""} ${ttsTag(c.lang, c.word)}`.trim(), Meaning: entry?.senses.join("; ") ?? "",
         Sentence: c.sentence, SentenceTranslation: c.translation ?? "", Source: c.url,
       };
       await store.queueCard({ uid: crypto.randomUUID(), lang: c.lang, fields, media: c.media });

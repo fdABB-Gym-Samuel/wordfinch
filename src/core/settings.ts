@@ -36,6 +36,17 @@ export interface SiteVideo {
 }
 const SITE_DEFAULT: SiteVideo = { translation: "default", translationMode: "default", showSubs: "default", autoPause: "default" };
 
+/** Keyboard actions: on videos and lyrics, and in the word popup. Values are KeyboardEvent.key names. */
+export const KEY_ACTIONS = {
+  prev: ["Previous line", "a"], next: ["Next line", "d"], replay: ["Replay the line", "r"],
+  shadow: ["Shadowing on or off", "q"], translation: ["Translation: shown, blurred, hidden", "e"], hide: ["Hide Wordfinch's subtitles", "h"],
+  save: ["Save a card", "s"], explain: ["Explain with AI", "x"],
+  unknown: ["Mark unknown", "1"], learning: ["Mark learning", "2"], known: ["Mark known", "3"], track: ["Track (save as a card later)", "t"], ignore: ["Ignore", "i"],
+} as const;
+export type KeyAction = keyof typeof KEY_ACTIONS;
+export const VIDEO_KEYS: KeyAction[] = ["prev", "next", "replay", "shadow", "translation", "hide"];
+export const POPUP_KEYS: KeyAction[] = ["save", "explain", "unknown", "learning", "known", "track", "ignore"];
+
 export type ThemePreset = "finch" | "catppuccin";
 /** What picking a theme sets: its colours, accent and font, and its underline and tone colours. */
 export const THEMES: Record<ThemePreset, {
@@ -82,6 +93,8 @@ export interface Settings {
     classColors: [string, string, string, string, string];
   };
   skipCode: boolean;
+  /** The key for each keyboard action (KeyboardEvent.key; letters match in either case). */
+  keys: Record<KeyAction, string>;
   /** Hostnames where wordfinch does nothing. */
   disabledSites: string[];
   anki: {
@@ -152,6 +165,7 @@ export const DEFAULT_SETTINGS: Settings = {
     classColors: [...THEMES.finch.classColors],
   },
   skipCode: true,
+  keys: Object.fromEntries(Object.entries(KEY_ACTIONS).map(([k, [, key]]) => [k, key])) as Record<KeyAction, string>,
   disabledSites: [],
   anki: { enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", decks: {}, noteTypes: [], syncMedia: true },
   ai: { enabled: false, provider: "claude", model: "claude-opus-5-5", models: {}, customBase: "" },
@@ -222,6 +236,10 @@ function mergeValue(base: unknown, value: unknown, path: string, errors: string[
       && value.x >= 0 && value.x <= 1 && value.y >= 0 && value.y <= 1;
     if (!ok) { errors.push(`${path}: expected { x, y } between 0 and 1, or null`); return base; }
     return { x: value.x, y: value.y };
+  }
+  if (path.startsWith("keys.") && (typeof value !== "string" || !/^\S{1,20}$/.test(value))) {
+    errors.push(`${path}: expected a key name (a letter, a digit, or a name like ArrowLeft)`);
+    return base;
   }
   if (path === "theme.css" && typeof value === "string" && value.length > MAX_CSS) {
     errors.push(`${path}: at most ${MAX_CSS.toLocaleString("en")} characters`);
@@ -350,4 +368,19 @@ export function sitePatch(settings: Settings, site: MediaSite, patch: Partial<Se
 /** The deck a card in this language goes to: the language's own, else the general one. */
 export function deckFor(settings: Settings, lang: string): string {
   return settings.anki.decks[lang]?.trim() || settings.anki.deck;
+}
+
+/** The action among these that a pressed key (KeyboardEvent.key) is set for, or null. */
+export function actionOf(settings: Settings, key: string, among: readonly KeyAction[]): KeyAction | null {
+  const k = key.length === 1 ? key.toLowerCase() : key;
+  return among.find((a) => {
+    const set = settings.keys[a];
+    return (set.length === 1 ? set.toLowerCase() : set) === k;
+  }) ?? null;
+}
+
+/** A key as shown in hints ("a", "ArrowLeft" → "←"). */
+export function keyLabel(key: string): string {
+  const names: Record<string, string> = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", " ": "Space", Escape: "Esc" };
+  return names[key] ?? (key.length === 1 ? key.toLowerCase() : key);
 }

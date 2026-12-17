@@ -2,7 +2,7 @@ import { mount, unmount } from "svelte";
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { createShadowRootUi, type ShadowRootContentScriptUi } from "wxt/utils/content-script-ui/shadow-root";
 import { send } from "../core/messages";
-import type { Settings } from "../core/settings";
+import { actionOf, POPUP_KEYS, type KeyAction, type Settings } from "../core/settings";
 import type { Entry, Status } from "../core/types";
 import { PopupState } from "../ui/popup-state.svelte";
 import { themeCss, userCss } from "../ui/theme";
@@ -11,7 +11,8 @@ import type { PageController } from "./controller";
 import { sentenceAround } from "./sentence";
 
 const INTERACTIVE = "a, button, label, select, summary, [role=button], [role=link], [onclick]";
-const KEYS: Record<string, Status> = { "1": "unknown", "2": "learning", "3": "known", t: "tracked", i: "ignored" };
+/** Status actions (Settings → Keys) → the status they set. */
+const STATUS_OF: Partial<Record<KeyAction, Status>> = { unknown: "unknown", learning: "learning", known: "known", track: "tracked", ignore: "ignored" };
 const MAX_SELECTION = 20;
 
 /** Whether a key event goes to an editor (input, textarea, select, contenteditable), looking into shadow roots. */
@@ -92,6 +93,7 @@ export class PopupController {
     this.settings = settings;
     this.state.colors = settings.readings.colors;
     this.state.ai = settings.ai.enabled;
+    this.state.keys = { ...settings.keys };
     // the theme, then the person's own CSS (after the popup's own styles, so it wins)
     if (this.themeStyle) this.themeStyle.textContent = themeCss(settings);
     if (this.userStyle) this.userStyle.textContent = userCss(settings);
@@ -139,10 +141,11 @@ export class PopupController {
       return;
     }
     if (!this.state.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    const action = actionOf(this.settings, e.key, POPUP_KEYS);
     if (e.key === "Escape") this.close();
-    else if (e.key.toLowerCase() === "s") this.saveCard();
-    else if (e.key.toLowerCase() === "x" && this.state.ai) this.explain();
-    else if (KEYS[e.key.toLowerCase()]) this.setStatus(KEYS[e.key.toLowerCase()]);
+    else if (action === "save") this.saveCard();
+    else if (action === "explain" && this.state.ai) this.explain();
+    else if (action && STATUS_OF[action]) this.setStatus(STATUS_OF[action]!);
     else return;
     e.preventDefault();
     e.stopPropagation();

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, test } from "vitest";
 import { ANKI_CLOSED, createAnkiConnect } from "../../src/core/anki-connect";
-import { BACK, CSS, FIELDS, FRONT } from "../../src/core/anki-note";
+import { BACK, CSS, FIELDS, FRONT, OLD_LAYOUTS } from "../../src/core/anki-note";
 import { createAnkiSync } from "../../src/core/anki-sync";
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from "../../src/core/settings";
 import { StatusStore } from "../../src/core/statuses";
@@ -84,6 +84,19 @@ test("addNote: creates the note type and deck once, stores media, bolds the word
   expect(anki.state.calls.filter((a) => a === "createModel")).toHaveLength(1);
 });
 
+test("a note type with the first layout (sentence on the front) gets the new one; one changed by hand is kept", async () => {
+  const anki = fakeAnkiConnect();
+  const old = OLD_LAYOUTS[0];
+  anki.models.set("wordfinch", { fields: FIELDS, css: old.css, templates: [{ Name: "Recognition", Front: old.front, Back: old.back }] });
+  const link = make(anki);
+  await link.request("addNote", { fields: { Word: "perro" }, media: [], cardId: "u1" });
+  expect(anki.models.get("wordfinch")!.templates[0]).toMatchObject({ Front: FRONT, Back: BACK });
+  expect(anki.models.get("wordfinch")!.css).toBe(CSS);
+  anki.models.get("wordfinch")!.templates[0].Front = "<b>mine {{Word}}</b>";
+  await link.request("addNote", { fields: { Word: "gato" }, media: [], cardId: "u2" });
+  expect(anki.models.get("wordfinch")!.templates[0].Front).toBe("<b>mine {{Word}}</b>");
+});
+
 test("Anki that doesn't answer (a dialog open, busy) times out instead of hanging the sync", async () => {
   const hang = (_u: unknown, init?: RequestInit) => new Promise<Response>((_, reject) =>
     init?.signal?.addEventListener("abort", () => reject(new DOMException("timed out", "TimeoutError"))));
@@ -101,6 +114,7 @@ test("the card template is the helper's", () => {
   const block = (name: string) => new RegExp(`${name} = """([\\s\\S]*?)"""`).exec(py)![1];
   expect(FRONT).toBe(block("FRONT"));
   expect(BACK).toBe(block("BACK"));
+  expect(FRONT).toBe('<div class="word">{{Word}}</div>');   // the word on the front, the rest on the back
   expect(CSS).toBe(block("CSS"));
   expect(py).toContain(`FIELDS = ${JSON.stringify(FIELDS).replace(/,/g, ", ")}`);
 });

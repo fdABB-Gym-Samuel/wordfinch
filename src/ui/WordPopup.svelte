@@ -1,15 +1,17 @@
 <script lang="ts">
+  import { keyLabel } from "../core/settings";
   import type { Status } from "../core/types";
   import type { PopupState } from "./popup-state.svelte";
 
   let { popup }: { popup: PopupState } = $props();
 
-  const BUTTONS: { status: Status; label: string; key: string }[] = [
-    { status: "unknown", label: "Unknown", key: "1" },
-    { status: "learning", label: "Learning", key: "2" },
-    { status: "known", label: "Known", key: "3" },
-    { status: "tracked", label: "Track", key: "t" },
-    { status: "ignored", label: "Ignore", key: "i" },
+  /** Each status button and the key action that sets it (its key is the one chosen in Settings → Keys). */
+  const BUTTONS: { status: Status; label: string; action: string }[] = [
+    { status: "unknown", label: "Unknown", action: "unknown" },
+    { status: "learning", label: "Learning", action: "learning" },
+    { status: "known", label: "Known", action: "known" },
+    { status: "tracked", label: "Track", action: "track" },
+    { status: "ignored", label: "Ignore", action: "ignore" },
   ];
 
   let el = $state<HTMLElement | null>(null);
@@ -83,8 +85,8 @@
     {#if popup.explanation}<p class="explanation" data-explanation>{popup.explanation}</p>{/if}
     <div class="save">
       {#if popup.saved}<span data-saved>{popup.saved}</span>
-      {:else}<button data-save onclick={(e) => e.isTrusted && popup.onSave()}>Save card <kbd>s</kbd></button>{/if}
-      {#if popup.ai && !popup.explanation}<button data-explain class="explain" onclick={(e) => e.isTrusted && popup.onExplain()}>Explain <kbd>x</kbd></button>{/if}
+      {:else}<button data-save onclick={(e) => e.isTrusted && popup.onSave()}>Save card <kbd>{keyLabel(popup.keys.save)}</kbd></button>{/if}
+      {#if popup.ai && !popup.explanation}<button data-explain class="explain" onclick={(e) => e.isTrusted && popup.onExplain()}>Explain <kbd>{keyLabel(popup.keys.explain)}</kbd></button>{/if}
     </div>
     <div class="statuses">
       {#each BUTTONS as b}
@@ -93,7 +95,7 @@
           class:current={popup.status === b.status}
           style="--current: {popup.status === b.status ? 1 : 0}; --c: var(--wordfinch-status-{b.status})"
           onclick={(e) => e.isTrusted && popup.onStatus(b.status)}
-        >{b.label} <kbd>{b.key}</kbd></button>
+        >{b.label} <kbd>{keyLabel(popup.keys[b.action])}</kbd></button>
       {/each}
     </div>
   </div></div>

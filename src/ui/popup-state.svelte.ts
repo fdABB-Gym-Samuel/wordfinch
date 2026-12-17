@@ -16,6 +16,8 @@ export class PopupState {
   saved = $state("");
   /** AI explanations are on (the Explain button shows). */
   ai = $state(false);
+  /** The keys for the popup's actions, as shown on its buttons (Settings → Keys). */
+  keys = $state<Record<string, string>>({ save: "s", explain: "x", unknown: "1", learning: "2", known: "3", track: "t", ignore: "i" });
   /** The AI's explanation of the word here, "Asking Claude…" meanwhile, or why it failed. */
   explanation = $state("");
   onExplain: () => void = () => {};

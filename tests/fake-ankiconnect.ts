@@ -47,6 +47,27 @@ export function fakeAnkiConnect(opts: { models?: Record<string, string[]>; cards
         models.set(name, { fields: p.inOrderFields as string[], css: p.css as string, templates: p.cardTemplates as Model["templates"] });
         return { name };
       }
+      case "modelTemplates": {
+        const m = models.get(p.modelName as string);
+        if (!m) throw new Error(`model was not found: ${p.modelName}`);
+        return Object.fromEntries(m.templates.map((t) => [t.Name, { Front: t.Front, Back: t.Back }]));
+      }
+      case "modelStyling": {
+        const m = models.get(p.modelName as string);
+        if (!m) throw new Error(`model was not found: ${p.modelName}`);
+        return { css: m.css };
+      }
+      case "updateModelTemplates": {
+        const { name, templates } = p.model as { name: string; templates: Record<string, { Front: string; Back: string }> };
+        const m = models.get(name)!;
+        m.templates = m.templates.map((t) => (templates[t.Name] ? { Name: t.Name, ...templates[t.Name] } : t));
+        return null;
+      }
+      case "updateModelStyling": {
+        const { name, css } = p.model as { name: string; css: string };
+        models.get(name)!.css = css;
+        return null;
+      }
       case "createDeck": decks.add(p.deck as string); return 1;
       case "storeMediaFile": {
         const name = p.filename as string;

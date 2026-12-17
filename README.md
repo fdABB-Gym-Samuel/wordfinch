@@ -168,7 +168,7 @@ subtitles with its own:
   player's corner): every line with its time
   (click to go there), the current one marked, and how much of the video you
   understand (also on the toolbar badge);
-- **keys** (not while typing): `a` previous line, `d` next line, `r` replay the
+- **keys** (not while typing; each can be changed under Settings → Keys): `a` previous line, `d` next line, `r` replay the
   line, `q` shadowing (pause after each line), `e` translation shown → blurred → hidden;
   `a`, `d` and `r` start a line 0.3 s early, as subtitles are often timed a little
   late and would cut its first word;
@@ -319,9 +319,12 @@ Either way:
   dictionary has it. Other note types: name the field (and, if you like, the
   language) in the settings.
 - Cards go to the deck `wordfinch` (changeable, and per language: e.g. Chinese cards to
-  one deck and Japanese to another), note type `wordfinch`: the sentence on
-  the front, the word, its reading (if the language has one) and meaning on the
-  back. A card saved while Anki can't be reached waits and is sent later.
+  one deck and Japanese to another), note type `wordfinch`: the word on
+  the front; on the back its reading (if the language has one) with the word
+  spoken by Anki's own text-to-speech (your system's voice for the language),
+  its meaning, the line's audio and screenshot (videos without copy protection),
+  the sentence with its translation, and a link back. A `wordfinch` note type
+  from an earlier version gets this layout unless you changed its templates. A card saved while Anki can't be reached waits and is sent later.
 - Wordfinch checks Anki when the browser starts, every 30 minutes, after saving a
   card, and with the ↻ button in the toolbar.
 

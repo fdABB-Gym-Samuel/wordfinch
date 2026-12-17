@@ -3,7 +3,7 @@
   import type { AnkiStatus } from "../core/anki-sync";
   import { browserConsent, FOR_ANKIWEB } from "../core/data-consent";
   import { send } from "../core/messages";
-  import type { Settings } from "../core/settings";
+  import { keyLabel, type Settings } from "../core/settings";
   import { LANGUAGES } from "../packs/detect";
   import HelperDownload from "./HelperDownload.svelte";
   import Info from "./Info.svelte";
@@ -106,7 +106,7 @@
     onchange={(e) => save("anki.enabled", (e.currentTarget as HTMLInputElement).checked)} />
     Take word statuses from my Anki reviews, and save words as cards</label>
     <Info>A word is known when one of its cards has an interval of {settings.anki.knownInterval} days or more, and
-      learning once you've studied it. Words you save from the popup (<kbd>s</kbd>) become cards in your deck.</Info></div>
+      learning once you've studied it. Words you save from the popup (<kbd>{keyLabel(settings.keys.save)}</kbd>) become cards in your deck.</Info></div>
 
   {#if settings.anki.enabled}
     <fieldset class="via" disabled={locked("anki.via")}>
@@ -212,7 +212,7 @@
 <section data-tracked>
   <h2>Tracked words</h2>
   {#if tracked.length === 0}
-    <p class="muted">Words you track (press <kbd>t</kbd> in the popup) are listed here, to save as cards later.</p>
+    <p class="muted">Words you track (press <kbd>{keyLabel(settings.keys.track)}</kbd> in the popup) are listed here, to save as cards later.</p>
   {:else}
     <ul>
       {#each tracked as item}

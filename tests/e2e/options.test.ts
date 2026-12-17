@@ -174,4 +174,22 @@ forEachBrowser((name) => {
       await ctx.bg({ type: "__saveSettings", patch: { anki: { enabled: false, via: "helper", decks: { zh: "" } } } });
     }
   });
+
+  test("keys: click one, press the new key; a clash with another action is pointed out; reset puts it back", async () => {
+    const opts = await options();
+    if (name === "chromium") await opts.bringToFront();
+    try {
+      await opts.waitForSelector("[data-key-set='replay']");
+      await opts.click("[data-key-set='replay']");
+      await opts.keyboard.press("F");
+      await eventually(async () => (await ctx.bg<{ keys: Record<string, string> }>({ type: "__getSettings" })).keys.replay === "f", 3000, "saved");
+      await opts.click("[data-key-set='replay']");
+      await opts.keyboard.press("a");   // already "previous line"
+      await eventually(async () => /same key as Previous line/.test(await opts.$eval("[data-key-action='replay']", (e) => e.textContent ?? "")), 3000, "clash shown");
+      await opts.click("[data-key-reset='replay']");
+      await eventually(async () => (await ctx.bg<{ keys: Record<string, string> }>({ type: "__getSettings" })).keys.replay === "r", 3000, "reset");
+    } finally {
+      await ctx.bg({ type: "__saveSettings", patch: { keys: { replay: "r" } } });
+    }
+  });
 });

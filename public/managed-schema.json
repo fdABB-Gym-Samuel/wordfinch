@@ -594,6 +594,51 @@
           ]
         }
       }
+    },
+    "keys": {
+      "type": "object",
+      "description": "Keyboard keys per action (KeyboardEvent.key names).",
+      "properties": {
+        "prev": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        },
+        "replay": {
+          "type": "string"
+        },
+        "shadow": {
+          "type": "string"
+        },
+        "translation": {
+          "type": "string"
+        },
+        "hide": {
+          "type": "string"
+        },
+        "save": {
+          "type": "string"
+        },
+        "explain": {
+          "type": "string"
+        },
+        "unknown": {
+          "type": "string"
+        },
+        "learning": {
+          "type": "string"
+        },
+        "known": {
+          "type": "string"
+        },
+        "track": {
+          "type": "string"
+        },
+        "ignore": {
+          "type": "string"
+        }
+      }
     }
   }
 }

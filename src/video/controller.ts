@@ -3,7 +3,7 @@
 // popup works on it), and keeps it in step with the video. Sites: src/sites/.
 import { send, type AnalyzedToken } from "../core/messages";
 import { computeScore, type Score } from "../core/score";
-import { forSite, loadManagedSettings, lockedBy, saveSettings, sitePatch, type Settings } from "../core/settings";
+import { actionOf, forSite, keyLabel, loadManagedSettings, lockedBy, saveSettings, sitePatch, VIDEO_KEYS, type Settings } from "../core/settings";
 import type { Status } from "../core/types";
 import { screenshot } from "./capture";
 import { lineAt, type Line } from "./lines";
@@ -254,31 +254,31 @@ export class VideoController {
     // the line we're in, or the last one before now
     let i = this.lines.findIndex((l) => l.start > t) - 1;
     if (i < -1) i = this.lines.length - 1;
-    switch (e.key.toLowerCase()) {
-      case "a": {
+    switch (actionOf(this.settings, e.key, VIDEO_KEYS)) {
+      case "prev": {
         const inLine = i >= 0 && t < this.lines[i].end;
         const target = inLine ? i - 1 : i;
         this.seekTo(this.lines[Math.max(0, target)].start, true);
         break;
       }
-      case "d":
+      case "next":
         if (i + 1 >= this.lines.length) { if (this.liveMode) this.toast("The next line hasn't been seen yet"); break; }
         this.seekTo(this.lines[i + 1].start, true);
         break;
-      case "r":
+      case "replay":
         this.seekTo(this.lines[Math.max(0, i)].start, true);
         void v.play().catch(() => {});
         break;
-      case "q": {
+      case "shadow": {
         const on = !this.settings.video.autoPause;
         if (this.change({ autoPause: on })) this.toast(on ? "Shadowing (pause after each line): on" : "Shadowing (pause after each line): off");
         break;
       }
-      case "h":
+      case "hide":
         this.setHidden(!this.hidden);
-        this.toast(this.hidden ? "wordfinch's subtitles hidden for this video (h to show)" : "wordfinch's subtitles shown");
+        this.toast(this.hidden ? `Wordfinch's subtitles hidden for this video (${keyLabel(this.settings.keys.hide)} to show)` : "Wordfinch's subtitles shown");
         break;
-      case "e": {
+      case "translation": {
         const next = MODES[(MODES.indexOf(this.settings.video.translationMode) + 1) % MODES.length];
         if (!this.change({ translationMode: next })) break;
         if (this.box) this.box.dataset.mode = next;

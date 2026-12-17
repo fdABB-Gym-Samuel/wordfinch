@@ -4,7 +4,7 @@
 // Differences from the helper: Anki itself syncs with AnkiWeb, so "sync" only checks that Anki
 // is open; manual statuses (tracked, ignored, …) stay in the browser, as AnkiConnect can't store
 // them in the collection; nothing works while Anki is closed (cards wait in Wordfinch's queue).
-import { NOTE_TYPE, BACK, CSS, FIELDS, FRONT, cleanField, mediaName, textFields } from "./anki-note";
+import { NOTE_TYPE, BACK, CSS, FIELDS, FRONT, OLD_LAYOUTS, cleanField, mediaName, textFields } from "./anki-note";
 import type { AnkiLinkLike } from "./anki-sync";
 
 export const ANKI_CLOSED = "Anki isn't open (or the AnkiConnect add-on isn't installed in it)";
@@ -77,6 +77,9 @@ export function createAnkiConnect(deps: AnkiConnectDeps): AnkiLinkLike {
     return { words: out, next: null };
   }
 
+  /** The note type's layout was looked at (once per run). */
+  let layoutChecked = false;
+
   async function addNote(args: { fields: Record<string, string>; deck?: string; media?: { field: string; name?: string; data: string }[]; cardId?: string }) {
     const fields = textFields(args.fields);
     if (args.cardId) {
@@ -88,6 +91,17 @@ export function createAnkiConnect(deps: AnkiConnectDeps): AnkiLinkLike {
     }
     if (!(await call<string[]>("modelNames")).includes(NOTE_TYPE)) {
       await call("createModel", { modelName: NOTE_TYPE, inOrderFields: FIELDS, css: CSS, cardTemplates: [{ Name: "Recognition", Front: FRONT, Back: BACK }] });
+    } else if (!layoutChecked) {
+      // a note type still exactly like an earlier Wordfinch layout gets the current one; changed by hand: left alone
+      layoutChecked = true;
+      const templates = await call<Record<string, { Front: string; Back: string }>>("modelTemplates", { modelName: NOTE_TYPE });
+      const css = (await call<{ css: string }>("modelStyling", { modelName: NOTE_TYPE })).css;
+      for (const old of OLD_LAYOUTS) {
+        const update = Object.fromEntries(Object.entries(templates)
+          .filter(([, t]) => t.Front === old.front && t.Back === old.back).map(([name]) => [name, { Front: FRONT, Back: BACK }]));
+        if (Object.keys(update).length) await call("updateModelTemplates", { model: { name: NOTE_TYPE, templates: update } });
+        if (css === old.css) await call("updateModelStyling", { model: { name: NOTE_TYPE, css: CSS } });
+      }
     }
     const deck = args.deck || "wordfinch";
     await call("createDeck", { deck });

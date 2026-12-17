@@ -6,7 +6,7 @@
 // (src/entrypoints/spotify-main.content.ts); without them, from how Spotify styles the lines. Spotify jumps to
 // a line when it's clicked; Wordfinch then moves the song a little earlier, so the first word isn't cut.
 import { send } from "../../core/messages";
-import { forSite, loadManagedSettings, lockedBy, saveSettings, sitePatch, type Settings } from "../../core/settings";
+import { actionOf, forSite, keyLabel, loadManagedSettings, lockedBy, saveSettings, sitePatch, type Settings } from "../../core/settings";
 import { mozillaLang } from "../../mt/models";
 import { PageChannel } from "../../video/page-channel";
 import type { LyricTiming } from "../../entrypoints/spotify-main.content";
@@ -506,35 +506,36 @@ export class SpotifyLyrics {
     return this.floor > i ? this.floor : i;
   }
 
-  /** Study keys, as on videos: a previous line, d next line, r replay, q shadowing, e translation. */
+  /** Study keys, as on videos (Settings → Keys): previous and next line, replay, shadowing, translation. */
   private onKey(e: KeyboardEvent): boolean {
     if (this.handled.has(e) || !e.isTrusted || !this.on() || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return false;
-    if (!"adrqe".includes(e.key.toLowerCase()) || e.key.length !== 1) return false;
+    const action = actionOf(this.settings, e.key, ["prev", "next", "replay", "shadow", "translation"]);
+    if (!action) return false;
     if (!this.readable) return false;   // lyrics in a language you don't have: the keys are Spotify's (and the page's)
     const lines = this.lines();
     if (!lines.length) return false;
     this.handled.add(e);
     const here = this.here(lines);
-    const key = e.key.toLowerCase();
-    if (here < 0 && "adr".includes(key) && !this.told.startsWith("line times")) this.describe(lines);
+    const key = action;
+    if (here < 0 && (key === "prev" || key === "next" || key === "replay") && !this.told.startsWith("line times")) this.describe(lines);
     switch (key) {
-      case "a": if (here > 0) this.jump(lines, here - 1); else if (here === 0) this.jump(lines, 0); break;
-      case "d": if (here >= 0 && here + 1 < lines.length) this.jump(lines, here + 1); break;
-      case "r": {
+      case "prev": if (here > 0) this.jump(lines, here - 1); else if (here === 0) this.jump(lines, 0); break;
+      case "next": if (here >= 0 && here + 1 < lines.length) this.jump(lines, here + 1); break;
+      case "replay": {
         if (here < 0) break;
         this.jump(lines, here);
         // and play (after Spotify has taken the jump)
         setTimeout(() => { if (!this.isPlaying()) this.playButton()?.click(); }, 250);
         break;
       }
-      case "q": {
+      case "shadow": {
         if (this.locked("video.autoPause")) { this.toast("Set by your system configuration"); break; }
         const on = !this.settings.video.autoPause;
         this.toast(on ? "Shadowing (pause after each line): on" : "Shadowing (pause after each line): off");
         this.change({ autoPause: on });
         break;
       }
-      case "e": {
+      case "translation": {
         if (this.locked("video.translationMode")) { this.toast("Set by your system configuration"); break; }
         const next = MODES[(MODES.indexOf(this.settings.video.translationMode) + 1) % MODES.length];
         this.toast(`Translation: ${next}`);
@@ -576,7 +577,7 @@ export class SpotifyLyrics {
     }
     el.hidden = false;
     const paused = this.pausedAfter >= 0 && !this.isPlaying();
-    const want = paused ? "paused · r replays the line" : "q turns it off";
+    const want = paused ? `paused · ${keyLabel(this.settings.keys.replay)} replays the line` : `${keyLabel(this.settings.keys.shadow)} turns it off`;
     if (el.dataset.text === want) return;
     el.dataset.text = want;
     const b = document.createElement("b");

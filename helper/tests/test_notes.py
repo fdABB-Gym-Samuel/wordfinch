@@ -72,3 +72,34 @@ def test_same_card_id_adds_one_note(server):
     b = add(server, fields=FIELDS, cardId="c-1")
     assert a["noteId"] == b["noteId"]
     assert len(server.collection().find_notes("deck:wordfinch")) == 1
+
+
+def test_word_on_the_front_everything_else_on_the_back(server):
+    add(server, fields=FIELDS)
+    t = server.collection().models.by_name("wordfinch")["tmpls"][0]
+    assert t["qfmt"].strip() == '<div class="word">{{Word}}</div>'
+    for f in ["{{Reading}}", "{{Meaning}}", "{{Audio}}", "{{Screenshot}}", "{{Sentence}}", "{{SentenceTranslation}}"]:
+        assert f in t["afmt"]
+
+
+def test_the_first_layout_is_updated_but_one_you_changed_is_kept(server):
+    from wordfinch_helper import notes
+    col = server.collection()
+    # a collection with the first layout (sentence on the front), as earlier versions made it
+    mm = col.models
+    m = mm.new("wordfinch")
+    for f in notes.FIELDS:
+        mm.add_field(m, mm.new_field(f))
+    t = mm.new_template("Recognition")
+    t["qfmt"], t["afmt"] = notes.OLD_LAYOUTS[0]["front"], notes.OLD_LAYOUTS[0]["back"]
+    mm.add_template(m, t)
+    m["css"] = notes.OLD_LAYOUTS[0]["css"]
+    mm.add(m)
+    add(server, fields=FIELDS)
+    m = col.models.by_name("wordfinch")
+    assert m["tmpls"][0]["qfmt"] == notes.FRONT and m["css"] == notes.CSS
+    # changed by hand: left alone
+    m["tmpls"][0]["qfmt"] = "<div>my own {{Word}}</div>"
+    col.models.save(m)
+    add(server, fields={**FIELDS, "Word": "中文"})
+    assert col.models.by_name("wordfinch")["tmpls"][0]["qfmt"] == "<div>my own {{Word}}</div>"

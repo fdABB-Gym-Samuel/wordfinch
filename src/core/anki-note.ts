@@ -5,20 +5,51 @@ export const NOTE_TYPE = "wordfinch";
 export const FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Screenshot", "Audio", "Source"];
 const TEXT_FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Source"];
 
-export const FRONT = `{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}{{^Sentence}}<div class="word">{{Word}}</div>{{/Sentence}}
-{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}`;
+/** The word on the front; on the back its reading (with the word spoken, Anki's own text-to-speech), meaning,
+ *  the line's audio and screenshot, the sentence with its translation, and where it's from. */
+export const FRONT = `<div class="word">{{Word}}</div>`;
 export const BACK = `{{FrontSide}}
+<hr id="answer">
+{{#Reading}}<div class="reading">{{Reading}}</div>{{/Reading}}
+<div class="meaning">{{Meaning}}</div>
+{{Audio}}
+{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}
+{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}
+{{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}`;
+export const CSS = `.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
+.word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
+.meaning { margin: 6px 0 14px; } .shot img { max-width: 100%; max-height: 40vh; border-radius: 6px; }
+.sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
+.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }`;
+/** Earlier layouts Wordfinch made: a note type still exactly like one of these gets the current one (one changed
+ *  by hand is left alone). */
+export const OLD_LAYOUTS = [{
+  front: `{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}{{^Sentence}}<div class="word">{{Word}}</div>{{/Sentence}}
+{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}`,
+  back: `{{FrontSide}}
 <hr id="answer">
 <div class="word">{{Word}}</div>
 <div class="reading">{{Reading}}</div>
 <div class="meaning">{{Meaning}}</div>
 {{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
 {{Audio}}
-{{#Source}}<div class="source">{{Source}}</div>{{/Source}}`;
-export const CSS = `.card { font-family: sans-serif; font-size: 22px; text-align: center; }
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}`,
+  css: `.card { font-family: sans-serif; font-size: 22px; text-align: center; }
 .sentence { font-size: 28px; } .sentence b { color: #f38ba8; }
 .word { font-size: 40px; } .reading { font-size: 20px; opacity: .8; }
-.shot img { max-width: 100%; max-height: 40vh; } .source { font-size: 12px; opacity: .6; word-break: break-all; }`;
+.shot img { max-width: 100%; max-height: 40vh; } .source { font-size: 12px; opacity: .6; word-break: break-all; }`,
+}];
+
+/** Anki's language codes for its text-to-speech voices (by language pack). */
+const TTS_LANG: Record<string, string> = {
+  zh: "zh_CN", ja: "ja_JP", bg: "bg_BG", ca: "ca_ES", cs: "cs_CZ", da: "da_DK", de: "de_DE", el: "el_GR", et: "et_EE", fi: "fi_FI",
+  fr: "fr_FR", it: "it_IT", nl: "nl_NL", no: "nb_NO", pl: "pl_PL", pt: "pt_PT", ru: "ru_RU", es: "es_ES", sv: "sv_SE", tr: "tr_TR",
+};
+/** The word spoken by Anki (desktop, AnkiDroid, AnkiMobile) with the system's voice for its language. */
+export function ttsTag(lang: string, word: string): string {
+  return `[anki:tts lang=${TTS_LANG[lang] ?? lang}]${word.replace(/[[\]]/g, "")}[/anki:tts]`;
+}
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

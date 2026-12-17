@@ -10,26 +10,47 @@ NOTE_TYPE = "wordfinch"
 FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Screenshot", "Audio", "Source"]
 TEXT_FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Source"]
 
-FRONT = """{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}{{^Sentence}}<div class="word">{{Word}}</div>{{/Sentence}}
-{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}"""
+# The word on the front; on the back its reading (with the word spoken), meaning, the line's audio and
+# screenshot, the sentence with its translation, and where it's from. (src/core/anki-note.ts has the same.)
+FRONT = """<div class="word">{{Word}}</div>"""
 BACK = """{{FrontSide}}
+<hr id="answer">
+{{#Reading}}<div class="reading">{{Reading}}</div>{{/Reading}}
+<div class="meaning">{{Meaning}}</div>
+{{Audio}}
+{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}
+{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}
+{{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}"""
+CSS = """.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
+.word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
+.meaning { margin: 6px 0 14px; } .shot img { max-width: 100%; max-height: 40vh; border-radius: 6px; }
+.sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
+.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }"""
+# Earlier layouts: a note type still exactly like one of these gets the current one (one changed by hand stays).
+OLD_LAYOUTS = [{
+    "front": """{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}{{^Sentence}}<div class="word">{{Word}}</div>{{/Sentence}}
+{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}""",
+    "back": """{{FrontSide}}
 <hr id="answer">
 <div class="word">{{Word}}</div>
 <div class="reading">{{Reading}}</div>
 <div class="meaning">{{Meaning}}</div>
 {{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
 {{Audio}}
-{{#Source}}<div class="source">{{Source}}</div>{{/Source}}"""
-CSS = """.card { font-family: sans-serif; font-size: 22px; text-align: center; }
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}""",
+    "css": """.card { font-family: sans-serif; font-size: 22px; text-align: center; }
 .sentence { font-size: 28px; } .sentence b { color: #f38ba8; }
 .word { font-size: 40px; } .reading { font-size: 20px; opacity: .8; }
-.shot img { max-width: 100%; max-height: 40vh; } .source { font-size: 12px; opacity: .6; word-break: break-all; }"""
+.shot img { max-width: 100%; max-height: 40vh; } .source { font-size: 12px; opacity: .6; word-break: break-all; }""",
+}]
 
 
 def note_type(col: Collection) -> dict:
     mm = col.models
     m = mm.by_name(NOTE_TYPE)
     if m is not None:
+        _update_layout(mm, m)
         return m
     m = mm.new(NOTE_TYPE)
     for f in FIELDS:
@@ -40,6 +61,22 @@ def note_type(col: Collection) -> dict:
     m["css"] = CSS
     mm.add(m)
     return mm.by_name(NOTE_TYPE)
+
+
+def _update_layout(mm, m: dict) -> None:
+    """A note type still exactly like an earlier Wordfinch layout gets the current one (template text only: no
+    full sync needed). Changed by hand: left alone."""
+    changed = False
+    for old in OLD_LAYOUTS:
+        for t in m["tmpls"]:
+            if t["qfmt"] == old["front"] and t["afmt"] == old["back"]:
+                t["qfmt"], t["afmt"] = FRONT, BACK
+                changed = True
+        if m.get("css") == old["css"]:
+            m["css"] = CSS
+            changed = True
+    if changed:
+        mm.save(m)
 
 
 def _media_name(name: str) -> str:

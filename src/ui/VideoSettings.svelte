@@ -1,7 +1,7 @@
 <script lang="ts">
   // Videos and lyrics: the general settings in three groups (translation, subtitles, shadowing), then one row
   // per site, each following the general settings or keeping its own.
-  import { MEDIA_SITES, type MediaSite, type Settings, type SiteVideo } from "../core/settings";
+  import { keyLabel, MEDIA_SITES, type MediaSite, type Settings, type SiteVideo } from "../core/settings";
   import Info from "./Info.svelte";
 
   let { settings, locked, save }: {
@@ -37,8 +37,8 @@
 <section id="videos">
   <div class="head"><h2>Videos and lyrics</h2>
     <Info>Wordfinch shows its own subtitles on videos whose subtitles are in a language you learn, and reads Spotify's lyrics.
-      Keys there: <kbd>a</kbd> previous line, <kbd>d</kbd> next line, <kbd>r</kbd> replay the line (each starts a little before
-      the line), <kbd>q</kbd> shadowing, <kbd>e</kbd> translation, <kbd>h</kbd> hide the subtitles. <kbd>s</kbd> in the popup saves a
+      Keys there: <kbd>{keyLabel(settings.keys.prev)}</kbd> previous line, <kbd>{keyLabel(settings.keys.next)}</kbd> next line, <kbd>{keyLabel(settings.keys.replay)}</kbd> replay the line (each starts a little before
+      the line), <kbd>{keyLabel(settings.keys.shadow)}</kbd> shadowing, <kbd>{keyLabel(settings.keys.translation)}</kbd> translation, <kbd>{keyLabel(settings.keys.hide)}</kbd> hide the subtitles. <kbd>{keyLabel(settings.keys.save)}</kbd> in the popup saves a
       card with the line (and on videos without copy protection, a screenshot and the line's audio).</Info></div>
   <label class="row"><input type="checkbox" data-setting="video.enabled" checked={settings.video.enabled}
     disabled={locked("video.enabled")} onchange={(e) => save("video.enabled", checked(e))} />
@@ -52,7 +52,7 @@
           onchange={(e) => save("video.translation", value(e))}>
           <option value="">none</option>{#each LANGS as [c, n] (c)}<option value={c}>{n}</option>{/each}
         </select>{@render lock("video.translation")}</label>
-      <label class="field"><span>Show it <kbd>e</kbd></span>
+      <label class="field"><span>Show it <kbd>{keyLabel(settings.keys.translation)}</kbd></span>
         <select data-setting="video.translationMode" value={settings.video.translationMode} disabled={locked("video.translationMode")}
           onchange={(e) => save("video.translationMode", value(e))}>
           <option value="shown">always</option><option value="blurred">blurred, shown on hover</option><option value="hidden">never</option>
@@ -75,14 +75,14 @@
       <legend>Shadowing</legend>
       <div class="check"><label class="inline"><input type="checkbox" data-setting="video.autoPause" checked={settings.video.autoPause}
         disabled={locked("video.autoPause")} onchange={(e) => save("video.autoPause", checked(e))} />
-        <span>Pause after each line <kbd>q</kbd></span></label>
+        <span>Pause after each line <kbd>{keyLabel(settings.keys.shadow)}</kbd></span></label>
         {@render lock("video.autoPause")}</div>
-      <p class="hint">To repeat each line out loud. <kbd>r</kbd> plays it again; play on with the player's button.</p>
+      <p class="hint">To repeat each line out loud. <kbd>{keyLabel(settings.keys.replay)}</kbd> plays it again; play on with the player's button.</p>
     </fieldset>
   </div>
 
   <div class="head per-site"><h3>Per site</h3>
-    <Info>Each site follows the settings above, unless you pick something else in its row. Pressing <kbd>q</kbd> or <kbd>e</kbd>
+    <Info>Each site follows the settings above, unless you pick something else in its row. Pressing <kbd>{keyLabel(settings.keys.shadow)}</kbd> or <kbd>{keyLabel(settings.keys.translation)}</kbd>
       on a site changes that site's own setting when it has one, and the general one otherwise.</Info></div>
   <div class="table-wrap">
     <table class="sites" data-sites>

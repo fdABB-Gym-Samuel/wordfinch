@@ -438,4 +438,18 @@ forEachBrowser((name) => {
     await seek(page, 1);
     await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 40_000, "subtitles once the player is ready");
   }, 70_000);
+
+  test("keys of your own: the chosen one works, the default one is left to the page", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { keys: { next: "j" } } });
+    try {
+      const page = await ready("vid1", 4);             // line 2: 3.5–6
+      await page.keyboard.press("d");
+      await sleep(600);
+      expect(await time(page)).toBeLessThan(6);       // d is the page's again
+      await page.keyboard.press("j");
+      await eventually(async () => Math.abs((await time(page)) - 6.2) < 0.2, 3000, "next line with j");
+    } finally {
+      await ctx.bg({ type: "__saveSettings", patch: { keys: { next: "d" } } });
+    }
+  });
 });

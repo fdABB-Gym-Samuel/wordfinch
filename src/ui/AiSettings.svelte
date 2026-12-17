@@ -6,7 +6,7 @@
   import { PROVIDERS, provider as providerInfo, providerBase } from "../core/ai-providers";
   import { browserConsent, FOR_AI } from "../core/data-consent";
   import { send } from "../core/messages";
-  import type { Settings } from "../core/settings";
+  import { keyLabel, type Settings } from "../core/settings";
 
   let { settings, locked, save }: {
     settings: Settings;
@@ -92,7 +92,7 @@
 
 <section id="ai">
   <div class="head"><h2>AI explanations</h2>
-    <Info>An “Explain” button in the word popup (<kbd>x</kbd>) asks an AI what the word means in its sentence. Only the
+    <Info>An “Explain” button in the word popup (<kbd>{keyLabel(settings.keys.explain)}</kbd>) asks an AI what the word means in its sentence. Only the
       word, its sentence and the dictionary's entry are sent, to the provider you choose; with a model on this computer,
       nothing leaves it. Claude talks through its own API; the others through the OpenAI-compatible API most providers
       offer.</Info></div>

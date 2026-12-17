@@ -176,7 +176,9 @@ test("queued cards are added after a good sync and dropped only once a later syn
   expect(cmds.indexOf("addNote")).toBeGreaterThan(cmds.indexOf("sync"));
   expect(cmds.lastIndexOf("sync")).toBeGreaterThan(cmds.indexOf("addNote"));
   const add = h.calls.find((c) => c.cmd === "addNote")!;
-  expect(add.args).toMatchObject({ deck: "wordfinch", fields: { Word: "学习", Reading: "xuéxí", Meaning: "to learn; to study", Sentence: "我学习中文。" } });
+  expect(add.args).toMatchObject({ deck: "wordfinch", fields: { Word: "学习", Meaning: "to learn; to study", Sentence: "我学习中文。" } });
+  // the reading, and Anki's own text-to-speech for the word (the system's voice for the language, offline)
+  expect((add.args.fields as Record<string, string>).Reading).toBe("xuéxí [anki:tts lang=zh_CN]学习[/anki:tts]");
   expect(typeof add.args.cardId).toBe("string");
   expect((await a.status()).queued).toBe(0);
 });
