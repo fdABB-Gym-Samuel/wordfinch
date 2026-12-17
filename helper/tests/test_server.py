@@ -97,3 +97,11 @@ def test_version_reports_the_helper_and_protocol_versions(data_dir):
     r = Server().handle({"id": 1, "cmd": "version"})
     assert r == {"id": 1, "ok": True, "result": {"version": __version__, "protocol": PROTOCOL}}
     assert PROTOCOL >= 1
+
+
+def test_media_sync_says_whether_it_still_runs(data_dir):
+    # Anki syncs media in the background after the collection: the extension keeps the helper open until it's done
+    from wordfinch_helper.server import Server
+    r = Server().handle({"id": 1, "cmd": "mediaSync"})
+    assert r["ok"], r
+    assert r["result"]["active"] is False

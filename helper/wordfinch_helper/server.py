@@ -102,6 +102,17 @@ class Server:
     def cmd_sync(self):
         return self.syncer.sync(self.collection())
 
+    def cmd_mediaSync(self):
+        """Whether Anki's media sync (started in the background by a sync with media on) still runs, and how far
+        it got. The extension keeps the helper open until it's done: closing the collection would cut it off."""
+        try:
+            st = self.collection().media_sync_status()
+        except Exception as e:   # the last media sync failed
+            return {"active": False, "error": str(e)}
+        progress = getattr(st, "progress", None)
+        return {"active": bool(getattr(st, "active", False)),
+                "progress": {k: str(getattr(progress, k, "")) for k in ("checked", "added", "removed")} if progress else None}
+
     def cmd_resolveFullSync(self, direction: str, expected: str | None = None):
         return self.syncer.resolve(self.collection(), direction, expected)
 

@@ -271,3 +271,24 @@ test("a card goes to its language's own deck when it has one, else the general d
   await a.sync();
   expect(h.calls.find((c) => c.cmd === "addNote")!.args.deck).toBe("Chinese::Reading");
 });
+
+test("after a sync with media, Wordfinch asks until Anki's media sync is done (the helper stays open meanwhile)", async () => {
+  settings = mergeSettings(DEFAULT_SETTINGS, { anki: { enabled: true, syncMedia: true } }).settings;
+  let left = 3;
+  const h = fakeHelper({ sync: READY, wordStatuses: {}, mediaSync: () => ({ active: left-- > 0 }) });
+  const a = createAnkiSync({ link: h.link, store: async () => store, settings: async () => settings, languages: ["zh"],
+    broadcast: () => {}, getPack: async () => { await pack.load(); return pack; }, mediaPollMs: 5 });
+  await a.sync();
+  await new Promise((r) => setTimeout(r, 100));
+  expect(h.calls.filter((c) => c.cmd === "mediaSync").length).toBe(4);   // three times running, then done: no more
+});
+
+test("without media sync, nothing to wait for", async () => {
+  settings = mergeSettings(DEFAULT_SETTINGS, { anki: { enabled: true, syncMedia: false } }).settings;
+  const h = fakeHelper({ sync: READY, wordStatuses: {}, mediaSync: { active: true } });
+  const a = createAnkiSync({ link: h.link, store: async () => store, settings: async () => settings, languages: ["zh"],
+    broadcast: () => {}, getPack: async () => { await pack.load(); return pack; }, mediaPollMs: 5 });
+  await a.sync();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(h.calls.filter((c) => c.cmd === "mediaSync")).toHaveLength(0);
+});

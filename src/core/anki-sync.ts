@@ -47,6 +47,8 @@ export interface AnkiSyncDeps {
   /** Keep the status across background restarts (storage.local in the extension). */
   persist?(status: AnkiStatus): void;
   restore?(): Promise<Partial<AnkiStatus> | undefined>;
+  /** How often to ask whether Anki's media sync is done (tests use a short time). */
+  mediaPollMs?: number;
 }
 
 export interface SaveCard { lang: string; word: string; sentence: string; url: string; title?: string; translation?: string; media?: QueuedCard["media"] }
@@ -173,6 +175,28 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
     return r;
   }
 
+  /** Anki syncs media in the background after the collection (the first time: every deck's media). Asking
+   *  until it's done keeps the helper open (it closes when idle), so the sync isn't cut off before a card's
+   *  screenshot and audio reach AnkiWeb. At most half an hour; only one watch at a time. */
+  let watchingMedia = false;
+  async function watchMedia() {
+    if (watchingMedia) return;
+    watchingMedia = true;
+    const until = Date.now() + 30 * 60_000;
+    try {
+      while (Date.now() < until) {
+        await new Promise((r) => setTimeout(r, deps.mediaPollMs ?? 5000));
+        const s = await deps.link.request<{ active: boolean; error?: string } | null>("mediaSync").catch(() => null);
+        if (!s?.active) {
+          if (s?.error) console.warn("wordfinch: Anki's media sync failed:", s.error);
+          return;
+        }
+      }
+    } finally {
+      watchingMedia = false;
+    }
+  }
+
   async function run(): Promise<AnkiStatus> {
     const settings = await deps.settings();
     if (!settings.anki.enabled) return update({ state: "off", message: "" });
@@ -186,6 +210,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
       await applyStatuses(store);   // also when offline: Wordfinch's copy still knows the reviews
       if (r.status === "ready") r = (await sendQueued(store, settings)) ?? r;
       update(fromResult(r));
+      if (r.status === "ready" && settings.anki.syncMedia) void watchMedia();
     } catch (e) {
       update(failure(e));
     }
