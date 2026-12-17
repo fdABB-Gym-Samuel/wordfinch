@@ -61,3 +61,10 @@ test("text for the translation engine is in simplified characters (its model rea
   expect(pack.forTranslation!("我在家裡學習中文。")).toBe("我在家里学习中文。");
   expect(pack.forTranslation!("我學習 oh 龘")).toBe("我学习 oh 龘");   // what isn't a word stays
 });
+
+test("a doubled verb (A了A, A一A) gets a reading for each character as written", () => {
+  const segs = pack.readingOfSurface!("家了家", "家")!;
+  expect(segs.map((s) => [s.text, s.reading])).toEqual([["家", "jiā"], ["了", "le"], ["家", "jiā"]]);
+  // anything else: the key's reading, as before
+  expect(pack.readingOfSurface!("學習", "学习")).toEqual(pack.readingOf!("学习"));
+});

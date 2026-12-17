@@ -75,5 +75,14 @@ export function createZhPack(loadDictionary: () => Promise<ZhDictionary>): Langu
       const [best] = sorted(key);
       return best ? readingSegments(key, best.pinyin) : null;
     },
+    // a doubled verb (说一说, 看了看; one word keyed as the verb): each character's reading, as written
+    readingOfSurface(surface, key): ReadingSegment[] | null {
+      const m = /^(.)([一了])(.)$/u.exec(surface);
+      if (!m || m[1] !== m[3]) return this.readingOf!(key);
+      const verb = this.readingOf!(key);
+      const [mid] = sorted(m[2]);
+      if (!verb || verb.length !== 1 || !mid) return verb;
+      return [{ ...verb[0], text: m[1] }, ...readingSegments(m[2], mid.pinyin), { ...verb[0], text: m[3] }];
+    },
   };
 }
