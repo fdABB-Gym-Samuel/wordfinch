@@ -7,8 +7,8 @@ import re
 from anki.collection import Collection
 
 NOTE_TYPE = "wordfinch"
-FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Screenshot", "Audio", "Source"]
-TEXT_FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Source"]
+FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Screenshot", "Audio", "Source", "SentenceReading"]
+TEXT_FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Source", "SentenceReading"]
 
 # The word on the front; on the back its reading (with the word spoken), meaning, the line's audio and
 # screenshot, the sentence with its translation, and where it's from. (src/core/anki-note.ts has the same.)
@@ -20,6 +20,7 @@ BACK = """{{FrontSide}}
 {{Audio}}
 {{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}
 {{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}
+{{#SentenceReading}}<div class="sentence-reading">{{SentenceReading}}</div>{{/SentenceReading}}
 {{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
 {{#Source}}<div class="source">{{Source}}</div>{{/Source}}"""
 CSS = """.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
@@ -27,7 +28,8 @@ CSS = """.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; tex
 .meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
 .sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
 .translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }
-.tts { font-size: 0; } .tts * { font-size: 16px; }"""
+.tts { font-size: 0; } .tts * { font-size: 16px; }
+.sentence-reading { font-size: 17px; opacity: .8; }"""
 # Earlier layouts: a note type still exactly like one of these gets the current one (one changed by hand stays).
 OLD_LAYOUTS = [{
     "front": """{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}{{^Sentence}}<div class="word">{{Word}}</div>{{/Sentence}}
@@ -47,12 +49,38 @@ OLD_LAYOUTS = [{
 }, {
     # the word on the front (December 2026), before the speech tag was hidden outside Anki
     "front": FRONT,
-    "back": BACK,
+    "back": """{{FrontSide}}
+<hr id="answer">
+{{#Reading}}<div class="reading">{{Reading}}</div>{{/Reading}}
+<div class="meaning">{{Meaning}}</div>
+{{Audio}}
+{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}
+{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}
+{{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}""",
     "css": """.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
 .word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
 .meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
 .sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
 .translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }""",
+}, {
+    # with the speech tag hidden outside Anki (December 2026), before the sentence's reading
+    "front": FRONT,
+    "back": """{{FrontSide}}
+<hr id="answer">
+{{#Reading}}<div class="reading">{{Reading}}</div>{{/Reading}}
+<div class="meaning">{{Meaning}}</div>
+{{Audio}}
+{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}
+{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}
+{{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}""",
+    "css": """.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
+.word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
+.meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
+.sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
+.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }
+.tts { font-size: 0; } .tts * { font-size: 16px; }""",
 }]
 
 
@@ -60,6 +88,7 @@ def note_type(col: Collection) -> dict:
     mm = col.models
     m = mm.by_name(NOTE_TYPE)
     if m is not None:
+        _add_missing_fields(mm, m)
         _update_layout(mm, m)
         return m
     m = mm.new(NOTE_TYPE)
@@ -71,6 +100,18 @@ def note_type(col: Collection) -> dict:
     m["css"] = CSS
     mm.add(m)
     return mm.by_name(NOTE_TYPE)
+
+
+def _add_missing_fields(mm, m: dict) -> None:
+    """Fields added in later versions (the sentence's reading). Changes the note type's fields: Anki's next
+    sync is a full one, which Wordfinch asks about."""
+    have = {f["name"] for f in m["flds"]}
+    missing = [f for f in FIELDS if f not in have]
+    for f in missing:
+        mm.add_field(m, mm.new_field(f))
+    if missing:
+        mm.save(m)
+        mm.col.set_config("wordfinch.fieldsAdded", True)   # sync.py: Wordfinch's own change, uploaded right away
 
 
 def _update_layout(mm, m: dict) -> None:

@@ -13,6 +13,25 @@ import { deckFor, type Settings } from "./settings";
 import type { QueuedCard, StatusStore } from "./statuses";
 import type { LanguagePack, Status } from "./types";
 
+/** A sentence's reading, as learners' decks write it: romanised syllables one by one ("wǒ xué xí zhōng wén。"),
+ *  other readings (kana) word by word; punctuation kept. Empty for a language without readings. */
+export function sentenceReading(pack: LanguagePack, sentence: string): string {
+  let out = "";
+  let any = false;
+  const add = (text: string, spaced: boolean) => { out += (spaced && out && !/\s$/.test(out) ? " " : "") + text; };
+  for (const t of pack.segment(sentence)) {
+    const surface = sentence.slice(t.start, t.end);
+    const segs = t.key ? (pack.readingOfSurface?.(surface, t.key) ?? pack.readingOf?.(t.key) ?? null) : null;
+    if (segs?.length) {
+      const readings = segs.map((s) => s.reading || s.text);
+      add(readings.every((r) => /\p{Script=Latin}/u.test(r)) ? readings.join(" ").toLowerCase() : readings.join(""), true);
+      any = true;
+    } else if (/^[\s]+$/u.test(surface)) continue;
+    else add(surface, !/^[\p{P}\p{S}]+$/u.test(surface));   // punctuation sticks to the word before it
+  }
+  return any ? out.trim() : "";
+}
+
 export type AnkiState = "off" | "noHelper" | "oldHelper" | "loggedOut" | "syncing" | "ready" | "offline" | "fullSyncRequired" | "error";
 export interface AnkiStatus {
   state: AnkiState;
@@ -284,6 +303,7 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
         // the reading, and the word spoken by Anki's own text-to-speech (the system's voice for the language)
         Word: c.word, Reading: `${entry?.reading ?? ""} ${ttsTag(c.lang, c.word)}`.trim(), Meaning: entry?.senses.join("; ") ?? "",
         Sentence: c.sentence, SentenceTranslation: c.translation ?? "", Source: c.url,
+        SentenceReading: sentenceReading(pack, c.sentence),
       };
       await store.queueCard({ uid: crypto.randomUUID(), lang: c.lang, fields, media: c.media });
       const key = pack.normalize(c.word);

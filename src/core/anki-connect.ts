@@ -94,6 +94,11 @@ export function createAnkiConnect(deps: AnkiConnectDeps): AnkiLinkLike {
     } else if (!layoutChecked) {
       // a note type still exactly like an earlier Wordfinch layout gets the current one; changed by hand: left alone
       layoutChecked = true;
+      // fields added in later versions (the sentence's reading): Anki's next sync is then a full one
+      const have = await call<string[]>("modelFieldNames", { modelName: NOTE_TYPE });
+      for (const field of FIELDS.filter((x) => !have.includes(x))) {
+        await call("modelFieldAdd", { modelName: NOTE_TYPE, fieldName: field, index: FIELDS.indexOf(field) });
+      }
       const templates = await call<Record<string, { Front: string; Back: string }>>("modelTemplates", { modelName: NOTE_TYPE });
       const css = (await call<{ css: string }>("modelStyling", { modelName: NOTE_TYPE })).css;
       for (const old of OLD_LAYOUTS) {

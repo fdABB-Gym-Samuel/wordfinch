@@ -196,6 +196,7 @@ describe.each(BROWSERS)("%s", (name) => {
       expect(n).toBeTruthy();
       expect(n!.Sentence).toContain("<b>天气</b>");
       expect(n!.SentenceTranslation).toBe("The weather is nice today.");
+      expect(n!.SentenceReading).toBe("jīn tiān tiān qì hěn hǎo。");   // the sentence's pinyin, syllable by syllable
       expect(n!.Source).toMatch(/v=vid1.*t=3s/);
       const [, clip, img] = /<video src="([^"]+)" poster="([^"]+)"/.exec(n!.Screenshot)!;
       const snd = /\[sound:([^\]]+)\]/.exec(n!.Audio)?.[1];

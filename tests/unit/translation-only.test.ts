@@ -6,6 +6,15 @@ test("a translation track that repeats the line and its pinyin keeps only the tr
   expect(translationOnly("如果你想说一口流利的中文", "如果你想说一口流利的中文 rúguǒ nǐ xiǎng shuō yì kǒu liúlì de zhōngwén If you want to speak fluent Chinese"))
     .toBe("If you want to speak fluent Chinese");
   expect(translationOnly("你好吗？", "你好吗？\nnǐ hǎo ma?\nHow are you?")).toBe("How are you?");
+  // Latin letters in the line itself, kept as they are in the pinyin
+  expect(translationOnly("我觉得HSK会让你的学习更慢", "我觉得HSK会让你的学习更慢 wǒ juéde HSK huì ràng nǐ de xuéxí gèng màn I think HSK will make your learning slower"))
+    .toBe("I think HSK will make your learning slower");
+  // numbers too, written the same in the line and the pinyin
+  expect(translationOnly("现在我在学我的第10门语言", "现在我在学我的第10门语言 xiànzài wǒ zài xué wǒ de dì 10 mén yǔyán Now I am learning my 10th language"))
+    .toBe("Now I am learning my 10th language");
+  // a translation starting with something from the line keeps it
+  expect(translationOnly("10个人", "10个人 10 gè rén 10 people")).toBe("10 people");
+  expect(translationOnly("HSK很难", "HSK很难 HSK hěn nán HSK is hard")).toBe("HSK is hard");
 });
 
 test("an ordinary translation is left alone", () => {

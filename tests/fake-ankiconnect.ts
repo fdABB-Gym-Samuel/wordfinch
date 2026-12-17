@@ -47,6 +47,12 @@ export function fakeAnkiConnect(opts: { models?: Record<string, string[]>; cards
         models.set(name, { fields: p.inOrderFields as string[], css: p.css as string, templates: p.cardTemplates as Model["templates"] });
         return { name };
       }
+      case "modelFieldAdd": {
+        const m = models.get(p.modelName as string);
+        if (!m) throw new Error("model was not found");
+        m.fields.splice(p.index as number, 0, p.fieldName as string);
+        return null;
+      }
       case "modelTemplates": {
         const m = models.get(p.modelName as string);
         if (!m) throw new Error(`model was not found: ${p.modelName}`);

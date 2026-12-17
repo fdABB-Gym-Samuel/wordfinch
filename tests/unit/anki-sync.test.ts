@@ -179,6 +179,8 @@ test("queued cards are added after a good sync and dropped only once a later syn
   expect(add.args).toMatchObject({ deck: "wordfinch", fields: { Word: "学习", Meaning: "to learn; to study", Sentence: "我学习中文。" } });
   // the reading, and Anki's own text-to-speech for the word (the system's voice for the language, offline)
   expect((add.args.fields as Record<string, string>).Reading).toBe("xuéxí [anki:tts lang=zh_CN]学习[/anki:tts]");
+  // the sentence's reading, syllable by syllable (as in HSK decks), punctuation kept
+  expect((add.args.fields as Record<string, string>).SentenceReading).toBe("wǒ xué xí zhōng wén。");
   expect(typeof add.args.cardId).toBe("string");
   expect((await a.status()).queued).toBe(0);
 });

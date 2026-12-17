@@ -2,6 +2,7 @@
 empty collection, and never overwrite either side without the user choosing."""
 
 import sys
+import time
 from datetime import datetime, timezone
 
 from anki.collection import Collection, SyncAuth
@@ -13,6 +14,10 @@ from . import auth as authmod
 R = SyncCollectionResponse
 LOGIN_HINT = "not logged in to AnkiWeb"
 FULL_KIND = {R.FULL_UPLOAD: "upload", R.FULL_SYNC: "both"}
+# Wordfinch added a field to its own note type (notes.py): a change Anki can't merge, made by Wordfinch itself
+FIELDS_ADDED = "wordfinch.fieldsAdded"
+# that soon after AnkiWeb and this copy matched, uploading loses nothing: done without asking
+FRESH_SECONDS = 120
 
 
 def _now() -> str:
@@ -46,6 +51,13 @@ def _remember_endpoint(auth: SyncAuth, out) -> SyncAuth:
     return auth
 
 
+def _kind(col: Collection, out) -> str | None:
+    """The full sync needed: "upload" (AnkiWeb empty), "both" (either side may win), or None. After Wordfinch
+    added a field itself, Anki says upload, but other devices may have synced since: either side may win."""
+    kind = FULL_KIND.get(out.required)
+    return "both" if kind and col.get_config(FIELDS_ADDED, False) else kind
+
+
 def _full(col: Collection, auth: SyncAuth, server_usn: int | None, upload: bool) -> None:
     col.close_for_full_sync()
     try:
@@ -61,6 +73,8 @@ class Syncer:
         self.pending: str | None = None
         # media goes both ways in Anki: on, cards' screenshots and audio reach AnkiWeb, and the decks' media comes down
         self.sync_media = False
+        # when this copy last matched AnkiWeb (time.monotonic())
+        self.matched_at: float | None = None
 
     @_errors
     def sync(self, col: Collection) -> dict:
@@ -72,19 +86,39 @@ class Syncer:
         if out.required == R.FULL_DOWNLOAD:
             _full(col, auth, out.server_media_usn, upload=False)
             self.pending = None
-            return _result("ready")
+            return self._matched()
+        fresh = self.matched_at is not None and time.monotonic() - self.matched_at < FRESH_SECONDS
+        if FULL_KIND.get(out.required) and col.get_config(FIELDS_ADDED, False) and fresh:
+            # only Wordfinch's own new field differs from what AnkiWeb had moments ago: send this copy
+            _full(col, auth, out.server_media_usn, upload=True)
+            self.pending = None
+            return self._matched(col)
         return self._classify(col, out)
 
+    def _matched(self, col: Collection | None = None) -> dict:
+        self.matched_at = time.monotonic()
+        if col is not None and col.get_config(FIELDS_ADDED, False):
+            col.remove_config(FIELDS_ADDED)
+        return _result("ready")
+
     def _classify(self, col: Collection, out) -> dict:
-        kind = FULL_KIND.get(out.required)
+        kind = _kind(col, out)
         self.pending = kind
+        if kind is None:
+            return self._matched()
+        if kind == "both" and col.get_config(FIELDS_ADDED, False):
+            r = _result("fullSyncRequired",
+                        "Wordfinch added a field to its note type (each example sentence's reading), which Anki can't "
+                        "merge with what your other devices synced since. Keeping AnkiWeb's collection is safe: "
+                        "Wordfinch then adds the field and its unsent cards again and sends them straight away.", "both")
+            r["reason"] = "fieldsAdded"
+            r["localCards"] = col.card_count()
+            return r
         if kind == "upload":
             r = _result("fullSyncRequired", "AnkiWeb is empty; upload wordfinch's copy?", "upload")
         elif kind == "both":
             r = _result("fullSyncRequired",
                         "wordfinch's copy and AnkiWeb changed in ways that can't be merged; choose which to keep.", "both")
-        else:
-            return _result("ready")
         r["localCards"] = col.card_count()
         return r
 
@@ -109,11 +143,11 @@ class Syncer:
             _full(col, auth, out.server_media_usn, upload=False)
             self.pending = None
             return _result("ready")
-        now = FULL_KIND.get(out.required)
+        now = _kind(col, out)
         if now is None or now != seen:
             return self._classify(col, out)
         if direction == "download" and now == "upload":
             raise ValueError("AnkiWeb is empty; only upload is possible")
         _full(col, auth, out.server_media_usn, upload=direction == "upload")
         self.pending = None
-        return _result("ready")
+        return self._matched(col)

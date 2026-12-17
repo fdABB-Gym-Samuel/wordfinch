@@ -18,7 +18,7 @@ def test_note_type_and_deck_created_once(server):
     col = server.collection()
     m = col.models.by_name("wordfinch")
     assert [f["name"] for f in m["flds"]] == ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation",
-                                               "Screenshot", "Audio", "Source"]
+                                               "Screenshot", "Audio", "Source", "SentenceReading"]
     assert len(m["tmpls"]) == 1
     assert len([x for x in col.models.all_names_and_ids() if x.name == "wordfinch"]) == 1
     assert len(col.find_notes('deck:wordfinch')) == 2
@@ -116,3 +116,23 @@ def test_a_clip_shows_where_the_screenshot_is(server):
 def test_the_spoken_word_is_wrapped_so_other_viewers_hide_it(server):
     nid = add(server, fields={**FIELDS, "Reading": "xuéxí [anki:tts lang=zh_CN]学习[/anki:tts]"})["noteId"]
     assert server.collection().get_note(nid)["Reading"] == 'xuéxí <span class="tts">[anki:tts lang=zh_CN]学习[/anki:tts]</span>'
+
+
+def test_a_note_type_without_the_sentence_reading_gets_it(server):
+    from wordfinch_helper import notes
+    col = server.collection()
+    mm = col.models
+    m = mm.new("wordfinch")
+    for f in notes.FIELDS:
+        if f != "SentenceReading":
+            mm.add_field(m, mm.new_field(f))
+    t = mm.new_template("Recognition")   # the layout before the sentence's reading
+    t["qfmt"], t["afmt"] = notes.OLD_LAYOUTS[-1]["front"], notes.OLD_LAYOUTS[-1]["back"]
+    mm.add_template(m, t)
+    m["css"] = notes.OLD_LAYOUTS[-1]["css"]
+    mm.add(m)
+    r = add(server, fields={**FIELDS, "SentenceReading": "wǒ xué xí zhōng wén。"})
+    assert "SentenceReading" in [f["name"] for f in col.models.by_name("wordfinch")["flds"]]
+    assert col.get_note(r["noteId"])["SentenceReading"] == "wǒ xué xí zhōng wén。"
+    m = col.models.by_name("wordfinch")
+    assert m["tmpls"][0]["afmt"] == notes.BACK and m["css"] == notes.CSS   # and the layout that shows it

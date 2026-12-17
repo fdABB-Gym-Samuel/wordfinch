@@ -2,8 +2,8 @@
 // keeps them equal), and turning a saved card's text into its fields.
 
 export const NOTE_TYPE = "wordfinch";
-export const FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Screenshot", "Audio", "Source"];
-const TEXT_FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Source"];
+export const FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Screenshot", "Audio", "Source", "SentenceReading"];
+const TEXT_FIELDS = ["Word", "Reading", "Meaning", "Sentence", "SentenceTranslation", "Source", "SentenceReading"];
 
 /** The word on the front; on the back its reading (with the word spoken, Anki's own text-to-speech), meaning,
  *  the line's audio and screenshot, the sentence with its translation, and where it's from. */
@@ -15,6 +15,7 @@ export const BACK = `{{FrontSide}}
 {{Audio}}
 {{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}
 {{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}
+{{#SentenceReading}}<div class="sentence-reading">{{SentenceReading}}</div>{{/SentenceReading}}
 {{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
 {{#Source}}<div class="source">{{Source}}</div>{{/Source}}`;
 export const CSS = `.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
@@ -22,7 +23,8 @@ export const CSS = `.card { font-family: sans-serif; font-size: 22px; line-heigh
 .meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
 .sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
 .translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }
-.tts { font-size: 0; } .tts * { font-size: 16px; }`;
+.tts { font-size: 0; } .tts * { font-size: 16px; }
+.sentence-reading { font-size: 17px; opacity: .8; }`;
 /** Earlier layouts Wordfinch made: a note type still exactly like one of these gets the current one (one changed
  *  by hand is left alone). */
 export const OLD_LAYOUTS = [{
@@ -43,12 +45,38 @@ export const OLD_LAYOUTS = [{
 }, {
   // the word on the front (December 2026), before the speech tag was hidden outside Anki
   front: FRONT,
-  back: BACK,
+  back: `{{FrontSide}}
+<hr id="answer">
+{{#Reading}}<div class="reading">{{Reading}}</div>{{/Reading}}
+<div class="meaning">{{Meaning}}</div>
+{{Audio}}
+{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}
+{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}
+{{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}`,
   css: `.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
 .word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
 .meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
 .sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
 .translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }`,
+}, {
+  // with the speech tag hidden outside Anki (December 2026), before the sentence's reading
+  front: `<div class="word">{{Word}}</div>`,
+  back: `{{FrontSide}}
+<hr id="answer">
+{{#Reading}}<div class="reading">{{Reading}}</div>{{/Reading}}
+<div class="meaning">{{Meaning}}</div>
+{{Audio}}
+{{#Screenshot}}<div class="shot">{{Screenshot}}</div>{{/Screenshot}}
+{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}
+{{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}`,
+  css: `.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
+.word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
+.meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
+.sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
+.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }
+.tts { font-size: 0; } .tts * { font-size: 16px; }`,
 }];
 
 /** Anki's language codes for its text-to-speech voices (by language pack). */

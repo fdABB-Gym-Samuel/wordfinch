@@ -172,6 +172,14 @@ test("the spoken word: Anki's play button in Anki, nothing (not the raw tag) in 
   expect(CSS).toMatch(/\.tts \{[^}]*font-size: 0/);
 });
 
+test("a wordfinch note type without the sentence's reading gets that field, once", async () => {
+  const anki = fakeAnkiConnect();
+  anki.models.set("wordfinch", { fields: FIELDS.filter((f) => f !== "SentenceReading"), css: CSS, templates: [{ Name: "Recognition", Front: FRONT, Back: BACK }] });
+  await make(anki).request("addNote", { fields: { Word: "a", SentenceReading: "wǒ" }, media: [], cardId: "r1" });
+  expect(anki.models.get("wordfinch")!.fields).toContain("SentenceReading");
+  expect(anki.notes.at(-1)!.fields.SentenceReading).toBe("wǒ");
+});
+
 test("the first word-on-the-front layout gets the speech tag hidden; the current layout isn't rewritten", async () => {
   const anki = fakeAnkiConnect();
   anki.models.set("wordfinch", { fields: FIELDS, css: OLD_LAYOUTS[1].css, templates: [{ Name: "Recognition", Front: FRONT, Back: BACK }] });
