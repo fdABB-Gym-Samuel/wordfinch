@@ -77,7 +77,8 @@ See `docs/superpowers/specs/2026-12-14-wordfinch-design.md`.
   Japanese furigana (over the kanji of the word as written, 食[た]べました).
 - **Toolbar button:** the page's comprehension score (share of words you know),
   how many unknown words it has, "Mark the rest as known" (with undo),
-  and a switch to turn Wordfinch off for the site. The badge on the button shows
+  a switch for the site, and one for Wordfinch everywhere (both act at once on
+  open pages, no reload; the page is left as it was). The badge on the button shows
   the score.
 - **Settings page:** everything above, plus export/import of your word statuses
   (a JSON file) and importing a word list (one word per line, or a column of a

@@ -12,7 +12,7 @@ forEachBrowser((name) => {
   afterAll(async () => { await ctx?.close(); await server?.close(); });
   beforeEach(async () => {
     await ctx.bg({ type: "importStatuses", data: EMPTY, mode: "replace" });
-    await ctx.bg({ type: "__saveSettings", patch: { disabledSites: [] } });
+    await ctx.bg({ type: "__saveSettings", patch: { disabledSites: [], enabled: true } });
   });
 
   const ready = async () => {
@@ -61,15 +61,43 @@ forEachBrowser((name) => {
     await eventually(async () => JSON.stringify((await rangesIn(page, "wordfinch-unknown")).sort()) === JSON.stringify(before), 3000, "undone");
   });
 
-  test("switching a site off", async () => {
+  const marked = (page: Page) => page.evaluate(() => document.querySelectorAll("wordfinch-word").length);
+
+  test("switching a site off and on again: the open page follows at once, no reload", async () => {
     const page = await ready();
     const tb = await toolbarFor(page);
+    if (name === "chromium") await tb.bringToFront();
+    await tb.click("[data-site-toggle]");
+    await page.bringToFront();
+    await eventually(async () => (await marked(page)) === 0, 3000, "words unmarked");
+    expect(await page.evaluate(() => document.documentElement.dataset.wordfinchLang ?? null)).toBeNull();
+    expect(await page.evaluate(() => document.body.textContent)).toContain("我想你们在家里学习中文");   // the page's text as it was
+    if (name === "chromium") await tb.bringToFront();   // background tabs there take no clicks
+    await tb.click("[data-site-toggle]");
+    await page.bringToFront();
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 5000, "read again");
+    // and after a reload it stays as set
+    if (name === "chromium") await tb.bringToFront();
     await tb.click("[data-site-toggle]");
     await sleep(300);
     await page.bringToFront();
     await page.reload();
     await page.waitForFunction(() => document.documentElement.dataset.wordfinch === "ready");
     await sleep(1500);
-    expect(await page.evaluate(() => document.documentElement.dataset.wordfinchLang ?? null)).toBeNull();
+    expect(await marked(page)).toBe(0);
+  });
+
+  test("the main switch turns Wordfinch off everywhere at once, and back on", async () => {
+    const page = await ready();
+    const tb = await toolbarFor(page);
+    if (name === "chromium") await tb.bringToFront();
+    await tb.click("[data-enabled-toggle]");
+    await page.bringToFront();
+    await eventually(async () => (await marked(page)) === 0, 3000, "off");
+    expect((await ctx.bg<{ enabled: boolean }>({ type: "__getSettings" })).enabled).toBe(false);
+    if (name === "chromium") await tb.bringToFront();   // background tabs there take no clicks
+    await tb.click("[data-enabled-toggle]");
+    await page.bringToFront();
+    await eventually(async () => (await rangesIn(page, "wordfinch-unknown")).includes("学习"), 5000, "on again");
   });
 });

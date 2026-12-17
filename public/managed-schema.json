@@ -642,6 +642,10 @@
           "type": "string"
         }
       }
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Wordfinch on (false: off everywhere)."
     }
   }
 }

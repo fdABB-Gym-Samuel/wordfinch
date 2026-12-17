@@ -16,9 +16,10 @@ const WATCH_CHARS = 50_000;
 
 /** site: the video site this page is (or null). tabId: set on extension pages, which get the
  *  background's messages as extension messages (with the tab they're for) instead of tab messages.
- *  lyrics: a music player's lyrics view (Spotify), read in the lyrics' language. */
+ *  lyrics: a music player's lyrics view (Spotify), read in the lyrics' language.
+ *  Returns how to stop: the page as it was (Wordfinch switched off for the site, or everywhere). */
 export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | null,
-  opts: { tabId?: number; lyrics?: SpotifyLyrics | null } = {}): Promise<void> {
+  opts: { tabId?: number; lyrics?: SpotifyLyrics | null } = {}): Promise<() => void> {
   const lyrics = opts.lyrics ?? null;
   let settings = await loadSettings();
   // only languages whose dictionary is installed (from the catalogue)
@@ -26,8 +27,10 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
 
   let controller: PageController | null = null;
   let popup: PopupController | null = null;
+  /** Switched off (for this site or everywhere): nothing starts any more. */
+  let stopped = false;
   const start = (lang: string) => {
-    if (controller) return;
+    if (controller || stopped) return;
     controller = new PageController(lang, settings);
     controller.start();
     popup = new PopupController(ctx, controller, settings);
@@ -59,7 +62,7 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
     video.start();
   }
 
-  browser.runtime.onMessage.addListener((msg: unknown, sender) => {
+  const onMessage = (msg: unknown, sender: { tab?: unknown }) => {
     const m = msg as TabMessage & { tabId?: number };
     // on an extension page: only the background's messages, and only those for this tab
     if (opts.tabId !== undefined && (sender.tab || (m.tabId !== undefined && m.tabId !== opts.tabId))) return undefined;
@@ -90,24 +93,42 @@ export async function runWordfinch(ctx: ContentScriptContext, site: VideoSite | 
         return Promise.resolve(video?.score() ?? (controller ? controller.score() : null));   // on a video: the video's
     }
     return undefined;
-  });
+  };
+  browser.runtime.onMessage.addListener(onMessage);
 
-  browser.storage.onChanged.addListener(async (changes, area) => {
+  const onStorage = async (changes: Record<string, unknown>, area: string) => {
     if (!("settings" in changes) && area !== "managed") return;
     settings = await loadSettings();
+    if (stopped) return;
     controller?.updateSettings(settings);
     popup?.updateSettings(settings);
     video?.updateSettings(settings);
     lyrics?.updateSettings(settings);
-  });
+  };
+  browser.storage.onChanged.addListener(onStorage);
 
+  let unwatch = () => {};
   const lang = detectLanguage((document.body?.textContent ?? "").slice(0, SAMPLE), installed, document.documentElement.lang);
   if (lang) start(lang);
-  else watchForLanguage(start, () => installed);
+  else unwatch = watchForLanguage(start, () => installed);
+
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    unwatch();
+    browser.runtime.onMessage.removeListener(onMessage);
+    browser.storage.onChanged.removeListener(onStorage);
+    lyrics?.stop();
+    video?.destroy();
+    popup?.destroy();
+    controller?.stop();   // the page's own text back, as it was
+    controller = null;
+    popup = null;
+  };
 }
 
-/** Pages that get their text later (apps, infinite scroll): look at added text for a while. */
-function watchForLanguage(start: (lang: string) => void, installed: () => string[]) {
+/** Pages that get their text later (apps, infinite scroll): look at added text for a while. Returns how to stop. */
+function watchForLanguage(start: (lang: string) => void, installed: () => string[]): () => void {
   let seen = 0;
   const mo = new MutationObserver((records) => {
     let text = "";
@@ -119,5 +140,6 @@ function watchForLanguage(start: (lang: string) => void, installed: () => string
   });
   mo.observe(document.documentElement, { childList: true, subtree: true });
   setTimeout(() => mo.disconnect(), WATCH_MS);
+  return () => mo.disconnect();
 }
 

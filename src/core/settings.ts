@@ -93,6 +93,8 @@ export interface Settings {
     classColors: [string, string, string, string, string];
   };
   skipCode: boolean;
+  /** Wordfinch on everywhere (the toolbar's main switch); off: no page is read until it's back on. */
+  enabled: boolean;
   /** The key for each keyboard action (KeyboardEvent.key; letters match in either case). */
   keys: Record<KeyAction, string>;
   /** Hostnames where wordfinch does nothing. */
@@ -167,6 +169,7 @@ export const DEFAULT_SETTINGS: Settings = {
     classColors: [...THEMES.finch.classColors],
   },
   skipCode: true,
+  enabled: true,
   keys: Object.fromEntries(Object.entries(KEY_ACTIONS).map(([k, [, key]]) => [k, key])) as Record<KeyAction, string>,
   disabledSites: [],
   anki: { enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", decks: {}, noteTypes: [], syncMedia: true, videoClips: true },

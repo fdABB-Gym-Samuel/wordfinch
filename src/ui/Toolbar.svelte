@@ -74,7 +74,12 @@
     await saveSettings({ disabledSites: sites });
     settings = await loadSettings();
     if (settings.anki.enabled) anki = await send({ type: "ankiStatus" }).catch(() => null);
-    message = "Reload the page to apply.";
+  }
+  /** Wordfinch on or off everywhere: open pages follow at once. */
+  const on = $derived(settings?.enabled ?? true);
+  async function toggleAll() {
+    await saveSettings({ enabled: !on });
+    settings = await loadSettings();
   }
 </script>
 
@@ -82,14 +87,21 @@
   <header>
     <img src="/icon/32.png" alt="" width="22" height="22" />
     <strong>Wordfinch</strong>
-    {#if host}<span class="host" title={host}>{host}</span>{/if}
+    <button class="switch" role="switch" aria-checked={on} data-enabled-toggle onclick={toggleAll}
+      title={on ? "Turn Wordfinch off everywhere" : "Turn Wordfinch on"}>
+      <span class="track" aria-hidden="true"><span class="knob"></span></span>{on ? "On" : "Off"}
+    </button>
   </header>
+  {#if !on}
+    <p class="off" data-off-note>Wordfinch is off: no page is read, nothing is underlined. Turn it on to read again.</p>
+  {/if}
 
   {#if installed && !installed.length}
     <p class="setup" data-setup-note>Wordfinch has no dictionary yet, so it can't read any language.
       <a href="/setup.html" target="_blank" data-open-setup>Set up Wordfinch</a></p>
   {/if}
 
+  {#if on}
   <section class="score" data-score aria-live="polite">
     {#if score && score.percent !== null}
       <div class="figure"><span class="big">{score.percent}%</span><span class="muted">understood</span></div>
@@ -116,11 +128,12 @@
     {#if bulk}<button data-undo onclick={undo}>Undo</button>{/if}
   </div>
   {#if message}<p class="msg" role="status">{message}</p>{/if}
+  {/if}
 
   {#if host}
     <label class="site">
-      <input type="checkbox" data-site-toggle checked={enabled} onchange={toggleSite} />
-      <span>Read words on this site</span>
+      <input type="checkbox" data-site-toggle checked={enabled} disabled={!on} onchange={toggleSite} />
+      <span>Read words on <span class="site-host" title={host}>{host}</span></span>
     </label>
   {/if}
   {#if anki}
@@ -142,8 +155,19 @@
   main { width: 320px; padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
   header { display: flex; align-items: center; gap: 8px; }
   header strong { font-size: 15px; }
-  .host { margin-left: auto; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: 12px; color: var(--wordfinch-subtext0); padding: 2px 8px; border-radius: 99px; background: var(--wordfinch-surface0); }
+  /* the main switch: Wordfinch on or off everywhere */
+  .switch { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px 3px 4px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; background: var(--wordfinch-surface0); }
+  .switch .track { width: 28px; height: 16px; border-radius: 999px; background: var(--wordfinch-surface2, var(--wordfinch-surface1));
+    position: relative; transition: background-color 150ms var(--wf-ease, ease); }
+  .switch .knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--wordfinch-text);
+    transition: transform 150ms var(--wf-ease, ease); }
+  .switch[aria-checked="true"] .track { background: var(--wordfinch-accent); }
+  .switch[aria-checked="true"] .knob { transform: translateX(12px); background: var(--wordfinch-on-accent); }
+  .off { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--wordfinch-subtext1);
+    background: var(--wordfinch-mantle); border: 1px solid var(--wordfinch-surface0); }
+  .site-host { font-weight: 600; overflow-wrap: anywhere; }
+  @media (prefers-reduced-motion: reduce) { .switch .track, .switch .knob { transition: none; } }
   .setup { margin: 0; padding: 10px 12px; border-radius: var(--wf-radius); background: var(--wordfinch-surface0); }
   .score { padding: 12px 14px; border-radius: var(--wf-radius-lg); background: var(--wordfinch-mantle); border: 1px solid var(--wordfinch-surface0); }
   .figure { display: flex; align-items: baseline; gap: 8px; }

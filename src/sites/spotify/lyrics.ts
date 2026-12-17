@@ -142,6 +142,7 @@ export class SpotifyLyrics {
     return location.hostname === "open.spotify.com" || fake() ? new SpotifyLyrics(settings) : null;
   }
 
+  private abort = new AbortController();
   private constructor(settings: Settings) { this.raw = settings; this.settings = forSite(settings, "spotify"); }
 
   start(host: LyricsHost): void {
@@ -150,15 +151,32 @@ export class SpotifyLyrics {
     this.mo.observe(document.body ?? document.documentElement, { childList: true, subtree: true });
     // keys: from the listener that runs before Spotify's scripts (spotify-keys.content.ts), else from here
     (globalThis as Record<string, unknown>)[KEY_HANDLER] = (e: KeyboardEvent) => this.onKey(e);
-    addEventListener("keydown", (e) => { if (this.onKey(e)) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+    const signal = this.abort.signal;
+    addEventListener("keydown", (e) => { if (this.onKey(e)) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, signal });
     // the user clicking a line jumps there: not a line ending
     addEventListener("click", (e) => {
       if (e.isTrusted && e.target instanceof Element && e.target.closest(LINE)) { this.jumpedAt = Date.now(); this.pausedAfter = -1; this.lastT = -1; this.floor = -1; }
-    }, { capture: true });
+    }, { capture: true, signal });
     loadManagedSettings().then((p) => { this.locked = lockedBy(p); }).catch(() => {});
     this.channel = new PageChannel("wordfinch-spfy");
-    setInterval(() => void this.poll(), POLL_MS);
+    const poll = setInterval(() => void this.poll(), POLL_MS);
+    signal.addEventListener("abort", () => clearInterval(poll));
     this.schedule();
+  }
+
+  /** Wordfinch switched off: the lyrics view as Spotify draws it, no listeners left. */
+  stop(): void {
+    this.abort.abort();
+    this.mo?.disconnect();
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    const g = globalThis as Record<string, unknown>;
+    if (g[KEY_HANDLER]) delete g[KEY_HANDLER];
+    this.channel?.destroy();
+    this.channel = null;
+    this.host = null;
+    this.clear();
+    document.querySelector("[data-wordfinch-lyrics-state]")?.remove();
+    document.querySelector("[data-wordfinch-lyrics-toast]")?.remove();
   }
 
   /** Where the song is, from the page-world script; and the line playing, from the lines' start times. */
