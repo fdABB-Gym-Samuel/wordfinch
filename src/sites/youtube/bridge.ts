@@ -1,5 +1,6 @@
 // The content-script side of the YouTube page-world script (src/entrypoints/youtube-main.content.ts).
 // Everything that comes back is untrusted: checked for shape, used only as data.
+import type { RecordedLine } from "../../video/capture";
 
 export interface Track { languageCode: string; kind: string; baseUrl: string; name: string }
 export interface VideoInfo { videoId: string | null; title: string; tracks: Track[] }
@@ -73,11 +74,11 @@ export class YouTubeBridge {
     await this.ask("restore").catch(() => {});
   }
 
-  /** Record the video's audio from start to end (seconds) in the page; WebM/Opus as base64. */
-  async record(start: number, end: number): Promise<string> {
-    const d = await this.ask("record", { start, end }, (end - start) * 1000 + 20_000);
+  /** Record the line from start to end (seconds) in the page: its audio, and with clip a video clip; base64. */
+  async record(start: number, end: number, clip = false): Promise<RecordedLine> {
+    const d = await this.ask("record", { start, end, clip }, (end - start) * 1000 + 20_000);
     if (d.error) throw new Error(str(d.error));
-    return str(d.data);
+    return { audio: str(d.data), ...(typeof d.clip === "string" && d.clip ? { clip: d.clip } : {}) };
   }
 
   /** Fetch a subtitle URL from the page (with the player's token in it). */

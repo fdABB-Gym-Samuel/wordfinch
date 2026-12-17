@@ -103,3 +103,11 @@ def test_the_first_layout_is_updated_but_one_you_changed_is_kept(server):
     col.models.save(m)
     add(server, fields={**FIELDS, "Word": "中文"})
     assert col.models.by_name("wordfinch")["tmpls"][0]["qfmt"] == "<div>my own {{Word}}</div>"
+
+
+def test_a_clip_shows_where_the_screenshot_is(server):
+    media = [{"field": "Screenshot", "name": "s.webp", "data": base64.b64encode(b"img").decode()},
+             {"field": "Video", "name": "c.webm", "data": base64.b64encode(b"vid").decode()}]
+    nid = add(server, fields=FIELDS, media=media)["noteId"]
+    shot = server.collection().get_note(nid)["Screenshot"]
+    assert shot.startswith('<video src="c.webm" poster="s.webp"') and "controls" in shot

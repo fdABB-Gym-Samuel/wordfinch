@@ -180,7 +180,7 @@ describe.each(BROWSERS)("%s", (name) => {
       expect(serverNotes().some((x) => x.Word === "散步")).toBe(true);
     });
 
-    test("save a card from a video: the line, its translation, a screenshot and the line's audio", async () => {
+    test("save a card from a video: the line, its translation, a clip of it with the screenshot as its still, the line's audio", async () => {
       const page = await ctx.open(server.url("youtube.html?v=vid1"));
       await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
       await page.evaluate(() => { const v = document.querySelector("video")!; v.muted = true; v.currentTime = 4; });
@@ -197,7 +197,7 @@ describe.each(BROWSERS)("%s", (name) => {
       expect(n!.Sentence).toContain("<b>天气</b>");
       expect(n!.SentenceTranslation).toBe("The weather is nice today.");
       expect(n!.Source).toMatch(/v=vid1.*t=3s/);
-      const img = /<img src="([^"]+)">/.exec(n!.Screenshot)![1];
+      const [, clip, img] = /<video src="([^"]+)" poster="([^"]+)"/.exec(n!.Screenshot)!;
       const snd = /\[sound:([^\]]+)\]/.exec(n!.Audio)?.[1];
       expect(snd).toBeTruthy();
       await ctx.bg({ type: "__ankiClose" });
@@ -208,9 +208,12 @@ describe.each(BROWSERS)("%s", (name) => {
       const audio = JSON.parse(py("media", data, snd!));
       expect(audio.head.slice(0, 8)).toBe("1a45dfa3");         // WebM (EBML)
       expect(audio.size).toBeGreaterThan(1000);
+      const video = JSON.parse(py("media", data, clip));
+      expect(video.head.slice(0, 8)).toBe("1a45dfa3");         // WebM, with the picture
+      expect(video.size).toBeGreaterThan(audio.size);
     });
 
-    test("save a card from a video file: screenshot and audio too, no link", async () => {
+    test("save a card from a video file: a clip and audio too, no link", async () => {
       await ctx.bg({ type: "__saveSettings", patch: { video: { engine: false } } });
       const page = await ctx.extensionPage("player.html");
       await page.evaluate(async (urls) => {   // dropped on the player page
@@ -230,7 +233,7 @@ describe.each(BROWSERS)("%s", (name) => {
       // (the YouTube test saved the same word and line: this card is the one without a link)
       const n = serverNotes().find((x) => x.Word === "天气" && x.SentenceTranslation === "The weather is nice today." && x.Source === "");
       expect(n).toBeTruthy();
-      expect(n!.Screenshot).toMatch(/<img src=/);
+      expect(n!.Screenshot).toMatch(/<video src="[^"]+" poster=/);
       expect(n!.Audio).toMatch(/\[sound:/);
       await ctx.bg({ type: "__saveSettings", patch: { video: { engine: true } } });
     });

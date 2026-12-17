@@ -4,7 +4,7 @@
 // Differences from the helper: Anki itself syncs with AnkiWeb, so "sync" only checks that Anki
 // is open; manual statuses (tracked, ignored, …) stay in the browser, as AnkiConnect can't store
 // them in the collection; nothing works while Anki is closed (cards wait in Wordfinch's queue).
-import { NOTE_TYPE, BACK, CSS, FIELDS, FRONT, OLD_LAYOUTS, cleanField, mediaName, textFields } from "./anki-note";
+import { NOTE_TYPE, BACK, CSS, FIELDS, FRONT, OLD_LAYOUTS, cleanField, mediaHtml, mediaName, textFields } from "./anki-note";
 import type { AnkiLinkLike } from "./anki-sync";
 
 export const ANKI_CLOSED = "Anki isn't open (or the AnkiConnect add-on isn't installed in it)";
@@ -106,11 +106,14 @@ export function createAnkiConnect(deps: AnkiConnectDeps): AnkiLinkLike {
     const deck = args.deck || "wordfinch";
     await call("createDeck", { deck });
     const duplicate = (await call<number[]>("findNotes", { query: `"note:${quote(NOTE_TYPE)}" "Word:${quote(fields.Word)}"` })).length > 0;
+    const stored: Record<string, string> = {};
     for (const m of args.media ?? []) {
-      if (m.field !== "Screenshot" && m.field !== "Audio") throw new Error(`media field must be Screenshot or Audio, not ${m.field}`);
-      const stored = await call<string>("storeMediaFile", { filename: mediaName(m.name ?? "wordfinch"), data: m.data });
-      fields[m.field] = m.field === "Screenshot" ? `<img src="${stored.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">` : `[sound:${stored}]`;
+      if (!["Screenshot", "Audio", "Video"].includes(m.field)) throw new Error(`media field must be Screenshot, Audio or Video, not ${m.field}`);
+      stored[m.field] = await call<string>("storeMediaFile", { filename: mediaName(m.name ?? "wordfinch"), data: m.data });
     }
+    const shown = mediaHtml(stored.Screenshot, stored.Video);
+    if (shown) fields.Screenshot = shown;
+    if (stored.Audio) fields.Audio = `[sound:${stored.Audio}]`;
     const noteId = await call<number>("addNote", {
       note: { deckName: deck, modelName: NOTE_TYPE, fields, tags: ["wordfinch"], options: { allowDuplicate: true } },
     });

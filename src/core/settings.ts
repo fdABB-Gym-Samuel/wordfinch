@@ -115,6 +115,8 @@ export interface Settings {
     noteTypes: { noteType: string; field: string; lang: string }[];
     /** Sync the collection's media (needed for screenshots and audio in cards; downloads the decks' media). */
     syncMedia: boolean;
+    /** Cards from videos get a short clip of the line (picture and sound), not only its screenshot and audio. */
+    videoClips: boolean;
   };
   /** Explanations of a word in its sentence by Claude, with the user's own API key (kept apart from settings). */
   ai: {
@@ -167,7 +169,7 @@ export const DEFAULT_SETTINGS: Settings = {
   skipCode: true,
   keys: Object.fromEntries(Object.entries(KEY_ACTIONS).map(([k, [, key]]) => [k, key])) as Record<KeyAction, string>,
   disabledSites: [],
-  anki: { enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", decks: {}, noteTypes: [], syncMedia: true },
+  anki: { enabled: false, via: "helper", ankiConnectUrl: "http://127.0.0.1:8765", syncMinutes: 30, knownInterval: 21, deck: "wordfinch", decks: {}, noteTypes: [], syncMedia: true, videoClips: true },
   ai: { enabled: false, provider: "claude", model: "claude-opus-5-5", models: {}, customBase: "" },
   video: { enabled: true, sites: { youtube: true, bilibili: true, netflix: true, crunchyroll: true, iqiyi: true, wetv: true, youku: true, viki: true },
     perSite: Object.fromEntries(MEDIA_SITES.map(([id]) => [id, { ...SITE_DEFAULT }])) as Record<MediaSite, SiteVideo>,

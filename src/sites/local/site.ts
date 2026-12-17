@@ -1,7 +1,7 @@
 // Video files from the user's disk, played in Wordfinch's player page (src/entrypoints/player).
 // Subtitles come from a subtitle file next to it; a second file is the translation line.
 import { detectLanguage } from "../../packs/detect";
-import { recordAudio } from "../../video/capture";
+import { recordLine } from "../../video/capture";
 import { parseSubtitles } from "../../video/subfile";
 import type { LoadContext, Loaded, VideoSite } from "../../video/site";
 
@@ -33,9 +33,9 @@ export class LocalSite implements VideoSite {
   player() { return this.stage; }
   video() { return this.stage.querySelector("video"); }
   transcriptHost() { return this.side; }
-  record(start: number, end: number) {
+  record(start: number, end: number, clip = false) {
     const v = this.video();
-    return v ? recordAudio(v, start, end) : Promise.reject(new Error("no video"));
+    return v ? recordLine(v, start, end, clip) : Promise.reject(new Error("no video"));
   }
   link() { return ""; }   // a file on this computer: no link
 

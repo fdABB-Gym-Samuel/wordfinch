@@ -4,7 +4,7 @@
 // tracks. It talks to wordfinch's content script with window.postMessage (tagged "wordfinch-yt").
 //
 // Kept tiny on purpose: everything it hands over is treated as untrusted data on the other side.
-import { recordAudio } from "../video/capture";
+import { recordLine } from "../video/capture";
 
 const IN = "wordfinch-yt";
 const OUT = "wordfinch-yt-main";
@@ -91,11 +91,12 @@ export default defineContentScript({
         before = undefined;
         post({ type: "restored", id });
       } else if (type === "record") {
-        // the line's audio, recorded here: Firefox doesn't let an extension's MediaRecorder record the page's video
+        // the line's audio (and a clip), recorded here: Firefox doesn't let an extension's MediaRecorder record the page's video
         try {
           const video = document.querySelector<HTMLVideoElement>("#movie_player video");
           if (!video) throw new Error("no video");
-          post({ type: "recorded", id, data: await recordAudio(video, Number(e.data.start), Number(e.data.end)) });
+          const r = await recordLine(video, Number(e.data.start), Number(e.data.end), e.data.clip === true);
+          post({ type: "recorded", id, data: r.audio, clip: r.clip });
         } catch (err) {
           post({ type: "recorded", id, error: String(err) });
         }

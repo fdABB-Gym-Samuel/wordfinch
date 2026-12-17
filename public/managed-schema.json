@@ -154,6 +154,9 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "videoClips": {
+          "type": "boolean"
         }
       }
     },

@@ -24,7 +24,7 @@ BACK = """{{FrontSide}}
 {{#Source}}<div class="source">{{Source}}</div>{{/Source}}"""
 CSS = """.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
 .word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
-.meaning { margin: 6px 0 14px; } .shot img { max-width: 100%; max-height: 40vh; border-radius: 6px; }
+.meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
 .sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
 .translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }"""
 # Earlier layouts: a note type still exactly like one of these gets the current one (one changed by hand stays).
@@ -79,6 +79,15 @@ def _update_layout(mm, m: dict) -> None:
         mm.save(m)
 
 
+def media_html(shot: str | None, clip: str | None) -> str:
+    """The Screenshot field: the line's clip (the screenshot as its still image, shown where the clip can't play),
+    or the screenshot alone."""
+    if clip:
+        poster = f' poster="{html.escape(shot)}"' if shot else ""
+        return f'<video src="{html.escape(clip)}"{poster} controls playsinline preload="metadata"></video>'
+    return f'<img src="{html.escape(shot)}">' if shot else ""
+
+
 def _media_name(name: str) -> str:
     base = re.sub(r"[^\w.\-]", "_", name.replace("\\", "/").split("/")[-1]).lstrip(".")
     return base or "wordfinch-media"
@@ -110,12 +119,15 @@ def add_note(col: Collection, fields: dict, deck: str = "wordfinch", media: list
         if f == "Sentence" and value:
             value = value.replace(html.escape(word, quote=False), f"<b>{html.escape(word, quote=False)}</b>", 1)
         note[f] = value
+    stored: dict[str, str] = {}
     for item in media or []:
         field = item.get("field")
-        if field not in ("Screenshot", "Audio"):
-            raise ValueError(f"media field must be Screenshot or Audio, not {field!r}")
-        stored = col.media.write_data(_media_name(item.get("name") or "wordfinch"), base64.b64decode(item["data"]))
-        note[field] = f'<img src="{html.escape(stored)}">' if field == "Screenshot" else f"[sound:{stored}]"
+        if field not in ("Screenshot", "Audio", "Video"):
+            raise ValueError(f"media field must be Screenshot, Audio or Video, not {field!r}")
+        stored[field] = col.media.write_data(_media_name(item.get("name") or "wordfinch"), base64.b64decode(item["data"]))
+    note["Screenshot"] = media_html(stored.get("Screenshot"), stored.get("Video")) or note["Screenshot"]
+    if "Audio" in stored:
+        note["Audio"] = f"[sound:{stored['Audio']}]"
     col.add_note(note, col.decks.id(deck or "wordfinch"))
     if card_id:
         added[card_id] = note.id

@@ -1,6 +1,7 @@
 // What a video site (or the local-file player) gives the video controller. Everything site-specific
 // lives behind this: where the player is, how subtitles are found, when the video changes.
 import type { Line } from "./lines";
+import type { RecordedLine } from "./capture";
 
 export interface LoadContext {
   /** The video wanted (from site.current()). */
@@ -43,7 +44,8 @@ export interface VideoSite {
   css: string;
   /** Card media: a screenshot of the frame / the line's audio (absent: none, e.g. DRM). */
   screenshot: boolean;
-  record?(start: number, end: number): Promise<string>;
+  /** Record the line (by playing it): its audio, and with clip a short video clip too. */
+  record?(start: number, end: number, clip?: boolean): Promise<RecordedLine>;
   /** The video in the URL ("" when it can't tell which), or null when not on a video page. */
   current(): string | null;
   /** Calls changed() when the video may have changed, leaving() when the page is about to change it,

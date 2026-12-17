@@ -1,7 +1,7 @@
 // Runs in Bilibili's page world: keeps the subtitle tracks the player asks its API for (the player
 // API needs a signature only the page makes), and fetches subtitle files the way the player does.
 // Talks to Wordfinch's content script through src/video/page-channel.ts (tag "wordfinch-bili").
-import { recordAudio } from "../video/capture";
+import { recordLine } from "../video/capture";
 import { servePage } from "../video/page-channel";
 
 interface Seen { cid: number; bvid: string; tracks: unknown[] }
@@ -59,11 +59,12 @@ export default defineContentScript({
         const res = await originalFetch(url.href);
         return { body: await res.text() };
       },
-      /** The line's audio (Firefox doesn't let an extension's MediaRecorder record the page's video). */
+      /** The line's audio and maybe a clip (Firefox doesn't let an extension's MediaRecorder record the page's video). */
       async record(d) {
         const video = document.querySelector<HTMLVideoElement>(".bpx-player-container video, #bilibili-player video");
         if (!video) throw new Error("no video");
-        return { data: await recordAudio(video, Number(d.start), Number(d.end)) };
+        const r = await recordLine(video, Number(d.start), Number(d.end), d.clip === true);
+        return { data: r.audio, ...(r.clip ? { clip: r.clip } : {}) };
       },
     });
   },

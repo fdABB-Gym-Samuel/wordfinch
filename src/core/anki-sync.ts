@@ -156,20 +156,27 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
 
   /** Add the queued cards to Wordfinch's copy (just synced, so it matches AnkiWeb), then sync them up. */
   async function sendQueued(store: StatusStore, settings: Settings): Promise<SyncResult | null> {
+    let refused = "";
     const cards = await store.queuedCards();
     if (!cards.length) return null;
     const added: QueuedCard[] = [];
     for (const card of cards) {
       try {
-        await deps.link.request("addNote", { deck: deckFor(settings, card.lang), fields: card.fields, media: card.media ?? [], cardId: card.uid });
+        const args = { deck: deckFor(settings, card.lang), fields: card.fields, media: card.media ?? [], cardId: card.uid };
+        await deps.link.request("addNote", args).catch((e) => {
+          // a helper from before video clips takes only screenshots and audio: send the card without its clip
+          if (!/media field must be/.test(String(e instanceof Error ? e.message : e)) || !args.media.some((m) => m.field === "Video")) throw e;
+          return deps.link.request("addNote", { ...args, media: args.media.filter((m) => m.field !== "Video") });
+        });
         added.push(card);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (msg === NO_HELPER || msg === ANKI_CLOSED || /in use by another wordfinch helper/.test(msg)) throw e;
         console.warn("wordfinch: the helper didn't take a card; it stays queued", e);
+        refused = msg;
       }
     }
-    if (!added.length) return null;
+    if (!added.length) return refused ? { status: "error", message: `A saved card couldn't be added (${refused}); it stays and is tried again.`, fullSync: null, lastSync: null } : null;
     const r = await deps.link.request<SyncResult>("sync", {}, LONG);
     if (r.status === "ready") for (const c of added) await store.removeCard(c.id!);   // on AnkiWeb now
     return r;
@@ -282,7 +289,8 @@ export function createAnkiSync(deps: AnkiSyncDeps) {
       const key = pack.normalize(c.word);
       const previous = await store.set(c.lang, { [key]: "learning" });
       if (previous[key] !== "learning") broadcastChanges(c.lang, { [key]: "learning" });
-      if (settings.anki.enabled) void this.sync();
+      // a sync already running read the queue before this card: sync again after it
+      if (settings.anki.enabled) void (running ? running.then(() => this.sync()) : this.sync());
       return { queued: true };
     },
   };

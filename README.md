@@ -322,7 +322,8 @@ Either way:
   one deck and Japanese to another), note type `wordfinch`: the word on
   the front; on the back its reading (if the language has one) with the word
   spoken by Anki's own text-to-speech (your system's voice for the language),
-  its meaning, the line's audio and screenshot (videos without copy protection),
+  its meaning, the line's audio and a short clip of the line (videos without copy
+  protection; the screenshot shows where a clip can't play; Settings → Anki → Video clips),
   the sentence with its translation, and a link back. A `wordfinch` note type
   from an earlier version gets this layout unless you changed its templates. A card saved while Anki can't be reached waits and is sent later.
 - Wordfinch checks Anki when the browser starts, every 30 minutes, after saving a

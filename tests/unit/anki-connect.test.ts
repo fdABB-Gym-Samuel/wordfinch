@@ -156,3 +156,11 @@ test("sync through AnkiConnect: statuses from Anki; with Anki closed, offline an
   expect(back).toMatchObject({ state: "ready", queued: 0 });
   expect(anki.notes.map((x) => x.fields.Word)).toEqual(["中文"]);
 });
+
+test("a clip shows where the screenshot is, with the screenshot as its still image", async () => {
+  const anki = fakeAnkiConnect();
+  await make(anki).request("addNote", { fields: { Word: "perro" }, cardId: "c1",
+    media: [{ field: "Screenshot", name: "s.webp", data: "AA" }, { field: "Audio", name: "a.webm", data: "BB" }, { field: "Video", name: "c.webm", data: "CC" }] });
+  expect(anki.notes[0].fields.Screenshot).toBe('<video src="c.webm" poster="s.webp" controls playsinline preload="metadata"></video>');
+  expect(anki.notes[0].fields.Audio).toBe("[sound:a.webm]");
+});

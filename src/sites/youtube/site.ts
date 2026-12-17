@@ -55,7 +55,7 @@ export class YouTubeSite implements VideoSite {
   }
   dark() { return document.documentElement.hasAttribute("dark"); }
   adShowing(player: HTMLElement) { return player.classList.contains("ad-showing") || player.classList.contains("ad-interrupting"); }
-  record(start: number, end: number) { return this.bridge.record(start, end); }
+  record(start: number, end: number, clip?: boolean) { return this.bridge.record(start, end, clip); }
   link(t: number) {
     const url = new URL(location.href);
     url.searchParams.set("t", `${Math.floor(t)}s`);

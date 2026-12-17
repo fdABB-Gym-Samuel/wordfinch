@@ -1,6 +1,7 @@
 // Bilibili: the subtitle tracks the player got from its API, via the page-world script
 // (src/entrypoints/bilibili-main.content.ts).
 import type { Line } from "../../video/lines";
+import type { RecordedLine } from "../../video/capture";
 import { PageChannel } from "../../video/page-channel";
 import type { LoadContext, Loaded, VideoSite } from "../../video/site";
 import { parseBcc, pickBili, type BiliTrack } from "./tracks";
@@ -41,8 +42,9 @@ export class BilibiliSite implements VideoSite {
   player() { return document.querySelector<HTMLElement>(".bpx-player-container"); }
   video() { return this.player()?.querySelector("video") ?? null; }
   transcriptHost() { return document.querySelector<HTMLElement>(".right-container-inner") ?? document.querySelector<HTMLElement>(".right-container"); }
-  async record(start: number, end: number) {
-    return str((await this.page.ask("record", { start, end }, (end - start) * 1000 + 20_000)).data);
+  async record(start: number, end: number, clip = false): Promise<RecordedLine> {
+    const d = await this.page.ask("record", { start, end, clip }, (end - start) * 1000 + 20_000);
+    return { audio: str(d.data), ...(typeof d.clip === "string" && d.clip ? { clip: d.clip } : {}) };
   }
   link(t: number) {
     const url = new URL(location.href);

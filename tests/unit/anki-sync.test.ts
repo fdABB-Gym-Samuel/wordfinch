@@ -292,3 +292,35 @@ test("without media sync, nothing to wait for", async () => {
   await new Promise((r) => setTimeout(r, 50));
   expect(h.calls.filter((c) => c.cmd === "mediaSync")).toHaveLength(0);
 });
+
+test("a card with a video clip goes through a helper from before clips: without the clip", async () => {
+  const h = fakeHelper({ sync: READY, wordStatuses: {}, addNote: (args: Record<string, unknown>) =>
+    (args.media as { field: string }[]).some((m) => m.field === "Video") ? new Error("media field must be Screenshot or Audio, not 'Video'") : undefined });
+  const a = make(h);
+  await a.saveCard({ ...card, media: [{ field: "Screenshot", name: "s.webp", data: "AA" }, { field: "Video", name: "c.webm", data: "BB" }] });
+  await a.sync();
+  const adds = h.calls.filter((c) => c.cmd === "addNote");
+  expect(adds.at(-1)!.args.media).toEqual([{ field: "Screenshot", name: "s.webp", data: "AA" }]);
+  expect((await a.status()).queued).toBe(0);
+});
+
+test("a card saved while a sync runs goes out with a sync right after it, not 30 minutes later", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  let syncs = 0;
+  const h = fakeHelper({ wordStatuses: {}, sync: () => (++syncs, READY) });
+  const slow = { ...h.link, request: async <T,>(cmd: string, args?: Record<string, unknown>) => {
+    if (cmd === "sync" && syncs === 0) await gate;   // the first sync takes a while
+    return h.link.request<T>(cmd, args);
+  } };
+  const a = createAnkiSync({ link: slow, store: async () => store, settings: async () => settings, languages: ["zh"],
+    broadcast: () => {}, getPack: async () => { await pack.load(); return pack; } });
+  const first = a.sync();
+  await new Promise((r) => setTimeout(r, 20));
+  await a.saveCard(card);   // while the first sync waits
+  release();
+  await first;
+  await new Promise((r) => setTimeout(r, 100));
+  expect(h.calls.some((c) => c.cmd === "addNote")).toBe(true);
+  expect((await a.status()).queued).toBe(0);
+});

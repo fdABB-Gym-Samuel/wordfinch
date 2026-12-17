@@ -411,7 +411,12 @@ export class VideoController {
     if (this.site.record) {
       // the recording plays the line (no auto-pause, no keys meanwhile); afterwards the video is as it was
       this.recording = true;
-      try { media.push({ field: "Audio", name: `${stem}.webm`, data: await this.site.record(line.start, line.end) }); } catch (e) { console.warn(`wordfinch: no audio: ${e}`); }
+      try {
+        const r = await this.site.record(line.start, line.end, this.settings.anki.videoClips);
+        media.push({ field: "Audio", name: `${stem}.webm`, data: r.audio });
+        // the clip shows where the screenshot is (the screenshot as its still image, where a clip can't play)
+        if (r.clip) media.push({ field: "Video", name: `${stem}-clip.webm`, data: r.clip });
+      } catch (e) { console.warn(`wordfinch: no audio: ${e}`); }
       finally { this.recording = false; this.lastT = -1; }
     }
     return { sentence: line.text, translation, url: this.site.link(line.start), title: this.title, media };

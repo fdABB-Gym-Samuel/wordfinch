@@ -19,7 +19,7 @@ export const BACK = `{{FrontSide}}
 {{#Source}}<div class="source">{{Source}}</div>{{/Source}}`;
 export const CSS = `.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
 .word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
-.meaning { margin: 6px 0 14px; } .shot img { max-width: 100%; max-height: 40vh; border-radius: 6px; }
+.meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
 .sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
 .translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }`;
 /** Earlier layouts Wordfinch made: a note type still exactly like one of these gets the current one (one changed
@@ -65,6 +65,14 @@ export function textFields(fields: Record<string, string>): Record<string, strin
     out[f] = value;
   }
   return out;
+}
+
+const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** The Screenshot field (as the helper's media_html): the line's clip, with the screenshot as its still image
+ *  (shown where the clip can't play), or the screenshot alone. */
+export function mediaHtml(shot?: string, clip?: string): string {
+  if (clip) return `<video src="${escapeAttr(clip)}"${shot ? ` poster="${escapeAttr(shot)}"` : ""} controls playsinline preload="metadata"></video>`;
+  return shot ? `<img src="${escapeAttr(shot)}">` : "";
 }
 
 /** A media file name that's safe in Anki's media folder (as the helper's _media_name). */

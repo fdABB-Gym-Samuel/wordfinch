@@ -186,6 +186,11 @@
         onchange={(e) => save("anki.syncMedia", (e.currentTarget as HTMLInputElement).checked)} />
         <span class="muted small">screenshots and audio in cards reach AnkiWeb; your decks' audio and images are downloaded too</span></span>
       {/if}
+      <label for="clips">Video clips</label>
+      <span><input id="clips" type="checkbox" data-setting="anki.videoClips" checked={settings.anki.videoClips} disabled={locked("anki.videoClips")}
+        onchange={(e) => save("anki.videoClips", (e.currentTarget as HTMLInputElement).checked)} />
+        <span class="muted small">cards from videos get a short clip of the line (a few hundred kB), shown where the screenshot is;
+          not from copy-protected sites (Netflix, Crunchyroll)</span></span>
       <label for="every">{connect ? "Check Anki every (minutes)" : "Sync every (minutes)"}</label>
       <input id="every" type="number" min="1" data-setting="anki.syncMinutes" value={settings.anki.syncMinutes} disabled={locked("anki.syncMinutes")}
         onchange={(e) => save("anki.syncMinutes", Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value))))} />

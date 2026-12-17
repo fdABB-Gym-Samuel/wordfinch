@@ -8,7 +8,8 @@ const within = <T,>(p: Promise<T>, ms: number, what: string) =>
 // Blobs into its own arrays ("Permission denied to access property constructor"); strings cross freely.
 const toBase64 = (blob: Blob): Promise<string> => new Promise((ok, no) => {
   const r = new FileReader();
-  r.addEventListener("load", () => ok(String(r.result).replace(/^data:[^,]*,/, "")));
+  // up to ";base64,": a type can have commas in it (video/webm;codecs=vp9,opus)
+  r.addEventListener("load", () => ok(String(r.result).replace(/^data:.*?;base64,/, "")));
   r.addEventListener("error", () => no(r.error));
   r.readAsDataURL(blob);
 });
@@ -30,14 +31,14 @@ export async function screenshot(video: HTMLVideoElement, maxWidth = 640): Promi
 // through wordfinch's audio graph, which also feeds recordings).
 const graphs = new WeakMap<HTMLMediaElement, { ctx: AudioContext; source: MediaElementAudioSourceNode }>();
 
-function audioStream(video: HTMLVideoElement): { stream: MediaStream; done(): void } {
+function audioStream(video: HTMLVideoElement): { stream: MediaStream; picture: MediaStreamTrack[]; done(): void } {
   const v = video as HTMLVideoElement & { captureStream?(): MediaStream; mozCaptureStream?(): MediaStream };
   const capture = typeof v.captureStream === "function" ? () => v.captureStream!()
     : typeof v.mozCaptureStream === "function" ? () => v.mozCaptureStream!() : null;
   if (capture) {
     const captured = capture();
     const stream = new MediaStream(captured.getAudioTracks());
-    return { stream, done: () => captured.getTracks().forEach((t) => t.stop()) };   // don't leave captures running
+    return { stream, picture: captured.getVideoTracks(), done: () => captured.getTracks().forEach((t) => t.stop()) };   // don't leave captures running
   }
   let g = graphs.get(video);
   if (!g) {
@@ -49,14 +50,23 @@ function audioStream(video: HTMLVideoElement): { stream: MediaStream; done(): vo
   const dest = g.ctx.createMediaStreamDestination();
   g.source.connect(dest);
   void g.ctx.resume().catch(() => {});
-  return { stream: dest.stream, done: () => g!.source.disconnect(dest) };
+  return { stream: dest.stream, picture: [], done: () => g!.source.disconnect(dest) };
 }
+
+/** A line as recorded: its audio, and (when asked and the video allows) a short clip of it with sound. Base64. */
+export interface RecordedLine { audio: string; clip?: string }
 
 /** Play [start, end) and record its audio as WebM/Opus (base64); position and play state are put back. */
 export async function recordAudio(video: HTMLVideoElement, start: number, end: number): Promise<string> {
+  return (await recordLine(video, start, end, false)).audio;
+}
+
+/** Play [start, end) and record its audio (WebM/Opus) and, with clip, a video clip of it (WebM, VP9 or VP8 with
+ *  Opus, about 0.7 Mbit/s: a few hundred kB for a line); position and play state are put back. */
+export async function recordLine(video: HTMLVideoElement, start: number, end: number, clip: boolean): Promise<RecordedLine> {
   const was = { time: video.currentTime, paused: video.paused, rate: video.playbackRate };
   video.playbackRate = 1;   // the card's audio at normal speed
-  const { stream, done } = audioStream(video);
+  const { stream, picture, done } = audioStream(video);
   try {
     if (!stream.getAudioTracks().length) throw new Error("this video has no audio to record");
     const type = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
@@ -64,10 +74,26 @@ export async function recordAudio(video: HTMLVideoElement, start: number, end: n
     const chunks: Blob[] = [];
     rec.addEventListener("dataavailable", (e) => { if (e.data.size) chunks.push(e.data); });
     const stopped = new Promise<void>((ok) => rec.addEventListener("stop", () => ok()));
+    // the clip: picture and sound together, from the same playback
+    const clipType = clip && picture.length
+      ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) : undefined;
+    let clipRec: MediaRecorder | null = null;
+    const clipChunks: Blob[] = [];
+    let clipStopped: Promise<void> = Promise.resolve();
+    if (clipType) {
+      try {
+        clipRec = new MediaRecorder(new MediaStream([...picture, ...stream.getAudioTracks()]),
+          { mimeType: clipType, videoBitsPerSecond: 700_000, audioBitsPerSecond: 96_000 });
+        clipRec.addEventListener("dataavailable", (e) => { if (e.data.size) clipChunks.push(e.data); });
+        const r = clipRec;
+        clipStopped = new Promise<void>((ok) => r.addEventListener("stop", () => ok()));
+      } catch { clipRec = null; }   // this browser can't record the picture: audio only
+    }
 
     video.currentTime = start;
     await within(new Promise<void>((ok) => video.addEventListener("seeked", () => ok(), { once: true })), 5000, "seeking");
     rec.start();
+    clipRec?.start();
     await within(video.play(), 3000, "starting playback");
     // a timer, not animation frames: those don't run while the tab is hidden
     await new Promise<void>((ok) => {
@@ -76,8 +102,12 @@ export async function recordAudio(video: HTMLVideoElement, start: number, end: n
       function finish() { clearTimeout(limit); clearInterval(poll); ok(); }
     });
     rec.stop();
+    if (clipRec?.state === "recording") clipRec.stop();
     await within(stopped, 3000, "finishing the recording");
-    return toBase64(new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
+    await within(clipStopped, 5000, "finishing the clip").catch(() => {});
+    const audio = await toBase64(new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
+    const clipData = clipChunks.length ? await toBase64(new Blob(clipChunks, { type: clipRec?.mimeType || "video/webm" })) : undefined;
+    return { audio, ...(clipData ? { clip: clipData } : {}) };
   } finally {
     done();
     video.playbackRate = was.rate;
