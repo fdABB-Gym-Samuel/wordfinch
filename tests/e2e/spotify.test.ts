@@ -206,4 +206,21 @@ forEachBrowser((name) => {
     await page.keyboard.press("r");   // the first line again
     await eventually(async () => !(await media(page)).paused && (await media(page)).time < 1.2, 3000, "replaying the first line");
   });
+
+  test("a badge shows while shadowing is on, and says when it paused the song", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: false } } });
+    const page = await open("testid", "&player=media");
+    const badge = () => page.evaluate(() => {
+      const b = document.querySelector("[data-wordfinch-lyrics-state]") as HTMLElement | null;
+      return b && !b.hidden ? b.textContent : null;
+    });
+    await sleep(600);
+    expect(await badge()).toBeNull();
+    await page.keyboard.press("q");
+    await eventually(async () => /Shadowing/.test((await badge()) ?? ""), 3000, "badge shown");
+    await eventually(async () => (await media(page)).paused, 6000, "paused after a line");
+    await eventually(async () => /paused/.test((await badge()) ?? ""), 3000, "badge says it paused");
+    await page.keyboard.press("q");
+    await eventually(async () => (await badge()) === null, 3000, "badge gone");
+  });
 });

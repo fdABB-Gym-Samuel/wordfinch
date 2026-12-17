@@ -49,6 +49,15 @@ const STYLE = `
   letter-spacing: normal; transition: filter 120ms ease; }
 [data-wordfinch-lyrics-mode="blurred"] [${TR}] { filter: blur(5px); }
 [data-wordfinch-lyrics-mode="blurred"] :hover > [${TR}], [data-wordfinch-lyrics-mode="blurred"] [${TR}]:hover { filter: none; }
+/* while shadowing is on: a badge above the player bar */
+[data-wordfinch-lyrics-state] { position: fixed; bottom: 104px; left: 50%; transform: translateX(-50%); z-index: 2147483645;
+  pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 5px 14px; border-radius: 999px;
+  background: color-mix(in srgb, var(--wordfinch-crust, #080808) 90%, transparent); color: var(--wordfinch-text, #fff);
+  border: 1.5px solid var(--wordfinch-accent, #F5C400); font: 13px/1.3 var(--wordfinch-font, sans-serif);
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / .6); }
+[data-wordfinch-lyrics-state][hidden] { display: none; }
+[data-wordfinch-lyrics-state] b { color: var(--wordfinch-accent, #F5C400); font-weight: 650; }
+[data-wordfinch-lyrics-state] kbd { font: inherit; font-size: 11.5px; padding: 0 5px; border-radius: 4px; border: 1px solid currentColor; opacity: .8; }
 [data-wordfinch-lyrics-toast] { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 2147483646;
   pointer-events: none; background: color-mix(in srgb, var(--wordfinch-crust, #080808) 88%, transparent); color: #fff; padding: 5px 14px;
   border-radius: 6px; font: 14px var(--wordfinch-font, sans-serif); }
@@ -171,6 +180,7 @@ export class SpotifyLyrics {
         this.startsFor = "";
       }
       this.byTime();
+      this.showState();
     } catch {
       this.media = null;   // the page-world script isn't there (or not yet)
     } finally {
@@ -255,6 +265,7 @@ export class SpotifyLyrics {
   }
 
   private pause() {
+    setTimeout(() => this.showState(), 200);
     this.pausedAt = this.media?.time ?? -1;
     const b = this.playButton();
     if (b) b.click();
@@ -327,6 +338,10 @@ export class SpotifyLyrics {
   }
 
   private scan() {
+    try { this.scanLines(); } finally { this.showState(); }
+  }
+
+  private scanLines() {
     if (!this.host) return;
     if (!this.on()) { this.clear(); return; }
     const lines = this.lines();
@@ -544,6 +559,31 @@ export class SpotifyLyrics {
     this.settings = { ...this.settings, video: { ...this.settings.video, ...patch } };
     void saveSettings(sitePatch(this.raw, "spotify", patch));   // Spotify's own setting, if it has one
     try { this.scan(); } catch (e) { console.warn("wordfinch (Spotify):", e); }
+  }
+
+  /** The badge: shown while shadowing is on for lyrics Wordfinch reads; says when it paused the song. */
+  private showState() {
+    let el = document.querySelector<HTMLElement>("[data-wordfinch-lyrics-state]");
+    const show = this.on() && this.readable && this.settings.video.autoPause && !!this.box?.isConnected;
+    if (!show) { if (el) el.hidden = true; return; }
+    this.ensureStyle();
+    if (!el) {
+      el = document.createElement("div");
+      el.dataset.wordfinchLyricsState = "";
+      el.dataset.wordfinchUi = "";
+      el.setAttribute("role", "status");
+      document.body.append(el);
+    }
+    el.hidden = false;
+    const paused = this.pausedAfter >= 0 && !this.isPlaying();
+    const want = paused ? "paused · r replays the line" : "q turns it off";
+    if (el.dataset.text === want) return;
+    el.dataset.text = want;
+    const b = document.createElement("b");
+    b.textContent = "Shadowing";
+    const rest = document.createElement("span");
+    rest.textContent = want;
+    el.replaceChildren(b, rest);
   }
 
   private toast(text: string) {
