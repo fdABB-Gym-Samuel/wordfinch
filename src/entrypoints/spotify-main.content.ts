@@ -35,8 +35,10 @@ export default defineContentScript({
     };
     const el = () => current ?? [...media].find((m) => !m.paused) ?? null;
 
-    // the lyrics: { lyrics: { syncType, lines: [{ startTimeMs: "1234", words: "…" }] } }
-    let lyrics: { lines: LyricTiming[]; n: number } = { lines: [], n: 0 };
+    // the lyrics: { lyrics: { syncType, lines: [{ startTimeMs: "1234", words: "…" }] } }. The player also fetches
+    // songs ahead (the next in the queue), so the last few are kept; the content script uses the one on screen.
+    const KEEP = 8;
+    let lyrics: { sets: LyricTiming[][]; n: number } = { sets: [], n: 0 };
     const consider = (v: unknown) => {
       try {
         const l = (v as { lyrics?: { lines?: unknown; syncType?: unknown } } | null)?.lyrics;
@@ -44,7 +46,9 @@ export default defineContentScript({
         const lines = (l.lines as { startTimeMs?: unknown; words?: unknown }[])
           .map((x) => ({ start: Number(x.startTimeMs) / 1000, text: String(x.words ?? "") }))
           .filter((x) => Number.isFinite(x.start));
-        if (lines.length) lyrics = { lines, n: lyrics.n + 1 };
+        if (!lines.length) return;
+        const same = (a: LyricTiming[]) => a.length === lines.length && a.every((x, i) => x.start === lines[i].start && x.text === lines[i].text);
+        lyrics = { sets: [...lyrics.sets.filter((s) => !same(s)), lines].slice(-KEEP), n: lyrics.n + 1 };
       } catch { /* not lyrics */ }
     };
     const parse = JSON.parse;
@@ -97,7 +101,7 @@ export default defineContentScript({
         return { media: !!m, paused: m ? m.paused : null, time: m ? m.currentTime : null, lyricsN: lyrics.n,
           requests: seen.requests, lyricsError: seen.error };   // not "error": that means the request failed
       },
-      lyrics: async () => ({ lines: lyrics.lines, n: lyrics.n }),
+      lyrics: async () => ({ sets: lyrics.sets, n: lyrics.n }),
       /** After the player has jumped to a line (near `near`), put the song at `to`. */
       nudge: async (d) => {
         const near = Number(d.near), to = Number(d.to);

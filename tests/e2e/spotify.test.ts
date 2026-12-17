@@ -187,4 +187,23 @@ forEachBrowser((name) => {
     await sleep(500);
     expect(await page.evaluate(() => (window as unknown as { __seeked: string | null }).__seeked)).toBeNull();
   });
+
+  test("the next song's lyrics downloaded after this one's: the lines still get their own times", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+    const page = await open("testid", "&player=media&prefetch=1");
+    await eventually(async () => (await media(page)).time > 0.3, 8000, "playing");
+    await eventually(async () => (await media(page)).paused, 5000, "paused at the end of the first line");
+    expect((await media(page)).time).toBeLessThan(1.6);
+    await page.keyboard.press("d");   // only with the line times: from 0.4 s before the line
+    await eventually(async () => Math.abs((await media(page)).time - 1.1) < 0.15, 3000, "the next line, from 1.1 s");
+  });
+
+  test("Spotify's current looks with a line styled unlike the others (credits): the line playing is still found", async () => {
+    await ctx.bg({ type: "__saveSettings", patch: { video: { autoPause: true } } });
+    const page = await open("testid", "&player=media&json=0&looks=lit&credits=1");
+    await eventually(async () => (await media(page)).time > 0.3, 8000, "playing");
+    await eventually(async () => (await media(page)).paused, 5000, "paused after the first line");
+    await page.keyboard.press("r");   // the first line again
+    await eventually(async () => !(await media(page)).paused && (await media(page)).time < 1.2, 3000, "replaying the first line");
+  });
 });

@@ -43,7 +43,8 @@
   function mark() {
     const lit = params.get("looks") === "lit";
     lines().forEach((l, i) => {
-      l.className = "ln" + (lit ? (i <= window.__active ? " JraMq" : "") : i < window.__active ? " k7Pq" : i === window.__active ? " Zx3a" : "");
+      l.className = "ln" + (lit ? (i <= window.__active ? " JraMq" : "") : i < window.__active ? " k7Pq" : i === window.__active ? " Zx3a" : "")
+        + (l.dataset.credits ? " cr8" : "");
     });
   }
   function render(song) {
@@ -61,6 +62,14 @@
       inner.textContent = text;
       line.append(inner);
       box.append(line);
+    }
+    // &credits=1: a last line styled unlike the lyrics (as Spotify's "Lyrics provided by …"), never lit
+    if (params.get("credits") === "1") {
+      const c = document.createElement("div");
+      if (layout === "testid") c.dataset.testid = "lyrics-line";
+      c.dataset.credits = "1";
+      c.append(Object.assign(document.createElement("div"), { textContent: "Lyrics provided by Test" }));
+      box.append(c);
     }
     // React-style: one listener at the root, the click bubbles up to it
     main.onclick = (e) => {
@@ -97,7 +106,9 @@
       if (l) media.currentTime = STARTS[lines().indexOf(l)] ?? 0;
     });
     if (params.get("data") === "protobuf") fetch("/color-lyrics/v2/track/4uLU6hMCjMI75M1A2tKUQC/image/x?format=protobuf&vocalRemoval=false", { headers: { authorization: "Bearer t0k" } }).then((r) => r.arrayBuffer());
-    else if (params.get("json") !== "0") fetch("spotify/lyrics.json").then((r) => r.json());
+    else if (params.get("json") !== "0") fetch("spotify/lyrics.json").then((r) => r.json())
+      // &prefetch=1: the next song's lyrics are downloaded after this one's, as the player does
+      .then(() => params.get("prefetch") === "1" && fetch("spotify/lyrics-next.json").then((r) => r.json()));
     setTimeout(() => media.play(), 1200);   // once Wordfinch has had a look
   }
   window.__tick = () => { if (window.__playing && window.__active < lines().length - 1) { window.__active++; mark(); } };

@@ -109,7 +109,8 @@ export class SpotifyLyrics {
   /** The player's audio element, as last seen (null: not seen). */
   private media: { paused: boolean; time: number } | null = null;
   /** Spotify's lyrics data: its lines' start times. */
-  private timings: LyricTiming[] = [];
+  /** Every lyrics set Spotify fetched lately (the song playing, and songs fetched ahead). */
+  private timings: LyricTiming[][] = [];
   private timingsN = 0;
   /** Each line's start (NaN where the data has no matching line), for the lines as last found. */
   private starts: number[] = [];
@@ -165,7 +166,8 @@ export class SpotifyLyrics {
       if (typeof st.lyricsN === "number" && st.lyricsN !== this.timingsN) {
         const l = await this.channel.ask("lyrics", {}, 1000);
         this.timingsN = st.lyricsN;
-        this.timings = Array.isArray(l.lines) ? (l.lines as LyricTiming[]).filter((x) => typeof x?.start === "number" && typeof x.text === "string") : [];
+        this.timings = Array.isArray(l.sets) ? (l.sets as unknown[]).filter(Array.isArray).map((set) =>
+          (set as LyricTiming[]).filter((x) => typeof x?.start === "number" && typeof x.text === "string")) : [];
         this.startsFor = "";
       }
       this.byTime();
@@ -182,19 +184,30 @@ export class SpotifyLyrics {
     const key = this.timingsN + "|" + texts.join("\n");
     if (key === this.startsFor) return this.starts;
     this.startsFor = key;
-    const norm = (t: string) => (t.trim() || "♪").replace(/\s+/g, "").toLowerCase();
-    const data = this.timings.map((x) => norm(x.text));
-    const starts = texts.map(() => NaN);
-    let j = 0, matched = 0;
-    texts.forEach((t, i) => {
-      const n = norm(t);
-      for (let k = j; k < Math.min(data.length, j + 4); k++) {
-        if (data[k] === n) { starts[i] = this.timings[k].start; j = k + 1; matched++; break; }
-      }
-    });
+    // ignore spacing, case and punctuation: the page and the data may write them differently
+    const norm = (t: string) => (t.trim() || "♪").replace(/[\s\p{P}]+/gu, "").toLowerCase();
+    const match = (set: LyricTiming[]) => {
+      const data = set.map((x) => norm(x.text));
+      const starts = texts.map(() => NaN);
+      let j = 0, matched = 0;
+      texts.forEach((t, i) => {
+        const n = norm(t);
+        for (let k = j; k < Math.min(data.length, j + 4); k++) {
+          if (data[k] === n) { starts[i] = set[k].start; j = k + 1; matched++; break; }
+        }
+      });
+      return { starts, matched };
+    };
+    // the set that matches the lines on screen best (Spotify also fetches songs ahead)
+    let best = { starts: [] as number[], matched: 0 };
+    for (const set of this.timings) {
+      const m = match(set);
+      if (m.matched > best.matched) best = m;
+    }
     // too few lines match: other lyrics (another song's data) — don't use it
-    this.starts = matched >= Math.max(2, lines.length * 0.6) ? starts : [];
-    this.tell(this.starts.length ? `line times from Spotify's lyrics data (${matched}/${lines.length} lines)` : "the line playing told by how Spotify styles the lines");
+    this.starts = best.matched >= Math.max(2, lines.length * 0.6) ? best.starts : [];
+    this.tell(this.starts.length ? `line times from Spotify's lyrics data (${best.matched}/${lines.length} lines)`
+      : `the line playing told by how Spotify styles the lines (lyrics data: ${this.timings.length} songs, best match ${best.matched}/${lines.length} lines)`);
     return this.starts;
   }
 
@@ -378,14 +391,29 @@ export class SpotifyLyrics {
       || Array.from(l.classList).some((c) => ACTIVE_CLASS.test(c)));
     if (marked >= 0) return marked;
     const looks = lines.map((l) => SpotifyLyrics.look(l, lines));
+    // the lines in runs of the same look: played, playing, to come
     const runs: { start: number; len: number }[] = [];
     looks.forEach((s, i) => { if (i && s === looks[i - 1]) runs[runs.length - 1].len++; else runs.push({ start: i, len: 1 }); });
-    if (runs.length === 3 && runs[1].len === 1) return runs[1].start;
+    // (not when the first lines just have an extra class the middle one lacks: those are lit, it is to come)
+    if (runs.length === 3 && runs[1].len === 1 && !SpotifyLyrics.marks(looks[runs[0].start], looks[runs[1].start])) return runs[1].start;
     if (runs.length === 2) {
       if (runs[1].len === 1 && runs[0].len > 1 && !SpotifyLyrics.marks(looks[runs[0].start], looks[runs[1].start])) return runs[1].start;
       // lines played and the line playing look alike (Spotify, December 2026: an extra class), lines to come don't
       return runs[0].len - 1;
     }
+    // More runs: some lines are styled their own way (a "♪" line, the credits). Then the playing line is where the
+    // class lines light up with ends: a class on the first lines (nearly all of them up to its last), on none
+    // after, not on all of them. At a song's start only its first line has it.
+    const classes = looks.map((x) => new Set(x.split(/[\s|>]+/).filter(Boolean)));
+    let lit = -1, litCount = 0;
+    for (const c of new Set(classes.flatMap((x) => [...x]))) {
+      const has = classes.map((x) => x.has(c));
+      const last = has.lastIndexOf(true);
+      const count = has.filter(Boolean).length;
+      if (count === lines.length || last === lines.length - 1) continue;
+      if (has[0] && count >= Math.max(1, (last + 1) * 0.8) && count > litCount) { lit = last; litCount = count; }
+    }
+    if (lit >= 0) return lit;
     return -1;
   }
 
@@ -507,7 +535,7 @@ export class SpotifyLyrics {
     const look = (l: Element) => [l, ...Array.from(l.children).filter((c) => !c.matches("wordfinch-word, [data-wordfinch-ui]"))]
       .map((e) => e.tagName.toLowerCase() + (e.className ? "." + String(e.className).trim().split(/\s+/).join(".") : "")).join(" > ");
     const sample = lines.slice(0, 4).map(look);
-    console.info(`wordfinch (Spotify): can't tell which line is playing. The song's audio: ${this.media ? "found" : "not found"}; Spotify's lyrics data: ${this.timings.length} lines (lyrics requests seen: ${this.requests}${this.requestError ? `, ${this.requestError}` : ""}). The first lines look like:\n${sample.join("\n")}`);
+    console.info(`wordfinch (Spotify): can't tell which line is playing. The song's audio: ${this.media ? "found" : "not found"}; Spotify's lyrics data: ${this.timings.length} songs (lyrics requests seen: ${this.requests}${this.requestError ? `, ${this.requestError}` : ""}). The first lines look like:\n${sample.join("\n")}`);
   }
 
   /** A video setting changed here: now, and saved (the same settings as on videos). */
