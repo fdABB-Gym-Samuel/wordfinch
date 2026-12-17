@@ -164,3 +164,21 @@ test("a clip shows where the screenshot is, with the screenshot as its still ima
   expect(anki.notes[0].fields.Screenshot).toBe('<video src="c.webm" poster="s.webp" controls playsinline preload="metadata"></video>');
   expect(anki.notes[0].fields.Audio).toBe("[sound:a.webm]");
 });
+
+test("the spoken word: Anki's play button in Anki, nothing (not the raw tag) in viewers that don't know it", async () => {
+  const anki = fakeAnkiConnect();
+  await make(anki).request("addNote", { fields: { Word: "流利", Reading: "liúlì [anki:tts lang=zh_CN]流利[/anki:tts]" }, cardId: "t1", media: [] });
+  expect(anki.notes[0].fields.Reading).toBe('liúlì <span class="tts">[anki:tts lang=zh_CN]流利[/anki:tts]</span>');
+  expect(CSS).toMatch(/\.tts \{[^}]*font-size: 0/);
+});
+
+test("the first word-on-the-front layout gets the speech tag hidden; the current layout isn't rewritten", async () => {
+  const anki = fakeAnkiConnect();
+  anki.models.set("wordfinch", { fields: FIELDS, css: OLD_LAYOUTS[1].css, templates: [{ Name: "Recognition", Front: FRONT, Back: BACK }] });
+  await make(anki).request("addNote", { fields: { Word: "a" }, media: [], cardId: "x1" });
+  expect(anki.models.get("wordfinch")!.css).toBe(CSS);
+  const fresh = fakeAnkiConnect();
+  fresh.models.set("wordfinch", { fields: FIELDS, css: CSS, templates: [{ Name: "Recognition", Front: FRONT, Back: BACK }] });
+  await make(fresh).request("addNote", { fields: { Word: "a" }, media: [], cardId: "x2" });
+  expect(fresh.state.calls.filter((c) => c.startsWith("updateModel"))).toEqual([]);
+});

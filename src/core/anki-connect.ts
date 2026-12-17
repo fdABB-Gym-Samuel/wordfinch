@@ -98,9 +98,10 @@ export function createAnkiConnect(deps: AnkiConnectDeps): AnkiLinkLike {
       const css = (await call<{ css: string }>("modelStyling", { modelName: NOTE_TYPE })).css;
       for (const old of OLD_LAYOUTS) {
         const update = Object.fromEntries(Object.entries(templates)
-          .filter(([, t]) => t.Front === old.front && t.Back === old.back).map(([name]) => [name, { Front: FRONT, Back: BACK }]));
+          .filter(([, t]) => t.Front === old.front && t.Back === old.back && (t.Front !== FRONT || t.Back !== BACK))
+          .map(([name]) => [name, { Front: FRONT, Back: BACK }]));
         if (Object.keys(update).length) await call("updateModelTemplates", { model: { name: NOTE_TYPE, templates: update } });
-        if (css === old.css) await call("updateModelStyling", { model: { name: NOTE_TYPE, css: CSS } });
+        if (css === old.css && css !== CSS) await call("updateModelStyling", { model: { name: NOTE_TYPE, css: CSS } });
       }
     }
     const deck = args.deck || "wordfinch";

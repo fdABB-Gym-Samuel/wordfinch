@@ -26,7 +26,8 @@ CSS = """.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; tex
 .word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
 .meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
 .sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
-.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }"""
+.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }
+.tts { font-size: 0; } .tts * { font-size: 16px; }"""
 # Earlier layouts: a note type still exactly like one of these gets the current one (one changed by hand stays).
 OLD_LAYOUTS = [{
     "front": """{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}{{^Sentence}}<div class="word">{{Word}}</div>{{/Sentence}}
@@ -43,6 +44,15 @@ OLD_LAYOUTS = [{
 .sentence { font-size: 28px; } .sentence b { color: #f38ba8; }
 .word { font-size: 40px; } .reading { font-size: 20px; opacity: .8; }
 .shot img { max-width: 100%; max-height: 40vh; } .source { font-size: 12px; opacity: .6; word-break: break-all; }""",
+}, {
+    # the word on the front (December 2026), before the speech tag was hidden outside Anki
+    "front": FRONT,
+    "back": BACK,
+    "css": """.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
+.word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
+.meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
+.sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
+.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }""",
 }]
 
 
@@ -69,14 +79,23 @@ def _update_layout(mm, m: dict) -> None:
     changed = False
     for old in OLD_LAYOUTS:
         for t in m["tmpls"]:
-            if t["qfmt"] == old["front"] and t["afmt"] == old["back"]:
+            if t["qfmt"] == old["front"] and t["afmt"] == old["back"] and (t["qfmt"], t["afmt"]) != (FRONT, BACK):
                 t["qfmt"], t["afmt"] = FRONT, BACK
                 changed = True
-        if m.get("css") == old["css"]:
+        if m.get("css") == old["css"] and old["css"] != CSS:
             m["css"] = CSS
             changed = True
     if changed:
         mm.save(m)
+
+
+TTS_TAG = re.compile(r"\[anki:tts[^\]]*\].*?\[/anki:tts\]")
+
+
+def _wrap_tts(value: str) -> str:
+    """Anki's speech tag in a span hidden by the card's CSS (font-size 0): Anki shows its play button (an image),
+    other viewers that don't know the tag show nothing rather than the tag's text."""
+    return TTS_TAG.sub(lambda m: f'<span class="tts">{m.group(0)}</span>', value)
 
 
 def media_html(shot: str | None, clip: str | None) -> str:
@@ -116,6 +135,8 @@ def add_note(col: Collection, fields: dict, deck: str = "wordfinch", media: list
         value = html.escape(str(fields.get(f) or "").strip(), quote=False)
         if f == "Word":
             value = html.escape(word, quote=False)
+        if f == "Reading":
+            value = _wrap_tts(value)
         if f == "Sentence" and value:
             value = value.replace(html.escape(word, quote=False), f"<b>{html.escape(word, quote=False)}</b>", 1)
         note[f] = value

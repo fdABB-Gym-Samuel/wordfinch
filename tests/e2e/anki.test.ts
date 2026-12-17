@@ -167,7 +167,7 @@ describe.each(BROWSERS)("%s", (name) => {
       expect(n).toBeTruthy();
       expect(n!.Sentence).toContain("<b>天气</b>");
       expect(n!.Source).toBe(server.url("zh-simple.html"));
-      expect(n!.Reading).toBe("tiānqì [anki:tts lang=zh_CN]天气[/anki:tts]");   // with the word spoken by Anki
+      expect(n!.Reading).toBe('tiānqì <span class="tts">[anki:tts lang=zh_CN]天气[/anki:tts]</span>');   // with the word spoken by Anki
     });
 
     test("save a tracked word from the list", async () => {

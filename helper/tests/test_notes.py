@@ -111,3 +111,8 @@ def test_a_clip_shows_where_the_screenshot_is(server):
     nid = add(server, fields=FIELDS, media=media)["noteId"]
     shot = server.collection().get_note(nid)["Screenshot"]
     assert shot.startswith('<video src="c.webm" poster="s.webp"') and "controls" in shot
+
+
+def test_the_spoken_word_is_wrapped_so_other_viewers_hide_it(server):
+    nid = add(server, fields={**FIELDS, "Reading": "xuéxí [anki:tts lang=zh_CN]学习[/anki:tts]"})["noteId"]
+    assert server.collection().get_note(nid)["Reading"] == 'xuéxí <span class="tts">[anki:tts lang=zh_CN]学习[/anki:tts]</span>'

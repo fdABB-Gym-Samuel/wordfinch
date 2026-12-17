@@ -21,7 +21,8 @@ export const CSS = `.card { font-family: sans-serif; font-size: 22px; line-heigh
 .word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
 .meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
 .sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
-.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }`;
+.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }
+.tts { font-size: 0; } .tts * { font-size: 16px; }`;
 /** Earlier layouts Wordfinch made: a note type still exactly like one of these gets the current one (one changed
  *  by hand is left alone). */
 export const OLD_LAYOUTS = [{
@@ -39,6 +40,15 @@ export const OLD_LAYOUTS = [{
 .sentence { font-size: 28px; } .sentence b { color: #f38ba8; }
 .word { font-size: 40px; } .reading { font-size: 20px; opacity: .8; }
 .shot img { max-width: 100%; max-height: 40vh; } .source { font-size: 12px; opacity: .6; word-break: break-all; }`,
+}, {
+  // the word on the front (December 2026), before the speech tag was hidden outside Anki
+  front: FRONT,
+  back: BACK,
+  css: `.card { font-family: sans-serif; font-size: 22px; line-height: 1.5; text-align: center; }
+.word { font-size: 48px; margin: 12px 0 4px; } .reading { font-size: 22px; opacity: .8; }
+.meaning { margin: 6px 0 14px; } .shot img, .shot video { max-width: 100%; max-height: 40vh; border-radius: 6px; }
+.sentence { font-size: 26px; margin-top: 14px; } .sentence b { color: #E66B9D; }
+.translation { font-size: 18px; opacity: .75; } .source { font-size: 12px; opacity: .5; word-break: break-all; margin-top: 10px; }`,
 }];
 
 /** Anki's language codes for its text-to-speech voices (by language pack). */
@@ -61,6 +71,9 @@ export function textFields(fields: Record<string, string>): Record<string, strin
   for (const f of TEXT_FIELDS) {
     let value = escapeHtml(String(fields[f] ?? "").trim());
     if (f === "Word") value = escapeHtml(word);
+    // Anki's speech tag, in a span the card's CSS hides (font-size 0): Anki shows its play button, viewers that
+    // don't know the tag show nothing rather than its text
+    if (f === "Reading") value = value.replace(/\[anki:tts[^\]]*\].*?\[\/anki:tts\]/g, (m) => `<span class="tts">${m}</span>`);
     if (f === "Sentence" && value) value = value.replace(escapeHtml(word), `<b>${escapeHtml(word)}</b>`);
     out[f] = value;
   }
