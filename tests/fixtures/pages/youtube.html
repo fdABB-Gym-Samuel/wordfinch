@@ -33,7 +33,9 @@
   const player = document.getElementById("movie_player");
   const video = player.querySelector("video");
   window.__requests = [];
-  player.getPlayerResponse = () => ({
+  // ?slow=<ms>: for that long the player describes something else (a pre-roll ad: another video, no subtitles)
+  const slowUntil = Date.now() + Number(q.get("slow") || 0);
+  player.getPlayerResponse = () => Date.now() < slowUntil ? { videoDetails: { videoId: "ad-0000", title: "An ad" }, captions: {} } : ({
     videoDetails: { videoId: vid, title: VIDEOS[vid].title },
     captions: { playerCaptionsTracklistRenderer: { captionTracks: VIDEOS[vid].tracks } },
   });

@@ -139,6 +139,9 @@ export class VideoController {
   /** The page lost Wordfinch's subtitles once: told the console (once per video). */
   private remounts = 0;
   private watched: string | null = null;
+  /** Loads tried again for this video (the player wasn't ready: a pre-roll ad, a slow start). */
+  private retries = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
   title = "";
 
   /** The settings as this site uses them (its own video settings where it has them), and as stored. */
@@ -440,7 +443,8 @@ export class VideoController {
     const gen = ++this.generation;
     const stale = () => gen !== this.generation;
     this.teardown();
-    if (wanted !== this.watched) this.hidden = false;   // hiding is for one video
+    if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
+    if (wanted !== this.watched) { this.hidden = false; this.retries = 0; }   // hiding is for one video
     this.watched = wanted;
     if (!this.on(this.settings) || wanted === null) return;
     this.state = "loading";
@@ -451,7 +455,21 @@ export class VideoController {
       return null;
     });
     if (stale()) return;
-    if (!got || (!got.lines.length && !got.live)) { this.state = "none"; return; }   // nothing usable: the site's own subtitles stay
+    if (!got || (!got.lines.length && !got.live)) {   // nothing usable: the site's own subtitles stay
+      this.state = "none";
+      // the player may not have been ready (an ad first, a slow start): try again a few times for this video
+      const delay = [3, 6, 12, 24, 30][this.retries];
+      if (delay !== undefined) {
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          if (gen !== this.generation || this.site.current() !== wanted || this.state !== "none") return;
+          this.retries++;
+          this.log(`trying again (${this.retries})`);
+          void this.load(true);
+        }, delay * 1000);
+      }
+      return;
+    }
     if (this.hooks.hasLanguage && !this.hooks.hasLanguage(got.lang)) {
       this.log(`subtitles in ${got.lang}, but its dictionary isn't installed (Wordfinch's settings → Dictionaries and word lists)`);
       this.state = "noDictionary";

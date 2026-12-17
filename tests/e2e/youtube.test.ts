@@ -430,4 +430,12 @@ forEachBrowser((name) => {
       await ctx.bg({ type: "__managedStub", value: null });
     }
   });
+
+  test("a player that takes long to describe the video (a pre-roll ad): Wordfinch keeps trying, no reload needed", async () => {
+    const page = await ctx.open(server.url("youtube.html?v=vid1&slow=12000"));
+    opened.push(page);
+    await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+    await seek(page, 1);
+    await eventually(async () => (await subs(page))?.line === "我想你们在家里学习中文。", 40_000, "subtitles once the player is ready");
+  }, 70_000);
 });
