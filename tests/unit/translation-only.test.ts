@@ -15,6 +15,8 @@ test("a translation track that repeats the line and its pinyin keeps only the tr
   // a translation starting with something from the line keeps it
   expect(translationOnly("10个人", "10个人 10 gè rén 10 people")).toBe("10 people");
   expect(translationOnly("HSK很难", "HSK很难 HSK hěn nán HSK is hard")).toBe("HSK is hard");
+  // the line in pieces, each followed by its pinyin
+  expect(translationOnly("不 他们还是不会", "不 bù 他们还是不会 tāmen háishi búhuì No, they still won't.")).toBe("No, they still won't.");
 });
 
 test("an ordinary translation is left alone", () => {

@@ -21,15 +21,21 @@ const MARKED = /\p{M}/u;   // a tone or accent mark, once decomposed (ǒ → o +
  *  left as it is. */
 export function translationOnly(line: string, translation: string): string {
   const words = translation.trim().split(/\s+/);
-  // the line itself: the first words, spelling exactly the line (it may have Latin letters: "我觉得HSK会…")
+  const romanised = (w: string) => /^[\p{Ll}\p{M}'’-]+[\p{P}]*$/u.test(w.normalize("NFD"));
+  const marked = (w: string) => romanised(w) && MARKED.test(w.normalize("NFD"));
+  // the line itself: the first words, spelling exactly the line (it may have Latin letters: "我觉得HSK会…"), its
+  // pieces maybe each followed by their pinyin ("不 bù 他们还是不会 tāmen …")
   const want = bare(line);
   let i = 0, got = "";
-  while (i < words.length && got.length < want.length && want.startsWith(got + bare(words[i]))) got += bare(words[i++]);
+  while (i < words.length && got.length < want.length) {
+    const w = bare(words[i]);
+    if (w && want.startsWith(got + w)) got += w;
+    else if (!got || !romanised(words[i])) break;   // pinyin between pieces
+    i++;
+  }
   if (!want || got !== want) return translation;
   // its romanisation: lower-case words, and words written as in the line ("HSK", "10"), up to the last one with
   // a tone mark; unmarked ones after it (neutral tones: "ma", "ba") only when a capital or the end follows
-  const romanised = (w: string) => /^[\p{Ll}\p{M}'’-]+[\p{P}]*$/u.test(w.normalize("NFD"));
-  const marked = (w: string) => romanised(w) && MARKED.test(w.normalize("NFD"));
   let j = i, end = i;
   while (j < words.length && (romanised(words[j]) || (bare(words[j]) !== "" && line.includes(bare(words[j]))))) {
     if (marked(words[j])) end = j + 1;
