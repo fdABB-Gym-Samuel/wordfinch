@@ -159,7 +159,7 @@ export class PopupController {
     const interactive = e.target instanceof Element && e.target.closest(INTERACTIVE);
     // the word whose popup is open, clicked again: close it (and the click is still Wordfinch's alone)
     const hit = wasOpen && !interactive && this.settings.popup.click ? this.page.wordAt(e.target) : null;
-    if (hit && hit.el === this.lastEl) {
+    if (hit && (hit.el === this.lastEl || this.isShownWord(hit))) {
       this.close();
       if (this.swallowClick(e.target)) { e.preventDefault(); e.stopPropagation(); }
       return;
@@ -174,6 +174,14 @@ export class PopupController {
       e.preventDefault();
       e.stopPropagation();
     }
+  }
+
+  /** The word the popup is for, also when its element was redrawn (a status change redraws a subtitle line):
+   *  the same word at the same place. */
+  private isShownWord(hit: { el: Element; info: { token: { key: string | null } } }): boolean {
+    if (hit.info.token.key !== this.state.key) return false;
+    const { left, top } = this.state.anchor;
+    return Array.from(hit.el.getClientRects()).some((r) => Math.abs(r.left - left) < 2 && Math.abs(r.top - top) < 2);
   }
 
   private onSelection() {
@@ -226,18 +234,23 @@ export class PopupController {
 
   private async saveCard() {
     if (!this.state.open || this.state.saved) return;
+    // the word as it is now: another word may be opened while the line is recorded
+    const word = this.state.surface, key = this.state.key, sentence = this.state.sentence, lang = this.page.lang, el = this.lastEl;
+    const here = () => this.state.key === key && this.state.surface === word;
     this.state.saved = "Saving…";
     try {
-      const extras = await this.cardExtras(this.lastEl).catch(() => null);
+      const extras = await this.cardExtras(el).catch(() => null);
       await send({
-        type: "saveCard", lang: this.page.lang, word: this.state.surface,
-        sentence: extras?.sentence ?? this.state.sentence, translation: extras?.translation,
+        type: "saveCard", lang, word,
+        sentence: extras?.sentence ?? sentence, translation: extras?.translation,
         url: extras?.url ?? location.href, title: extras?.title ?? document.title, media: extras?.media,
       });
-      this.state.saved = "Saved. It goes to Anki with the next sync.";
-      this.state.status = "learning";
+      if (here()) {
+        this.state.saved = "Saved. It goes to Anki with the next sync.";
+        this.state.status = "learning";
+      }
     } catch (e) {
-      this.state.saved = `Couldn't save: ${e instanceof Error ? e.message : e}`;
+      if (here()) this.state.saved = `Couldn't save: ${e instanceof Error ? e.message : e}`;
     }
   }
 

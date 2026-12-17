@@ -444,7 +444,8 @@ export class VideoController {
 
   /** The popup opened on a word: pause if it's a subtitle word, so the line stays. */
   onPopupOpen(el: Element | null): void {
-    if (this.video && this.contains(el) && !this.video.paused) {
+    // while a line is recorded for a card, it plays on (a pause would cut the recording short)
+    if (this.video && this.contains(el) && !this.video.paused && !this.recording) {
       this.video.pause();
       this.pausedByPopup = true;
     }

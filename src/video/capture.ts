@@ -53,6 +53,9 @@ function audioStream(video: HTMLVideoElement): { stream: MediaStream; picture: M
   return { stream: dest.stream, picture: [], done: () => g!.source.disconnect(dest) };
 }
 
+/** How long a recording waits for a paused video to play again. */
+const PAUSED_LIMIT_MS = 60_000;
+
 /** A line as recorded: its audio, and (when asked and the video allows) a short clip of it with sound. Base64. */
 export interface RecordedLine { audio: string; clip?: string }
 
@@ -95,10 +98,22 @@ export async function recordLine(video: HTMLVideoElement, start: number, end: nu
     rec.start();
     clipRec?.start();
     await within(video.play(), 3000, "starting playback");
-    // a timer, not animation frames: those don't run while the tab is hidden
+    // a timer, not animation frames: those don't run while the tab is hidden. Paused (by the user): the
+    // recording pauses too and goes on with the video; seeking away, or a minute without playing, ends it.
     await new Promise<void>((ok) => {
-      const limit = setTimeout(finish, (end - start) * 1000 / Math.max(0.25, video.playbackRate) + 3000);
-      const poll = setInterval(() => { if (video.currentTime >= end || video.paused || video.ended) finish(); }, 50);
+      const recorders = [rec, clipRec].filter((r): r is MediaRecorder => r !== null);
+      let waited = 0;
+      const poll = setInterval(() => {
+        const t = video.currentTime;
+        if (t >= end || video.ended || t < start - 0.5 || waited > PAUSED_LIMIT_MS) return finish();
+        if (video.paused) {
+          waited += 50;
+          for (const r of recorders) if (r.state === "recording") r.pause();
+        } else {
+          for (const r of recorders) if (r.state === "paused") r.resume();
+        }
+      }, 50);
+      const limit = setTimeout(finish, (end - start) * 1000 / Math.max(0.25, video.playbackRate) + 3000 + PAUSED_LIMIT_MS);
       function finish() { clearTimeout(limit); clearInterval(poll); ok(); }
     });
     rec.stop();

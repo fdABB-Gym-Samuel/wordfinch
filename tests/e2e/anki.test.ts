@@ -254,7 +254,86 @@ describe.each(BROWSERS)("%s", (name) => {
       await ctx.bg({ type: "__saveSettings", patch: { video: { engine: true } } });
     });
 
+    test("while a line is recorded, another word's popup neither pauses it nor changes the word saved", async () => {
+      await ctx.bg({ type: "__saveSettings", patch: { video: { engine: false } } });
+      const page = await ctx.extensionPage("player.html");
+      await page.evaluate(async (urls) => {
+        const dt = new DataTransfer();
+        for (const u of urls) dt.items.add(new File([await (await fetch(u)).blob()], u.split("/").pop()!));
+        dispatchEvent(new DragEvent("drop", { dataTransfer: dt, cancelable: true }));
+      }, ["media/test.webm", "local/movie.zh.srt", "local/movie.en.vtt"].map((f) => server.url(f)));
+      await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+      await page.evaluate(() => { const v = document.querySelector("video")!; v.muted = true; v.currentTime = 1; });
+      await eventually(async () => page.evaluate(() => !!document.querySelector("[data-wordfinch-line] wordfinch-word")), 8000, "subtitle words");
+      const a = await wordCenter(page, "[data-wordfinch-line]", "学习");
+      await page.mouse.click(a.x, a.y);
+      await eventually(async () => (await popupText(page))?.includes("xuéxí") ?? false, 3000, "popup");
+      await page.keyboard.press("s");
+      await sleep(400);                                         // recording: the line plays again
+      // (the line wraps here: inside the word's first box, not the middle of both)
+      const b = await page.evaluate(() => {
+        const r = [...document.querySelectorAll("[data-wordfinch-line] wordfinch-word")].find((w) => w.textContent === "中文")!.getClientRects()[0];
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      await page.mouse.click(b.x, b.y);
+      await eventually(async () => /zhōngwén/i.test((await popupText(page)) ?? ""), 3000, "other popup");
+      await sleep(400);
+      expect(await page.evaluate(() => document.querySelector("video")!.paused)).toBe(false);   // still recording
+      await eventually(async () => (await status()).queued === 0 && serverNotes().some((x) => x.Word === "学习" && x.Source === ""),
+        30_000, "the first word's card sent");
+      expect(serverNotes().some((x) => x.Word === "中文")).toBe(false);
+      await ctx.bg({ type: "__saveSettings", patch: { video: { engine: true } } });
+    });
+
+    test("pausing the video while a line is recorded pauses the recording; playing goes on with it", async () => {
+      await ctx.bg({ type: "__saveSettings", patch: { video: { engine: false } } });
+      const page = await ctx.extensionPage("player.html");
+      await page.evaluate(async (urls) => {
+        const dt = new DataTransfer();
+        for (const u of urls) dt.items.add(new File([await (await fetch(u)).blob()], u.split("/").pop()!));
+        dispatchEvent(new DragEvent("drop", { dataTransfer: dt, cancelable: true }));
+      }, ["media/test.webm", "local/movie.zh.srt", "local/movie.en.vtt"].map((f) => server.url(f)));
+      await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+      await page.evaluate(() => { const v = document.querySelector("video")!; v.muted = true; v.currentTime = 1; });
+      await eventually(async () => page.evaluate(() => !!document.querySelector("[data-wordfinch-line] wordfinch-word")), 8000, "subtitle words");
+      const c = await wordCenter(page, "[data-wordfinch-line]", "你们");
+      await page.mouse.click(c.x, c.y);
+      await eventually(async () => /nǐmen/i.test((await popupText(page)) ?? ""), 3000, "popup");
+      await page.keyboard.press("s");
+      await sleep(500);
+      await page.evaluate(() => document.querySelector("video")!.pause());    // the user pauses
+      await sleep(1500);
+      expect(await popupText(page)).toMatch(/Saving/);                       // still recording, waiting
+      await page.evaluate(() => document.querySelector("video")!.play());
+      await eventually(async () => /saved\./i.test((await popupText(page)) ?? ""), 15_000, "saved once played to the end");
+      await ctx.bg({ type: "__saveSettings", patch: { video: { engine: true } } });
+    });
+
+    test("a saved word's popup closes when the word is clicked again (its line redrawn meanwhile)", async () => {
+      await ctx.bg({ type: "__saveSettings", patch: { video: { engine: false } } });
+      const page = await ctx.extensionPage("player.html");
+      await page.evaluate(async (urls) => {
+        const dt = new DataTransfer();
+        for (const u of urls) dt.items.add(new File([await (await fetch(u)).blob()], u.split("/").pop()!));
+        dispatchEvent(new DragEvent("drop", { dataTransfer: dt, cancelable: true }));
+      }, ["media/test.webm", "local/movie.zh.srt", "local/movie.en.vtt"].map((f) => server.url(f)));
+      await page.waitForFunction(() => (document.querySelector("video") as HTMLVideoElement).readyState >= 1);
+      await page.evaluate(() => { const v = document.querySelector("video")!; v.muted = true; v.currentTime = 1; });
+      await eventually(async () => page.evaluate(() => !!document.querySelector("[data-wordfinch-line] wordfinch-word")), 8000, "subtitle words");
+      const c = await wordCenter(page, "[data-wordfinch-line]", "家里");
+      await page.mouse.click(c.x, c.y);
+      await eventually(async () => /jiā/i.test((await popupText(page)) ?? ""), 3000, "popup");
+      await page.keyboard.press("s");
+      await eventually(async () => /saved\./i.test((await popupText(page)) ?? ""), 15_000, "saved");
+      const d = await wordCenter(page, "[data-wordfinch-line]", "家里");
+      await page.mouse.click(d.x, d.y);
+      await eventually(async () => (await popupText(page)) === null, 3000, "closed");
+      await ctx.bg({ type: "__saveSettings", patch: { video: { engine: true } } });
+    });
+
     test("the toolbar shows Anki's state", async () => {
+      // the cards above may still be syncing: the toolbar shows the state when it opens
+      await eventually(async () => { const s = await status(); return s.state === "ready" && s.queued === 0; }, 30_000, "synced");
       const tb = await ctx.extensionPage("popup.html");
       await tb.waitForSelector("[data-anki-line]");
       expect(await text(tb, "[data-anki-line]")).toMatch(/synced/i);
