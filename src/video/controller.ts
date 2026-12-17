@@ -6,7 +6,7 @@ import { computeScore, type Score } from "../core/score";
 import { actionOf, forSite, keyLabel, loadManagedSettings, lockedBy, saveSettings, sitePatch, VIDEO_KEYS, type Settings } from "../core/settings";
 import type { Status } from "../core/types";
 import { screenshot } from "./capture";
-import { lineAt, type Line } from "./lines";
+import { lineAt, translationOnly, type Line } from "./lines";
 import type { LiveSource, VideoSite } from "./site";
 import { mozillaLang } from "../mt/models";
 import { keepUserCssLast } from "../ui/theme";
@@ -87,10 +87,15 @@ export interface VideoHooks {
   languages?(): string[];
 }
 
+/** How many lines' recordings are kept for reuse (a few hundred kB each). */
+const RECORDED_KEPT = 4;
+
 export class VideoController {
   private generation = 0;
   private lines: Line[] = [];
   private translation: Line[] = [];
+  /** The last lines' recordings (by file stem), for more words saved from the same line. */
+  private recorded = new Map<string, { field: string; name: string; data: string }[]>();
   private current = -2;
   private box: HTMLElement | null = null;
   private lineEl: HTMLElement | null = null;
@@ -222,7 +227,7 @@ export class VideoController {
 
   /** A line's translation: made for it here (live lines), else the translation line at its middle. */
   private translationOf(line: Line): string {
-    return this.liveTr.get(line) ?? this.translationAt((line.start + line.end) / 2)?.text ?? "";
+    return this.liveTr.get(line) ?? translationOnly(line.text, this.translationAt((line.start + line.end) / 2)?.text ?? "");
   }
 
   /** Paths the system configuration sets (keys and dragging leave them alone). */
@@ -403,8 +408,13 @@ export class VideoController {
     if (!this.video || !this.contains(el) || this.current < 0) return null;
     const line = this.lines[this.current];
     const translation = this.settings.video.translationMode === "hidden" ? "" : this.translationOf(line);   // only a shown translation
-    const media: { field: string; name: string; data: string }[] = [];
     const stem = `wordfinch-${this.videoId ?? "video"}-${Math.round(line.start * 1000)}`;
+    // another word from a line already recorded: the same files (Anki keeps one copy; no replay)
+    const kept = this.recorded.get(stem);
+    if (kept && (kept.some((m) => m.field === "Video") || !this.settings.anki.videoClips)) {
+      return { sentence: line.text, translation, url: this.site.link(line.start), title: this.title, media: kept };
+    }
+    const media: { field: string; name: string; data: string }[] = [];
     if (this.site.screenshot) {
       try { media.push({ field: "Screenshot", name: `${stem}.webp`, data: await screenshot(this.video) }); } catch (e) { console.warn(`wordfinch: no screenshot: ${e}`); }
     }
@@ -418,6 +428,11 @@ export class VideoController {
         if (r.clip) media.push({ field: "Video", name: `${stem}-clip.webm`, data: r.clip });
       } catch (e) { console.warn(`wordfinch: no audio: ${e}`); }
       finally { this.recording = false; this.lastT = -1; }
+    }
+    if (media.some((m) => m.field === "Audio")) {
+      this.recorded.delete(stem);
+      this.recorded.set(stem, media);
+      while (this.recorded.size > RECORDED_KEPT) this.recorded.delete(this.recorded.keys().next().value!);
     }
     return { sentence: line.text, translation, url: this.site.link(line.start), title: this.title, media };
   }

@@ -235,6 +235,21 @@ describe.each(BROWSERS)("%s", (name) => {
       expect(n).toBeTruthy();
       expect(n!.Screenshot).toMatch(/<video src="[^"]+" poster=/);
       expect(n!.Audio).toMatch(/\[sound:/);
+      // another word from the same line: the same recording, not a second one (no replay, one file in Anki)
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => { document.querySelector("video")!.currentTime = 4; });
+      const d = await wordCenter(page, "[data-wordfinch-line]", "今天");
+      await page.mouse.click(d.x, d.y);
+      await eventually(async () => (await popupText(page))?.includes("jīntiān") ?? false, 3000, "popup");
+      const before = Date.now();
+      await page.keyboard.press("s");
+      await eventually(async () => /saved\./i.test((await popupText(page)) ?? ""), 15_000, "saved");
+      expect(Date.now() - before).toBeLessThan(2500);   // the line (3 s) wasn't played again
+      await eventually(async () => (await status()).queued === 0, 30_000, "second card sent");
+      const m = serverNotes().find((x) => x.Word === "今天" && x.Source === "");
+      expect(m).toBeTruthy();
+      expect(m!.Audio).toBe(n!.Audio);
+      expect(m!.Screenshot).toBe(n!.Screenshot);
       await ctx.bg({ type: "__saveSettings", patch: { video: { engine: true } } });
     });
 
